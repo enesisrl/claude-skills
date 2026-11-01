@@ -21,6 +21,7 @@ Questo repository raccoglie un insieme di plugin (skill e command) pensati per a
   - [web-vuln-audit](#web-vuln-audit)
   - [security-report](#security-report)
   - [dev-pipeline](#dev-pipeline)
+  - [laravel-method](#laravel-method)
 - [Struttura del repository](#struttura-del-repository)
 - [Changelog](#changelog)
 - [Sviluppo e contributi](#sviluppo-e-contributi)
@@ -55,6 +56,7 @@ claude plugin install master-docs
 claude plugin install web-vuln-audit
 claude plugin install security-report
 claude plugin install dev-pipeline
+claude plugin install laravel-method
 ```
 
 Per aggiornare un plugin già installato:
@@ -79,6 +81,7 @@ claude plugin update <nome-plugin>
 | [`web-vuln-audit`](#web-vuln-audit) | Command | 1.0.0 | `/vuln-audit`: audit di vulnerabilità dinamico (DAST) di un sito web live, passivo/attivo, con report OWASP |
 | [`security-report`](#security-report) | Command | 1.0.0 | `/security-report`: report di sicurezza unificato che orchestra SAST/DAST/segreti/dipendenze/container, con conferma dei controlli |
 | [`dev-pipeline`](#dev-pipeline) | Command | 1.0.0 | `/pipeline`: lavora un task end-to-end in 5 fasi con subagenti configurabili per fase (modello Claude o agente esterno) |
+| [`laravel-method`](#laravel-method) | Skill + agente | 1.0.0 | TDD, verifica pre-merge e checklist di sicurezza per progetti Laravel, più un revisore PHP/Laravel in sola lettura |
 
 ---
 
@@ -393,6 +396,25 @@ Command `/pipeline` che lavora **un task di sviluppo** end-to-end in cinque fasi
 
 ---
 
+### laravel-method
+
+Metodo di lavoro **generico** per progetti Laravel: tre skill e un agente revisore in sola lettura. Non contiene convenzioni di un progetto specifico (restano nel suo `CLAUDE.md`, che ha sempre la precedenza). Nessun hook, nessuna soglia di coverage.
+
+- **`laravel-method-tdd`** — red-green-refactor, unit vs feature, factory e state, fake (Http, Mail, Queue, Notification, Storage, Event), test di autorizzazione. PHPUnit di default, Pest solo se già configurato; con Laravel Boost rimanda alla sua skill `pest-testing`.
+- **`laravel-method-verify`** — verifica pre-merge a fasi (ambiente, Composer, Pint, PHPStan/Psalm, test, `composer audit`, migrazioni con `--pretend`, readiness, scheduler e queue) con tabella di esito. Ambiente e Composer fermano tutto; non usa `optimize:clear`.
+- **`laravel-method-security`** — checklist per lo scheletro Laravel 11+: mass assignment, SQL raw, XSS Blade, CSRF, upload, rate limit, sessione, segreti, dipendenze, autorizzazione.
+- **`laravel-method-reviewer`** (agente, tools `Read`, `Grep`, `Glob`, modello `opus`) — riceve diff o elenco file e gli esiti dei controlli, restituisce rilievi blocker/suggerimento/nit con `file:riga`, motivo e correzione. Non esegue nulla.
+
+Il testo è riscritto da progetti MIT (ECC, agency-agents): licenze in `laravel-method-plugin/THIRD_PARTY_NOTICES.md`.
+
+**Esempi d'uso:**
+
+> - "Scrivi i test per questa feature, partendo dal test che fallisce"
+> - "Verifica il progetto prima del merge"
+> - "Usa laravel-method-reviewer su questo diff"
+
+---
+
 ## Struttura del repository
 
 ```
@@ -446,6 +468,15 @@ claude-skills/
 ├── security-report-plugin/
 │   ├── .claude-plugin/plugin.json
 │   ├── commands/security-report.md
+│   └── README.md
+├── laravel-method-plugin/
+│   ├── .claude-plugin/plugin.json
+│   ├── skills/
+│   │   ├── laravel-method-tdd/SKILL.md
+│   │   ├── laravel-method-verify/SKILL.md
+│   │   └── laravel-method-security/SKILL.md
+│   ├── agents/laravel-method-reviewer.md
+│   ├── THIRD_PARTY_NOTICES.md
 │   └── README.md
 ├── dev-pipeline-plugin/
 │   ├── .claude-plugin/plugin.json
@@ -518,6 +549,12 @@ Aggiornamenti notevoli dei plugin. La versione corrente di ogni plugin è nella 
 ### dev-pipeline
 
 - **1.0.0** — Release iniziale: command `/pipeline` che lavora un task di sviluppo end-to-end in cinque fasi (chiarisci, pianifica, implementa, revisiona, correggi) con tre subagenti a contesto isolato. Ogni fase configurabile via `.ai/pipeline.json` con un modello Claude (`claude:opus|sonnet|haiku`) o un agente esterno dichiarato in `providers` (Codex, Gemini, altro CLI), con smoke test di disponibilità, fallback marcato `DEGRADED` e tre livelli dichiarati di indipendenza della review. Disciplina sui token: il contesto principale non apre mai un artefatto, gli artefatti passano per path fra subagenti, il revisore riceve un diff precalcolato e i ruoli hanno un tetto di righe. Massimo 2 giri di fix, poi escalation. `.ai/DECISIONS.md` persiste a livello di progetto.
+
+---
+
+### laravel-method
+
+- **1.0.0** — Release iniziale: skill `laravel-method-tdd`, `laravel-method-verify`, `laravel-method-security` e agente `laravel-method-reviewer` (solo Read, Grep, Glob; modello opus). Generico per Laravel, senza hook né soglie di coverage; testo riscritto da fonti MIT con `THIRD_PARTY_NOTICES.md`.
 
 ---
 
