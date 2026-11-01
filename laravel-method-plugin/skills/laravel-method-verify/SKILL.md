@@ -84,6 +84,7 @@ php artisan view:cache
 - These must succeed with the production configuration (they fail on closures in routes or `env()` outside config).
 - Do **not** run `php artisan optimize:clear` or `cache:clear` as a habit: they empty the application cache, which some projects depend on (for example cached translations). Check the project's `CLAUDE.md` before clearing anything; if unsure, ask.
 - `storage/` and `bootstrap/cache/` must be writable on the target.
+- `config:cache` leaves the configuration cached and can skew any test run after it (the tests may then run against the development database). If you test again after this phase, run `php artisan config:clear` first.
 
 ## Phase 8 — Scheduler and queue
 
