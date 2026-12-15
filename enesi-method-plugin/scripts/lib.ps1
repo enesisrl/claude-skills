@@ -828,13 +828,18 @@ function Get-DeliveryCompact($st, [string[]]$written) {
 }
 
 # Deletes a delivery directory: leaf enesi-consegna-*, parent = the system temp dir, not a link. Returns $true, or throws.
-function Remove-DeliveryDir([string]$dir) {
+function Assert-DeliveryDir([string]$dir) {
     if (-not $dir) { throw 'cleanup refused: no directory' }
     $full = [IO.Path]::GetFullPath($dir).TrimEnd('\', '/')
     $tmp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\', '/')
-    $parent = [IO.Path]::GetDirectoryName($full).TrimEnd('\', '/')
+    $parent = [IO.Path]::GetDirectoryName($full); if ($null -eq $parent) { throw 'cleanup refused: not a delivery directory' }
+    $parent = $parent.TrimEnd('\', '/')
     $cmp = if ((Get-CurrentOs) -eq 'windows') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
     if ([IO.Path]::GetFileName($full) -notlike 'enesi-consegna-*' -or -not $parent.Equals($tmp, $cmp)) { throw 'cleanup refused: not a delivery directory' }
+    return $full
+}
+function Remove-DeliveryDir([string]$dir) {
+    $full = Assert-DeliveryDir $dir
     if (-not (Test-Path -LiteralPath $full -PathType Container)) { return $true }
     if ((Get-Item -LiteralPath $full -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'cleanup refused: directory is a link' }
     Remove-Item -LiteralPath $full -Recurse -Force
@@ -845,7 +850,7 @@ function Remove-DeliveryDir([string]$dir) {
 # -CommentFile: posts its text (UTF-8, cut at 1000 chars). -ToStack: moves the card to the stack named like states.delivered.
 # $http = { param($method, $uri, $headers, [byte[]]$body) } returns the parsed JSON (tests inject a fake). Returns a one-line result; throws without headers or credentials.
 function Invoke-DeckAction([string]$root, [string]$claudeHome, [string]$card, [string]$commentFile, [string]$toStack, [scriptblock]$http) {
-    if ($card -notmatch '^\d{1,12}$') { throw 'invalid card id' }
+    if ($card -notmatch '^\d{1,12}\z') { throw 'invalid card id' }
     if ((-not $commentFile) -eq (-not $toStack)) { throw 'give exactly one of -CommentFile or -ToStack' }
     $pw = New-Object System.Collections.Generic.List[string]
     $prof = Read-JsonFile (Join-Path $root '.enesi/progetto.json') $pw
@@ -854,14 +859,14 @@ function Invoke-DeckAction([string]$root, [string]$claudeHome, [string]$card, [s
     $tr = Get-ProfileProp $prof 'tracker'
     if ([string](Get-ProfileProp $tr 'type') -ne 'deck') { throw 'the profile tracker is not deck' }
     $ref = ([string](Get-ProfileProp $tr 'ref')).TrimEnd('/')
-    if ($ref -notmatch '^https://[^\s/]+(/[^\s]*)?$') { throw 'tracker ref is not an https URL' }
+    if ($ref -notmatch '^https://[^\s\x00-\x1f\x7f/]+(/[^\s\x00-\x1f\x7f]*)?\z') { throw 'tracker ref is not an https URL' }
     $secret = Get-LocalSecret $root $claudeHome 'deck'
     if (-not $secret -or -not $secret.user -or -not $secret.app_password) { throw "secret not found for ${root}: run -Mode Secret from the project root" }
     if (-not $http) {
         $http = {
             param($method, $uri, $headers, [byte[]]$body)
             [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-            $a = @{ Method = $method; Uri = $uri; Headers = $headers; UseBasicParsing = $true; ErrorAction = 'Stop' }
+            $a = @{ Method = $method; Uri = $uri; Headers = $headers; UseBasicParsing = $true; MaximumRedirection = 0; ErrorAction = 'Stop' }   # a 3xx is an error: never follow it with the credentials
             if ($null -ne $body) { $a.Body = $body; $a.ContentType = 'application/json; charset=utf-8' }
             Invoke-RestMethod @a
         }
@@ -873,27 +878,31 @@ function Invoke-DeckAction([string]$root, [string]$claudeHome, [string]$card, [s
         param($method, $uri, $body)
         try { & $http $method $uri $h $body }
         catch {
-            $code = ''; try { $code = " HTTP $([int]$_.Exception.Response.StatusCode)" } catch { }
-            throw "deck $method failed$code"   # no message from the exception: it could echo the request
+            $code = 0; try { $code = [int]$_.Exception.Response.StatusCode } catch { }
+            throw $(if ($code) { "deck $method failed HTTP $code" } else { "deck $method failed: no response" })   # no message from the exception: it could echo the request
         }
     }
     if ($commentFile) {
+        # Only a plain file directly inside a delivery directory (written there by the command): never an arbitrary path.
+        $null = Assert-DeliveryDir ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($commentFile)))
+        $it = Get-Item -LiteralPath $commentFile -Force -ErrorAction SilentlyContinue
+        if ($null -eq $it -or $it.PSIsContainer -or ($it.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'comment file is not a file inside a delivery directory' }
         $text = [IO.File]::ReadAllText($commentFile, $enc).Trim()
         if (-not $text) { throw 'comment file is empty' }
-        if ($text.Length -gt 1000) { $text = $text.Substring(0, 1000) }
+        if ($text.Length -gt 1000) { $n = 1000; if ([char]::IsHighSurrogate($text[$n - 1])) { $n-- }; $text = $text.Substring(0, $n) }
         $null = & $call 'POST' "$ref/ocs/v2.php/apps/deck/api/v1.0/cards/$card/comments" (& $json ([ordered]@{ message = $text; parentId = $null }))
         return "Comment posted on card $card"
     }
     $board = [string](Get-ProfileProp $tr 'board')
-    if ($board -notmatch '^\d{1,12}$') { throw 'tracker board (id) missing in the profile' }
+    if ($board -notmatch '^\d{1,12}\z') { throw 'tracker board (id) missing in the profile' }
     $want = [string](Get-ProfileProp (Get-ProfileProp $tr 'states') 'delivered')
     if (-not $want -or $toStack -cne $want) { throw '-ToStack must equal states.delivered of the profile' }
     $base = "$ref/index.php/apps/deck/api/v1.0/boards/$board/stacks"
     $stacks = @(& $call 'GET' $base $null)
-    $dest = @($stacks | Where-Object { [string]$_.title -ceq $want }); $src = @($stacks | Where-Object { @($_.cards | Where-Object { [string]$_.id -ceq $card }).Count -gt 0 })
+    $dest = @($stacks | Where-Object { [string]$_.title -ceq $want }); $src = @($stacks | Where-Object { @($_.cards | Where-Object { [int64]$_.id -eq [int64]$card }).Count -gt 0 })
     if ($dest.Count -ne 1) { throw "stack not found or ambiguous: $want" }
     if ($src.Count -ne 1) { throw "card $card not found in the board stacks" }
-    if ([string]$src[0].id -ceq [string]$dest[0].id) { return "Card $card is already in $want" }
+    if ([int64]$src[0].id -eq [int64]$dest[0].id) { return "Card $card is already in $want" }
     $null = & $call 'PUT' "$base/$($src[0].id)/cards/$card/reorder" (& $json ([ordered]@{ order = 0; stackId = [int64]$dest[0].id }))
     return "Card $card moved to $want"
 }

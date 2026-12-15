@@ -123,6 +123,8 @@ Da lanciare prima del push; il push resta allo sviluppatore. Nessun attestato e 
 4. **Tracker** (se nel profilo): ticket dai messaggi dei commit, commento (riassunto + esiti sintetici, senza dettagli né nomi) e stato `delivered`, solo dopo un sì. Il testo del commento passa sempre da file, mai dalla riga di comando; su Deck lo script `-Mode Deck` legge le credenziali da solo, senza mostrarle. Un errore del tracker non annulla la consegna.
 5. **Riepilogo**, pulizia della cartella temporanea (`-Mode Cleanup`, anche quando ci si ferma prima) e "puoi fare il push".
 
+**Permessi.** Il command pre-approva solo `git status`, la lettura, gli agenti, la lettura di Trello e la chiamata esatta a `${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1` con `pwsh` (la regola con il percorso dello script è verificata su Claude Code; i percorsi di `Write` e `PowerShell` non si possono limitare allo stesso modo). Quindi: su Windows ogni lancio dello script, e su tutti gli OS ogni file scritto in `enesi-consegna-*` (verifica, testo del commento), chiedono l'approvazione dello sviluppatore. Le scritture sul tracker (`gh issue`, `twg`, strumenti Trello di scrittura, `-Mode Deck`) non sono pre-approvate e comunque si confermano prima. `-Mode Deck -CommentFile` accetta solo un file dentro una cartella `enesi-consegna-*`. Su PowerShell 5.1 la risposta JSON di Deck è limitata a circa 2 MB: su board molto grandi l'elenco delle colonne può fallire (errore riportato, la consegna prosegue).
+
 Un blocco si può **forzare** con conferma esplicita e motivo: compare nel riepilogo e nel commento sul ticket. Nessuna traccia dell'esito in file o commit.
 
 ## Cosa blocca e cosa no

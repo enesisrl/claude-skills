@@ -48,6 +48,7 @@ function New-DeckEnv() {
     $null = Invoke-ModeChild 'Secret' $script:DeckIn $d $h
     [pscustomobject]@{ D = $d; H = $h }
 }
+function New-DeliveryTmp() { $d = Join-Path ([IO.Path]::GetTempPath()) ('enesi-consegna-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $d | Out-Null; $d }
 function New-FakeHttp($stacks) {
     $calls = New-Object System.Collections.Generic.List[object]; $script:Calls = $calls
     $st = $stacks
@@ -60,12 +61,12 @@ function New-FakeHttp($stacks) {
 $script:StacksJson = '[{"id":11,"title":"Da fare","cards":[{"id":42},{"id":43}]},{"id":12,"title":"Fatto","cards":[]}]'
 
 Test-Case 'deck: comment is cut at 1000 chars, non-ASCII escaped, UTF-8 bytes, headers set, nothing printed' {
-    $e = New-DeckEnv; $f = Join-Path $e.D 'c.txt'
+    $e = New-DeckEnv; $dd = New-DeliveryTmp; $f = Join-Path $dd 'c.txt'
     [IO.File]::WriteAllText($f, ('a' * 995 + [string][char]0xE0 + [char]0xE8 + [char]0xEC + 'xyz'), (New-Object Text.UTF8Encoding $false))
     $http = New-FakeHttp $null
     $out = Invoke-DeckAction $e.D $e.H '42' $f '' $http
     $c = $script:Calls[0]
-    Remove-Item -Recurse -Force $e.D, $e.H
+    Remove-Item -Recurse -Force $e.D, $e.H, $dd
     Assert-Equal 1 $script:Calls.Count 'one call'; Assert-Equal 'POST' $c.Method 'method'
     Assert-Equal 'https://cloud.example.com/ocs/v2.php/apps/deck/api/v1.0/cards/42/comments' $c.Uri 'uri'
     Assert-Equal 'true' $c.Headers['OCS-APIRequest'] 'ocs header'
@@ -104,4 +105,34 @@ Test-Case 'deck: HTTP errors are reported without headers or credentials; card a
     Remove-Item -Recurse -Force $e.D, $e.H
     Assert-True ($msg -like 'deck GET failed*' -and $msg -notlike '*Basic*' -and $msg -notlike '*boom*') "msg [$msg]"
     Assert-Equal 'Card 42 is already in Fatto' $out 'noop'; Assert-Equal 1 $script:Calls.Count 'only the GET'
+}
+
+Test-Case 'deck: -CommentFile outside a delivery dir is refused and nothing is sent' {
+    $e = New-DeckEnv; $http = New-FakeHttp $null
+    $outside = Join-Path $e.D 'c.txt'; [IO.File]::WriteAllText($outside, 'hi')
+    $sec = Join-Path $e.H 'enesi-method/secrets.json'
+    $nested = Join-Path (New-DeliveryTmp) 'sub'; New-Item -ItemType Directory -Path $nested | Out-Null; [IO.File]::WriteAllText((Join-Path $nested 'c.txt'), 'hi')
+    $r = @{}
+    foreach ($t in @(@('project', $outside), @('secrets', $sec), @('nested', (Join-Path $nested 'c.txt')), @('missing', (Join-Path (Split-Path -Parent (Split-Path -Parent $nested)) 'nope.txt')))) {
+        $r[$t[0]] = ''; try { $null = Invoke-DeckAction $e.D $e.H '42' $t[1] '' $http } catch { $r[$t[0]] = $_.Exception.Message }
+    }
+    $sent = $script:Calls.Count
+    Remove-Item -Recurse -Force $e.D, $e.H, (Split-Path -Parent $nested)
+    foreach ($k in $r.Keys) { Assert-True ($r[$k] -like '*delivery directory*' -or $r[$k] -like '*not a file*') "$k refused [$($r[$k])]" }
+    Assert-Equal 0 $sent 'nothing sent'
+}
+Test-Case 'deck: trailing newline in card id refused; numeric card compare; no-response message; surrogate pair kept whole' {
+    $e = New-DeckEnv; $dd = New-DeliveryTmp
+    $bad = ''; try { $null = Invoke-DeckAction $e.D $e.H "42`n" '' 'Fatto' (New-FakeHttp $null) } catch { $bad = $_.Exception.Message }
+    $http = New-FakeHttp ($script:StacksJson | ConvertFrom-Json)
+    $out = Invoke-DeckAction $e.D $e.H '042' '' 'Fatto' $http
+    $nr = ''; try { $null = Invoke-DeckAction $e.D $e.H '42' '' 'Fatto' { param($m, $u, $h, $b) throw 'x' } } catch { $nr = $_.Exception.Message }
+    $f = Join-Path $dd 'c.txt'; $pair = [char]::ConvertFromUtf32(0x1F600)
+    [IO.File]::WriteAllText($f, ('a' * 999 + $pair + 'b'), (New-Object Text.UTF8Encoding $false))
+    $h2 = New-FakeHttp $null; $null = Invoke-DeckAction $e.D $e.H '42' $f '' $h2
+    $m = ($script:Calls[0].Body | ConvertFrom-Json).message
+    Remove-Item -Recurse -Force $e.D, $e.H, $dd
+    Assert-Equal 'invalid card id' $bad 'newline'; Assert-Equal 'Card 042 moved to Fatto' $out 'numeric compare'
+    Assert-Equal 'deck GET failed: no response' $nr 'no response'
+    Assert-Equal 999 $m.Length 'cut before the high surrogate'
 }
