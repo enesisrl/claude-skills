@@ -81,6 +81,17 @@ Il profilo è committato, quindi chi fa push o un repository clonato potrebbe ca
 ```
 Risoluzione di `{php}`: progetto → globale → `php` dal PATH. L'onboarding propone di compilarlo se `php` non è nel PATH o se trova un percorso specifico (es. in un `.mcp.json` esistente).
 
+## Strumento di tracciamento (aggiunta del CTO)
+Durante l'onboarding (nuovo passo tra profilo e Claude Code Setup) chiedere se il progetto è tracciato su uno strumento esterno e se lo sviluppatore vuole collegarlo. Strumenti supportati: **Jira**, **Trello**, **GitHub Issues/Projects**.
+- **Verifica dell'accesso prima di collegare**, con lo strumento previsto per ciascuno:
+  - Jira: **CLI TWG** (non il connettore MCP Atlassian). Se `twg` manca, mostrare l'installazione ufficiale (eccezione approvata dal CTO alla regola "mai `curl | bash`" per gli installer ufficiali; lo sviluppatore la esegue lui) e il login; verifica con `twg doctor` e una lettura del progetto indicato.
+  - Trello: connettore Trello di Claude, lettura della board indicata.
+  - GitHub: CLI `gh` (`gh auth status` e lettura del repository/progetto indicato). Il remote `origin` su GitHub può suggerire il repository.
+  - Se la verifica fallisce non si collega nulla: si spiega cosa manca e si prosegue.
+- **Salvataggio nel profilo** (committato, condiviso col team; mai credenziali): nuova chiave opzionale `tracker`, `null` oppure `{ "type": "jira"|"trello"|"github", "ref": "<chiave progetto Jira | id board Trello | owner/repo>", "url": "<link opzionale>", "states": { "start": "<stato di lavorazione>", "delivered": "<stato alla consegna>" } }`. Gli stati si scelgono tra quelli realmente disponibili letti durante la verifica; facoltativi.
+- **Uso (fasi successive, non qui):** collegare il lavoro al ticket (riferimento nel task/branch/commit e nell'attestato), commento sul ticket alla consegna con l'esito di verifica e revisione, cambio di stato all'inizio e alla consegna. Lo definisce la fase 2b.
+- Ogni sviluppatore che clona usa le proprie credenziali: la terza opzione dell'onboarding ("configura questa macchina") verifica anche l'accesso al tracker del profilo.
+
 ## Avviso all'avvio (estensione della fase 1)
 L'hook `SessionStart` (`-Mode Hook`) aggiunge un ramo: se la cartella del progetto **contiene `.git`** e **manca `.enesi/progetto.json`**, stampa su stdout (anche quando i requisiti sono a norma, caso in cui oggi tace): "This project is not onboarded: run /enesi-method:onboarding." Testi in inglese ASCII come il resto dello script; exit sempre 0. Fuori dai repository nessun avviso.
 

@@ -148,3 +148,19 @@
 - [ ] **Step 2 (VM):** suite PS 5.1 → PASS; `Detect` e `Profile` reali su una copia di un progetto; avviso all'avvio tramite Claude reale.
 - [ ] **Step 3:** registrare gli esiti con le righe osservate; differenze dal design al CTO.
 - [ ] **Step 4:** commit `docs: verifica end-to-end fase 2a`.
+
+### Task 8: Strumento di tracciamento nel profilo e nella skill (aggiunta del CTO)
+
+**Files:**
+- Modify: `enesi-method-plugin/scripts/lib.ps1` (`Test-EnesiProfile`, `Write-EnesiProfile`, `Get-SiteInfo`)
+- Create: `enesi-method-plugin/tests/tracker.tests.ps1`
+- Modify: `enesi-method-plugin/skills/onboarding/SKILL.md`, `enesi-method-plugin/README.md`
+
+**Interfaces:**
+- Produces: chiave opzionale `tracker` nel profilo: `$null` oppure `{ type: 'jira'|'trello'|'github', ref: [string] non vuoto, url: [string] opzionale, states: $null oppure { start: [string] opzionale, delivered: [string] opzionale } }`; `Get-SiteInfo` aggiunge `TrackerHint` = `{ type='github'; ref='<owner>/<repo>' }` se `.git/config` ha un remote `origin` su github.com (https o ssh), altrimenti `$null`.
+
+- [ ] **Step 1: test che falliscono**: profilo senza `tracker` → valido (retrocompatibile); `tracker` `$null` → valido; jira con `ref 'PROJ'` → valido; `type 'asana'` → problema; `ref ''` → problema; `states.start` non stringa → problema; `Write-EnesiProfile` scrive `tracker` in ordine stabile (dopo `verify`) e rilegge identico; `TrackerHint` da `.git/config` con `url = git@github.com:enesisrl/claude-skills.git` → `ref 'enesisrl/claude-skills'`; con `https://github.com/enesisrl/claude-skills` → stesso; remote non GitHub → `$null`.
+- [ ] **Step 2–4:** RED, implementazione, GREEN (suite completa).
+- [ ] **Step 5:** skill: nuovo passo tra profilo e Claude Code Setup, come da design sezione "Strumento di tracciamento": domanda, verifica dell'accesso (Jira con `twg` — mai il connettore MCP Atlassian — installazione ufficiale mostrata e non eseguita se manca, `twg doctor`, lettura del progetto; Trello con il connettore; GitHub con `gh auth status` e lettura del repository, proposta da `TrackerHint`), lettura degli stati disponibili e scelta di `start`/`delivered`, salvataggio tramite `-Mode Profile`; nella terza opzione (clone) verificare l'accesso al tracker già presente. README: sezione corrispondente.
+- [ ] **Step 6:** commit `feat(enesi-method): strumento di tracciamento nell'onboarding`.
+- [ ] **Step 7 (VM):** suite sotto PS 5.1 → PASS.
