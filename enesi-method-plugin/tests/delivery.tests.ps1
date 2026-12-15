@@ -2,6 +2,7 @@
 $script:HasGit = [bool](Get-Command git -CommandType Application -ErrorAction SilentlyContinue)
 if (-not $script:HasGit) { Write-Host 'SKIP git not found (delivery tests)' }
 
+$script:DlTemp = @()
 function Invoke-G([string]$dir, [string[]]$a) {
     $null = & git -C $dir -c commit.gpgsign=false -c init.defaultBranch=main -c user.name=T -c user.email=t@example.com @a
     if ($LASTEXITCODE -ne 0) { throw "git $($a -join ' ') failed in $dir" }
@@ -25,6 +26,7 @@ function New-DeliveryEnv([bool]$remote = $true) {
         Invoke-G $repo @('remote', 'add', 'origin', $bare); Invoke-G $repo @('push', '-q', '-u', 'origin', 'main')
     }
     $h = Join-Path $b 'home'; Save-ProfileApproval $repo $h
+    $script:DlTemp += $b
     [pscustomobject]@{ B = $b; Repo = $repo; Home = $h; Out = (Join-Path $b 'out') }
 }
 function Get-DS($e, [string]$base = '') { Get-DeliveryState $e.Repo $null $e.Out $base $e.Home }
@@ -55,13 +57,31 @@ Test-Case 'delivery: merge of already-pushed main adds only own commits and own 
     Assert-Equal 'f3,f1' (($s.Commits | ForEach-Object { $_.Subject }) -join ',') 'own commits only'
     Assert-Equal 'f1.txt,f3.txt' ((@($s.Files) | Sort-Object) -join ',') 'own files only'
 }
-Test-Case 'delivery: fetch picks up commits pushed meanwhile (no false positive)' {
+Test-Case 'delivery: fetch refreshes remote refs (no false positive from a stale tracking ref)' {
     $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' 'f1'
+    $old = @(& git -C $e.Repo rev-parse origin/main)[0]
     $o = Join-Path $e.B 'other'; Invoke-G $e.B @('clone', '-q', (Join-Path $e.B 'remote.git'), $o)
-    Invoke-G $o @('checkout', '-q', '-b', 'feat2'); Add-Commit $o 'x.txt' 'x' 'x1'; Invoke-G $o @('push', '-q', 'origin', 'feat2')
-    Invoke-G $e.Repo @('merge', '-q', '--no-edit', 'main')
+    Add-Commit $o 'm2.txt' 'm2' 'm2'; Invoke-G $o @('push', '-q', 'origin', 'main')
+    Invoke-G $e.Repo @('fetch', '-q'); Invoke-G $e.Repo @('merge', '-q', '--no-edit', 'origin/main')
+    Invoke-G $e.Repo @('update-ref', 'refs/remotes/origin/main', $old)   # stale again
     $s = Get-DS $e
-    Assert-Equal 'f1' (($s.Commits | ForEach-Object { $_.Subject }) -join ',') 'commits'
+    Assert-Equal 'f1' (($s.Commits | ForEach-Object { $_.Subject }) -join ',') 'm2 not listed'
+    Assert-Equal 'f1.txt' ($s.Files -join ',') 'own files only'
+}
+Test-Case 'delivery: -Base with a remote present uses it; invalid and dash-prefixed bases throw' {
+    $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' 'f1'; Add-Commit $e.Repo 'f2.txt' 'two' 'f2'
+    $s = Get-DS $e 'HEAD~1'
+    Assert-Equal 'f2' (($s.Commits | ForEach-Object { $_.Subject }) -join ',') 'from base'
+    Assert-Equal 'f2.txt' ($s.Files -join ',') 'files'
+    $t = $false; try { $null = Get-DS $e 'nope-ref' } catch { $t = $true }; Assert-True $t 'invalid base throws'
+    $t = $false; try { $null = Get-DS $e '--output=x' } catch { $t = $true }; Assert-True $t 'dash base throws'
+    Assert-True (-not (Test-Path (Join-Path $e.Repo 'x'))) 'nothing written'
+}
+Test-Case 'delivery: a failing git call throws instead of reading as clean' {
+    $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' 'f1'
+    $bad = { param($f, $a, $w, $t) if ($a -contains 'status') { return [pscustomobject]@{ Found = $true; TimedOut = $false; ExitCode = 128; Stdout = ''; Stderr = 'boom' } }; Invoke-External $f $a $w $t }
+    $t = $false; try { $null = Get-DeliveryState $e.Repo $bad $e.Out '' $e.Home } catch { $t = $true }
+    Assert-True $t 'throws'
 }
 Test-Case 'delivery: nothing to deliver' {
     $e = New-DeliveryEnv; $s = Get-DS $e
@@ -141,13 +161,25 @@ Test-Case 'delivery: profile missing, invalid, not approved (no git needed)' {
     Assert-True (-not $s.Ok) 'not ok'; Assert-Equal 'profile not approved on this machine' ($s.Problems -join '|') 'unapproved'
     Assert-Equal 0 @($s.Commits).Count 'no commits'
 }
-Test-Case 'delivery: not a git repository root when git is missing' {
+Test-Case 'delivery: git not found when git is missing' {
     $b = Join-Path ([IO.Path]::GetTempPath()) ("enesi dn " + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $b | Out-Null; $h = Join-Path $b 'home'
     Write-EnesiProfile $b ([pscustomobject]@{ schema = 1; stack = 'laravel'; root_app = '.'; verify = [pscustomobject]@{}; onboarded_with = 'x' }) | Out-Null
     Save-ProfileApproval $b $h
     $nogit = { param($f, $a, $w, $t) [pscustomobject]@{ Found = $false; TimedOut = $false; ExitCode = -1; Stdout = ''; Stderr = '' } }
-    Assert-Equal 'not a git repository root' ((Get-DeliveryState $b $nogit '' '' $h).Problems -join '|') 'nogit'
+    Assert-Equal 'git not found' ((Get-DeliveryState $b $nogit '' '' $h).Problems -join '|') 'nogit'
+}
+if ($script:HasGit) {
+Test-Case 'delivery: check.ps1 -Mode Delivery happy path prints JSON and exits 0' {
+    $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' 'f1'
+    $old = @($env:CLAUDE_PROJECT_DIR, $env:CLAUDE_CONFIG_DIR); $env:CLAUDE_PROJECT_DIR = $e.Repo; $env:CLAUDE_CONFIG_DIR = $e.Home
+    try { $r = Invoke-External (Get-Process -Id $PID).Path @('-NoProfile', '-File', (Join-Path $root 'scripts/check.ps1'), '-Mode', 'Delivery') '' 120 }
+    finally { $env:CLAUDE_PROJECT_DIR = $old[0]; $env:CLAUDE_CONFIG_DIR = $old[1] }
+    Assert-Equal 0 $r.ExitCode "exit ($($r.Stderr))"
+    $o = $r.Stdout | ConvertFrom-Json
+    Assert-Equal $true $o.Ok 'Ok'; Assert-Equal 'f1' $o.Commits[0].Subject 'commit'; Assert-Equal 'f1.txt' $o.Files[0] 'file'
+    Remove-Item -LiteralPath $o.DiffDir -Recurse -Force -ErrorAction SilentlyContinue
+}
 }
 Test-Case 'delivery: check.ps1 -Mode Delivery prints JSON, exit 1 when not ok, never reads stdin' {
     $b = Join-Path ([IO.Path]::GetTempPath()) ("enesi dc " + [guid]::NewGuid().ToString('N'))
@@ -159,3 +191,5 @@ Test-Case 'delivery: check.ps1 -Mode Delivery prints JSON, exit 1 when not ok, n
     $o = $r.Stdout | ConvertFrom-Json
     Assert-Equal 'profile missing or invalid' ($o.Problems -join '|') 'problem'; Assert-Equal $false $o.Ok 'Ok'
 }
+
+foreach ($t in $script:DlTemp) { Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue }
