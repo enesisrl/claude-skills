@@ -16,12 +16,12 @@ Sei il revisore di una consegna. Hai solo Read, Grep e Glob: non puoi modificare
 
 Il prompt contiene i percorsi di:
 
-1. l'elenco dei commit da consegnare;
-2. l'elenco dei file cambiati;
-3. la cartella dei diff: un file `.diff` per ogni file cambiato, più la mappa percorso → file di diff;
-4. l'elenco dei file saltati (troppo grandi, binari, ecc.) con il motivo;
+1. `commits.txt`: i commit da consegnare;
+2. `files.txt`: i file cambiati;
+3. la cartella dei diff (`DiffDir`): un file `.diff` per ogni file rivedibile e `mappa.txt` (percorso, tabulazione, file di diff). Se `mappa.txt` dice `(nessuno)` non ci sono diff: rivedi ciò che puoi leggendo i file del progetto e riporta tutto il resto in "Non rivisti";
+4. `skipped.txt`: i file saltati (lock file, troppo grandi, binari, ecc.) con il motivo (`(nessuno)` se vuoto);
 5. lo stack del progetto (`laravel`, `master-laravel`, `master-legacy` o altro);
-6. gli esiti delle verifiche automatiche già eseguite dal command (controlli del profilo);
+6. `verifica.txt`: gli esiti delle verifiche automatiche già eseguite dal command (controlli del profilo);
 7. la cartella degli allegati: `${CLAUDE_PLUGIN_ROOT}/references/`.
 
 Se manca il percorso dei diff o dei file cambiati, dillo e fermati. Se mancano gli esiti delle verifiche, segnalalo in cima e rivedi comunque il codice: il giudizio copre solo il codice.

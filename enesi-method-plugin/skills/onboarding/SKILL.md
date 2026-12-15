@@ -197,7 +197,7 @@ Dagli stati realmente letti lo sviluppatore sceglie `start` (lavorazione) e `del
 "tracker": { "type": "jira", "ref": "PROJ", "board": "42", "url": "https://...", "states": { "start": "In Progress", "delivered": "Done" } }
 ```
 
-`type` è `jira`, `trello`, `github` o `deck`; `board`, `url` e `states` sono opzionali; altre chiavi sono rifiutate. Qui si collega e basta: commenti e cambi di stato sui ticket arriveranno in una fase successiva.
+`type` è `jira`, `trello`, `github` o `deck`; `board`, `url` e `states` sono opzionali; altre chiavi sono rifiutate. Qui si collega e basta: commento e cambio di stato `delivered` li fa `/enesi-method:consegna`, con conferma.
 
 ### 8. Claude Code Setup
 

@@ -798,6 +798,106 @@ function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir,
     return (& $done)
 }
 
+# Files for the reviewer, written into DiffDir (UTF-8 no BOM): commits.txt, files.txt, skipped.txt, mappa.txt (path TAB diff file), stato.json (full state).
+# Returns the written names. Commit text is untrusted data; author names are left out on purpose.
+function Write-DeliveryFiles($st) {
+    $enc = New-Object Text.UTF8Encoding $false
+    $nl = "`n"; $none = "(nessuno)$nl"
+    $c = (@($st.Commits) | ForEach-Object { $t = "$($_.Id.Substring(0, [Math]::Min(10, $_.Id.Length))) $($_.Subject)"; if ($_.Body) { $t += $nl + (($_.Body -split "`r?`n" | ForEach-Object { '    ' + $_ }) -join $nl) }; $t }) -join $nl
+    $sk = (@($st.Skipped) | ForEach-Object { "$($_.Path)`t$($_.Reason)" }) -join $nl
+    $mp = (@($st.Diffs) | ForEach-Object { "$($_.Path)`t$($_.File)" }) -join $nl
+    $fl = (@($st.Files) -join $nl)
+    $out = [ordered]@{
+        'commits.txt' = $(if ($c) { $c + $nl } else { $none }); 'files.txt' = $(if ($fl) { $fl + $nl } else { $none })
+        'skipped.txt' = $(if ($sk) { $sk + $nl } else { $none }); 'mappa.txt' = $(if ($mp) { $mp + $nl } else { $none })
+        'stato.json' = ((ConvertTo-Json -InputObject $st -Depth 8) + $nl)
+    }
+    foreach ($k in $out.Keys) { [IO.File]::WriteAllText((Join-Path $st.DiffDir $k), [string]$out[$k], $enc) }
+    return [string[]]@($out.Keys)
+}
+
+# Compact state for stdout: counts, commit subjects (no bodies, no authors), no Files list.
+function Get-DeliveryCompact($st, [string[]]$written) {
+    [pscustomobject]@{
+        Ok = $st.Ok; Problems = [string[]]@($st.Problems); Warnings = [string[]]@($st.Warnings); Tickets = [string[]]@($st.Tickets)
+        DiffDir = $st.DiffDir; Base = $st.Base
+        Counts = [pscustomobject]@{ Commits = @($st.Commits).Count; Files = @($st.Files).Count; Skipped = @($st.Skipped).Count; Diffs = @($st.Diffs).Count }
+        Subjects = [string[]]@(@($st.Commits) | ForEach-Object { $_.Subject })
+        Written = [string[]]@($written)
+    }
+}
+
+# Deletes a delivery directory: leaf enesi-consegna-*, parent = the system temp dir, not a link. Returns $true, or throws.
+function Remove-DeliveryDir([string]$dir) {
+    if (-not $dir) { throw 'cleanup refused: no directory' }
+    $full = [IO.Path]::GetFullPath($dir).TrimEnd('\', '/')
+    $tmp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\', '/')
+    $parent = [IO.Path]::GetDirectoryName($full).TrimEnd('\', '/')
+    $cmp = if ((Get-CurrentOs) -eq 'windows') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+    if ([IO.Path]::GetFileName($full) -notlike 'enesi-consegna-*' -or -not $parent.Equals($tmp, $cmp)) { throw 'cleanup refused: not a delivery directory' }
+    if (-not (Test-Path -LiteralPath $full -PathType Container)) { return $true }
+    if ((Get-Item -LiteralPath $full -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'cleanup refused: directory is a link' }
+    Remove-Item -LiteralPath $full -Recurse -Force
+    return $true
+}
+
+# Nextcloud Deck, from the approved profile tracker and the developer's own secrets.json (never printed).
+# -CommentFile: posts its text (UTF-8, cut at 1000 chars). -ToStack: moves the card to the stack named like states.delivered.
+# $http = { param($method, $uri, $headers, [byte[]]$body) } returns the parsed JSON (tests inject a fake). Returns a one-line result; throws without headers or credentials.
+function Invoke-DeckAction([string]$root, [string]$claudeHome, [string]$card, [string]$commentFile, [string]$toStack, [scriptblock]$http) {
+    if ($card -notmatch '^\d{1,12}$') { throw 'invalid card id' }
+    if ((-not $commentFile) -eq (-not $toStack)) { throw 'give exactly one of -CommentFile or -ToStack' }
+    $pw = New-Object System.Collections.Generic.List[string]
+    $prof = Read-JsonFile (Join-Path $root '.enesi/progetto.json') $pw
+    if ($null -eq $prof -or $pw.Count -gt 0 -or @(Test-EnesiProfile $prof).Count -gt 0) { throw 'profile missing or invalid' }
+    if (-not (Test-ProfileApproved $root $claudeHome)) { throw 'profile not approved on this machine' }
+    $tr = Get-ProfileProp $prof 'tracker'
+    if ([string](Get-ProfileProp $tr 'type') -ne 'deck') { throw 'the profile tracker is not deck' }
+    $ref = ([string](Get-ProfileProp $tr 'ref')).TrimEnd('/')
+    if ($ref -notmatch '^https://[^\s/]+(/[^\s]*)?$') { throw 'tracker ref is not an https URL' }
+    $secret = Get-LocalSecret $root $claudeHome 'deck'
+    if (-not $secret -or -not $secret.user -or -not $secret.app_password) { throw "secret not found for ${root}: run -Mode Secret from the project root" }
+    if (-not $http) {
+        $http = {
+            param($method, $uri, $headers, [byte[]]$body)
+            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            $a = @{ Method = $method; Uri = $uri; Headers = $headers; UseBasicParsing = $true; ErrorAction = 'Stop' }
+            if ($null -ne $body) { $a.Body = $body; $a.ContentType = 'application/json; charset=utf-8' }
+            Invoke-RestMethod @a
+        }
+    }
+    $h = @{ Authorization = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($secret.user + ':' + $secret.app_password)); 'OCS-APIRequest' = 'true'; Accept = 'application/json' }
+    $enc = New-Object Text.UTF8Encoding $false
+    $json = { param($o) $j = ConvertTo-Json -InputObject $o -Compress -Depth 5; $enc.GetBytes([regex]::Replace($j, '[^\x00-\x7F]', { param($m) '\u{0:x4}' -f [int][char]$m.Value })) }
+    $call = {
+        param($method, $uri, $body)
+        try { & $http $method $uri $h $body }
+        catch {
+            $code = ''; try { $code = " HTTP $([int]$_.Exception.Response.StatusCode)" } catch { }
+            throw "deck $method failed$code"   # no message from the exception: it could echo the request
+        }
+    }
+    if ($commentFile) {
+        $text = [IO.File]::ReadAllText($commentFile, $enc).Trim()
+        if (-not $text) { throw 'comment file is empty' }
+        if ($text.Length -gt 1000) { $text = $text.Substring(0, 1000) }
+        $null = & $call 'POST' "$ref/ocs/v2.php/apps/deck/api/v1.0/cards/$card/comments" (& $json ([ordered]@{ message = $text; parentId = $null }))
+        return "Comment posted on card $card"
+    }
+    $board = [string](Get-ProfileProp $tr 'board')
+    if ($board -notmatch '^\d{1,12}$') { throw 'tracker board (id) missing in the profile' }
+    $want = [string](Get-ProfileProp (Get-ProfileProp $tr 'states') 'delivered')
+    if (-not $want -or $toStack -cne $want) { throw '-ToStack must equal states.delivered of the profile' }
+    $base = "$ref/index.php/apps/deck/api/v1.0/boards/$board/stacks"
+    $stacks = @(& $call 'GET' $base $null)
+    $dest = @($stacks | Where-Object { [string]$_.title -ceq $want }); $src = @($stacks | Where-Object { @($_.cards | Where-Object { [string]$_.id -ceq $card }).Count -gt 0 })
+    if ($dest.Count -ne 1) { throw "stack not found or ambiguous: $want" }
+    if ($src.Count -ne 1) { throw "card $card not found in the board stacks" }
+    if ([string]$src[0].id -ceq [string]$dest[0].id) { return "Card $card is already in $want" }
+    $null = & $call 'PUT' "$base/$($src[0].id)/cards/$card/reorder" (& $json ([ordered]@{ order = 0; stackId = [int64]$dest[0].id }))
+    return "Card $card moved to $want"
+}
+
 # One profile check. ExitCode: 0 passed/skipped, 1 failed/timeout/unavailable, 3 invalid (Status 'invalid': unknown check, bad/unapproved profile, cwd outside root or through a link; nothing run).
 # The profile file is read once: the same bytes are hashed (approval), parsed and validated, so a rewrite in between cannot change what runs.
 # cmd[0] is not resolved against cwd: a relative name is looked up on PATH only (Invoke-External), so 'tools/x.ps1' is 'unavailable'; use {php}/{node}/... or an absolute path.

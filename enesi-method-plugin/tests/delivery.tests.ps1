@@ -177,7 +177,9 @@ Test-Case 'delivery: check.ps1 -Mode Delivery happy path prints JSON and exits 0
     finally { $env:CLAUDE_PROJECT_DIR = $old[0]; $env:CLAUDE_CONFIG_DIR = $old[1] }
     Assert-Equal 0 $r.ExitCode "exit ($($r.Stderr))"
     $o = $r.Stdout | ConvertFrom-Json
-    Assert-Equal $true $o.Ok 'Ok'; Assert-Equal 'f1' $o.Commits[0].Subject 'commit'; Assert-Equal 'f1.txt' $o.Files[0] 'file'
+    Assert-Equal $true $o.Ok 'Ok'; Assert-Equal 'f1' $o.Subjects[0] 'commit'; Assert-Equal 1 $o.Counts.Files 'file count'
+    Assert-True ((Split-Path -Leaf $o.DiffDir) -like 'enesi-consegna-*') 'default dir name'
+    foreach ($n in $o.Written) { Assert-True (Test-Path (Join-Path $o.DiffDir $n)) "written $n" }
     Remove-Item -LiteralPath $o.DiffDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 }

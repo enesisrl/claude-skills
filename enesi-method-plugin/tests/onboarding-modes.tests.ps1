@@ -8,10 +8,10 @@ $script:ProfJson = '{"schema":1,"stack":"laravel","root_app":".","verify":{"test
 $script:OnboardIn = '{"hook_event_name":"PreToolUse","tool_name":"Skill","tool_input":{"skill":"enesi-method:onboarding"}}'
 $script:DemoIn = '{"hook_event_name":"PreToolUse","tool_name":"Skill","tool_input":{"skill":"enesi-method:demo"}}'
 
-function Invoke-ModeChild([string]$mode, [string]$stdin, [string]$projDir, [string]$claudeDir) {
+function Invoke-ModeChild([string]$mode, [string]$stdin, [string]$projDir, [string]$claudeDir, [string]$extra = '') {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = (Get-Process -Id $PID).Path
-    $psi.Arguments = "-NoProfile -File `"$(Join-Path $root 'scripts/check.ps1')`" -Mode $mode"
+    $psi.Arguments = "-NoProfile -File `"$(Join-Path $root 'scripts/check.ps1')`" -Mode $mode $extra"
     $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
     $psi.WorkingDirectory = [IO.Path]::GetTempPath()

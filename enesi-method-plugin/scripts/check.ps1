@@ -1,4 +1,5 @@
-param([ValidateSet('Check', 'Hook', 'Gate', 'Detect', 'Profile', 'Secret', 'Delivery', 'Verify')][string]$Mode = 'Check', [string]$Base = '', [string]$Check = '')
+param([ValidateSet('Check', 'Hook', 'Gate', 'Detect', 'Profile', 'Secret', 'Delivery', 'Verify', 'Cleanup', 'Deck')][string]$Mode = 'Check', [string]$Base = '', [string]$Check = '', [string]$Dir = '', [string]$Card = '', [string]$CommentFile = '', [string]$ToStack = '')
+$targetDir = $Dir   # $dir below is the project root (variable names are case-insensitive)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib.ps1')
 
@@ -21,10 +22,19 @@ if ($Mode -eq 'Detect') {
 if ($Mode -eq 'Delivery') {
     try {
         $st = Get-DeliveryState $dir $null '' $Base
-        $b = (New-Object Text.UTF8Encoding $false).GetBytes((ConvertTo-Json -InputObject $st -Depth 8) + "`n")
+        $written = @(); if ($st.DiffDir) { $written = Write-DeliveryFiles $st }
+        $b = (New-Object Text.UTF8Encoding $false).GetBytes((ConvertTo-Json -InputObject (Get-DeliveryCompact $st $written) -Depth 4) + "`n")
         $o = [Console]::OpenStandardOutput(); $o.Write($b, 0, $b.Length); $o.Flush()
         if ($st.Ok) { exit 0 } else { exit 1 }
     } catch { [Console]::Error.Write(("enesi-method delivery failed: $($_.Exception.Message)`n" -replace '[^\x00-\x7F]', '?')); exit 1 }
+}
+if ($Mode -eq 'Cleanup') {
+    try { $null = Remove-DeliveryDir $targetDir; [Console]::Out.Write("Cleanup done`n"); exit 0 }
+    catch { [Console]::Error.Write(("enesi-method $($_.Exception.Message)`n" -replace '[^\x00-\x7F]', '?')); exit 1 }
+}
+if ($Mode -eq 'Deck') {
+    try { $m = Invoke-DeckAction $dir (Get-ClaudeHome) $Card $CommentFile $ToStack $null; [Console]::Out.Write(("$m`n" -replace '[^\x00-\x7F]', '?')); exit 0 }
+    catch { [Console]::Error.Write(("enesi-method deck failed: $($_.Exception.Message)`n" -replace '[^\x00-\x7F]', '?')); exit 1 }
 }
 if ($Mode -eq 'Verify') {
     try {
