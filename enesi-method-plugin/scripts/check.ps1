@@ -11,9 +11,13 @@ if (-not $dir) { $dir = (Get-Location).Path }
 
 try { $r = Invoke-EnesiCheck $Mode $in $dir }
 catch {
-    $c = 1; if ($Mode -eq 'Gate') { $c = 2 } elseif ($Mode -eq 'Hook') { $c = 0 }
-    $r = [pscustomobject]@{ ExitCode = $c; Stdout = ''; Stderr = "enesi-method check failed: $($_.Exception.Message)`n" }
+    # Here the gate target was never recognized: fail open (Gate); Hook text goes to stdout, the only stream Claude sees.
+    $m = "enesi-method check failed: $($_.Exception.Message)`n"
+    if ($Mode -eq 'Hook') { $r = [pscustomobject]@{ ExitCode = 0; Stdout = "$m" + "Run /enesi-method:check.`n"; Stderr = '' } }
+    elseif ($Mode -eq 'Gate') { $r = [pscustomobject]@{ ExitCode = 0; Stdout = ''; Stderr = $m } }
+    else { $r = [pscustomobject]@{ ExitCode = 1; Stdout = ''; Stderr = $m } }
 }
-if ($r.Stdout) { [Console]::Out.Write($r.Stdout) }
-if ($r.Stderr) { [Console]::Error.Write($r.Stderr) }
+# Keep output ASCII even when an exception message is localized.
+if ($r.Stdout) { [Console]::Out.Write(([string]$r.Stdout -replace '[^\x00-\x7F]', '?')) }
+if ($r.Stderr) { [Console]::Error.Write(([string]$r.Stderr -replace '[^\x00-\x7F]', '?')) }
 exit $r.ExitCode

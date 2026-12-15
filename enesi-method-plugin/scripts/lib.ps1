@@ -10,6 +10,7 @@ function Test-PluginRule([object[]]$entries, [string]$id, [string]$min) {
     $problems = New-Object System.Collections.Generic.List[string]
     $mine = @(@($entries) | Where-Object { $_ -and $_.id -ceq $id })   # full id, never the bare name
     $minV = Get-NumericVersion $min
+    if ($null -eq $minV) { throw "requirements.json: unparseable min version '$min' for $id" }
     if ($mine.Count -eq 0) {
         $problems.Add("$id : not installed")
     } else {
@@ -60,12 +61,12 @@ function Invoke-External([string]$file, [string[]]$arguments, [string]$workingDi
     $res = { param($f, $t, $c, $o, $e) [pscustomobject]@{ Found = $f; TimedOut = $t; ExitCode = $c; Stdout = $o; Stderr = $e } }
     $cmd = Get-Command $file -CommandType Application, ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1
     $path = ''
-    if ($cmd) { $path = [string]$cmd.Source } elseif (Test-Path -LiteralPath $file -PathType Leaf) { $path = (Resolve-Path -LiteralPath $file).Path }
+    if ($cmd) { $path = [string]$cmd.Source } elseif ([IO.Path]::IsPathRooted($file) -and (Test-Path -LiteralPath $file -PathType Leaf)) { $path = (Resolve-Path -LiteralPath $file).Path }
     if (-not $path) { return & $res $false $false -1 '' '' }
     $argStr = ConvertTo-ArgString $arguments
     if ($path -like '*.ps1') {
         $exe = (Get-Process -Id $PID).Path
-        $argStr = (ConvertTo-ArgString @('-NoProfile', '-File', $path)) + ' ' + $argStr
+        $argStr = (ConvertTo-ArgString @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $path)) + ' ' + $argStr
     } elseif ($path -match '\.(cmd|bat)$') {   # untested: needs Windows
         $exe = 'cmd.exe'; $argStr = '/c "' + (ConvertTo-ArgString @($path)) + ' ' + $argStr + '"'
     } else { $exe = $path }
@@ -171,9 +172,9 @@ function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDi
         $problems = New-Object System.Collections.Generic.List[string]
         $warnings = New-Object System.Collections.Generic.List[string]
         $cmds = New-Object System.Collections.Generic.List[string]
-        $entries = @()
+        $entries = @(); $listFailed = $false
         try { $entries = @(Get-PluginEntries $projectDir $runner) }
-        catch { $problems.Add("cannot read the plugin list: $($_.Exception.Message)") }
+        catch { $listFailed = $true; $problems.Add("cannot read the plugin list: $($_.Exception.Message)") }
         if ($problems.Count -eq 0) {
             foreach ($p in $req.plugins) {
                 $t = Test-PluginRule $entries $p.id $p.min
@@ -196,6 +197,7 @@ function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDi
             }
         }
         if ($mode -eq 'Hook') {
+            if ($listFailed) { $lines.Add('Run /enesi-method:check for details.') }
             $out = ''; if (-not $ok) { $out = ($lines -join $nl) + $nl }
             return & $res 0 $out ''
         }
@@ -210,6 +212,7 @@ function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDi
         $rec = New-Object System.Collections.Generic.List[string]
         foreach ($item in $req.recommended) {
             if (Test-RecommendedPresent $item $entries $claudeHome $runner) { continue }
+            if ($listFailed -and $item.kind -ne 'command') { $rec.Add("  - $($item.name): not verifiable (plugin list unavailable)"); continue }
             $head = "  - $($item.name): $($item.why)"
             if ($item.needs) { $head += " (needs $($item.needs))" }
             $rec.Add($head)
