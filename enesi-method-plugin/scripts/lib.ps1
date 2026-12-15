@@ -185,8 +185,9 @@ function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDi
         $site = Get-SiteInfo $projectDir
         $stack = $site.Stack
         $pf = Read-JsonFile (Join-Path $projectDir '.enesi/progetto.json') (New-Object System.Collections.Generic.List[string])
+        # A profile from a newer plugin (unknown keys) fails validation here and falls back to detection.
         if ($pf -and @(Test-EnesiProfile $pf).Count -eq 0) { $stack = [string]$pf.stack }
-        if ($problems.Count -eq 0) {
+        if (-not $listFailed) {
             foreach ($c in @($req.conditional)) {
                 if (-not $c -or $c.when_stack -cne $stack) { continue }
                 if ($target -and @($c.not_for) -ccontains $target.Name) { continue }
@@ -212,7 +213,7 @@ function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDi
         if ($mode -eq 'Hook') {
             if ($listFailed) { $lines.Add('Run /enesi-method:check for details.') }
             $out = ''; if (-not $ok) { $out = ($lines -join $nl) + $nl }
-            if ($site.HasGit -and -not $site.HasProfile) { $out += 'This project is not onboarded: run /enesi-method:onboarding.' + $nl }
+            $n = Get-OnboardingNotice $projectDir $claudeHome; if ($n) { $out += $n + $nl }
             return & $res 0 $out ''
         }
         if ($mode -eq 'Gate') {
@@ -239,9 +240,27 @@ function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDi
         return & $res $code (($lines -join $nl) + $nl) ''
     } catch {
         if ($mode -eq 'Gate') { return & $res 2 '' "enesi-method blocked $($target.Name): check failed ($($_.Exception.Message)). Run /enesi-method:check.$nl" }
-        if ($mode -eq 'Hook') { return & $res 0 "enesi-method could not verify requirements: $($_.Exception.Message). Run /enesi-method:check.$nl" '' }
+        if ($mode -eq 'Hook') {
+            $out = "enesi-method could not verify requirements: $($_.Exception.Message). Run /enesi-method:check.$nl"
+            $n = Get-OnboardingNotice $projectDir $claudeHome; if ($n) { $out += $n + $nl }
+            return & $res 0 $out ''
+        }
         return & $res 1 '' "enesi-method check failed: $($_.Exception.Message)$nl"
     }
+}
+
+# Startup notice for the Hook; never throws.
+function Get-OnboardingNotice([string]$projectDir, [string]$claudeHome) {
+    try {
+        if (-not (Test-Path -LiteralPath (Join-Path $projectDir '.enesi/progetto.json'))) {
+            if (Test-Path -LiteralPath (Join-Path $projectDir '.git')) { return 'This project is not onboarded: run /enesi-method:onboarding.' }
+            return ''
+        }
+        if (-not (Test-ProfileApproved $projectDir $claudeHome)) {
+            return "The project profile .enesi/progetto.json is new or changed and not approved on this machine: run /enesi-method:onboarding and choose 'configura questa macchina'."
+        }
+    } catch { }
+    return ''
 }
 
 # ---- Site detection (onboarding) --------------------------------------------
@@ -307,15 +326,17 @@ function Get-SiteInfo([string]$root) {
     $boost.Installed = ((Read-LockText $appDir) -match '"name":\s*"laravel/boost"')
     $bp = Join-Path $appDir 'config/boost.php'
     if (Test-Path -LiteralPath $bp -PathType Leaf) {
-        $txt = [IO.File]::ReadAllText($bp)
-        # Boost appends skills_path to private/, so only the relative '../.claude/skills' is right
-        $boost.RootConfigured = (([regex]::Matches($txt, 'dirname\(base_path\(\)\)').Count -ge 2) -and ($txt -match "skills_path'\s*=>\s*['""]\.\./\.claude/skills"))
+        try {
+            $txt = [IO.File]::ReadAllText($bp)
+            # Boost appends skills_path to private/, so only the relative '../.claude/skills' is right
+            $boost.RootConfigured = (([regex]::Matches($txt, 'dirname\(base_path\(\)\)').Count -ge 2) -and ($txt -match "skills_path'\s*=>\s*['""]\.\./\.claude/skills"))
+        } catch { $warn.Add("cannot read $bp : $($_.Exception.Message)") }
     }
     # new = no code markers in the root nor in private/
     $isNew = $true
     foreach ($dir in @($root, (Join-Path $root 'private'))) {
         if (-not (Test-Path -LiteralPath $dir -PathType Container)) { continue }
-        foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -Force)) {
+        foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -Force -ErrorAction SilentlyContinue)) {
             if ($f.Name -like '*.php' -or @('package.json', 'composer.json', 'artisan') -ccontains $f.Name) { $isNew = $false }
         }
     }
@@ -323,7 +344,8 @@ function Get-SiteInfo([string]$root) {
     $hint = $null
     $gc = Join-Path $root '.git/config'
     if (Test-Path -LiteralPath $gc -PathType Leaf) {
-        $m = [regex]::Match([IO.File]::ReadAllText($gc), '(?ms)^\[remote "origin"\][^\[]*?^\s*url\s*=\s*(\S+)')
+        $gtxt = ''; try { $gtxt = [IO.File]::ReadAllText($gc) } catch { $warn.Add("cannot read $gc : $($_.Exception.Message)") }
+        $m = [regex]::Match($gtxt, '(?ms)^\[remote "origin"\][^\[]*?^\s*url\s*=\s*(\S+)')
         if ($m.Success -and $m.Groups[1].Value -match '^(?:https?://|ssh://git@|git@)github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$') {
             $hint = [pscustomobject]@{ type = 'github'; ref = $Matches[1] }
         }
@@ -357,13 +379,22 @@ function Test-RelativeInside($p) {
     return (@($p -split '[\\/]') -cnotcontains '..')
 }
 
+function Test-ProfileObject($o) { return ($o -is [System.Collections.IDictionary] -or $o -is [System.Management.Automation.PSCustomObject]) }
+function Add-UnknownKeys($o, [string[]]$allowed, [string]$prefix, $pr) {
+    foreach ($k in (Get-ProfileKeys $o)) { if ($allowed -cnotcontains $k) { $pr.Add("$prefix$k : unknown key") } }
+}
+
 function Test-EnesiProfile($profile) {
     $pr = New-Object System.Collections.Generic.List[string]
     if ($null -eq $profile) { return [string[]]@('profile is empty') }
+    if (-not (Test-ProfileObject $profile)) { return [string[]]@('profile must be a JSON object') }
+    Add-UnknownKeys $profile @('schema', 'stack', 'root_app', 'verify', 'tracker', 'onboarded_with') '' $pr
     if ((Get-ProfileProp $profile 'schema') -ne 1) { $pr.Add('schema must be 1') }
     if (@('master-laravel', 'laravel', 'master-legacy', 'other') -cnotcontains (Get-ProfileProp $profile 'stack')) { $pr.Add('stack must be one of master-laravel, laravel, master-legacy, other') }
     if (-not (Test-RelativeInside (Get-ProfileProp $profile 'root_app'))) { $pr.Add('root_app must be a relative path inside the project root (no .. segments)') }
     $verify = Get-ProfileProp $profile 'verify'
+    if (-not (Test-ProfileObject $verify)) { $pr.Add('verify must be an object'); $verify = $null }
+    if ((Get-ProfileProp $profile 'onboarded_with') -isnot [string]) { $pr.Add('onboarded_with must be a string') }
     foreach ($k in (Get-ProfileKeys $verify)) {
         if (@('test', 'format', 'static', 'build', 'audit') -cnotcontains $k) { $pr.Add("verify.$k : unknown check"); continue }
         $e = Get-ProfileProp $verify $k
@@ -382,15 +413,21 @@ function Test-EnesiProfile($profile) {
         if (-not (Test-RelativeInside (Get-ProfileProp $e 'cwd'))) { $pr.Add("verify.$k : cwd must be a relative path inside the project root (no .. segments)") }
     }
     $tr = Get-ProfileProp $profile 'tracker'
-    if ($null -ne $tr) {
-        if (@('jira', 'trello', 'github') -cnotcontains (Get-ProfileProp $tr 'type')) { $pr.Add('tracker.type must be one of jira, trello, github') }
+    if ($null -ne $tr -and -not (Test-ProfileObject $tr)) { $pr.Add('tracker must be an object or null') }
+    elseif ($null -ne $tr) {
+        Add-UnknownKeys $tr @('type', 'ref', 'board', 'url', 'states') 'tracker.' $pr
+        $type = Get-ProfileProp $tr 'type'
+        if (@('jira', 'trello', 'github', 'deck') -cnotcontains $type) { $pr.Add('tracker.type must be one of jira, trello, github, deck') }
         $ref = Get-ProfileProp $tr 'ref'
         if ($ref -isnot [string] -or $ref.Length -eq 0) { $pr.Add('tracker.ref must be a non-empty string') }
+        elseif ($type -ceq 'deck' -and -not $ref.StartsWith('https://', [StringComparison]::Ordinal)) { $pr.Add('tracker.ref must be the Nextcloud base URL starting with https:// for deck') }
         $bd = Get-ProfileProp $tr 'board'
         if ($null -ne $bd -and ($bd -isnot [string] -or $bd.Length -eq 0)) { $pr.Add('tracker.board must be a non-empty string') }
         $url = Get-ProfileProp $tr 'url'
         if ($null -ne $url -and $url -isnot [string]) { $pr.Add('tracker.url must be a string') }
         $st = Get-ProfileProp $tr 'states'
+        if ($null -ne $st -and -not (Test-ProfileObject $st)) { $pr.Add('tracker.states must be an object') }
+        elseif ($null -ne $st) { Add-UnknownKeys $st @('start', 'delivered') 'tracker.states.' $pr }
         foreach ($k in 'start', 'delivered') {
             $sv = Get-ProfileProp $st $k
             if ($null -ne $sv -and $sv -isnot [string]) { $pr.Add("tracker.states.$k must be a string") }
@@ -399,7 +436,8 @@ function Test-EnesiProfile($profile) {
     return [string[]]$pr.ToArray()
 }
 
-function Write-EnesiProfile([string]$root, $profile) {
+# Canonical file text: fixed key order, LF line endings, trailing newline. Throws on an invalid profile.
+function ConvertTo-EnesiProfileText($profile) {
     $problems = @(Test-EnesiProfile $profile)
     if ($problems.Count -gt 0) { throw ("invalid profile: " + ($problems -join '; ')) }
     $v = [ordered]@{}
@@ -427,10 +465,18 @@ function Write-EnesiProfile([string]$root, $profile) {
         $out['tracker'] = $t
     }
     $out['onboarded_with'] = [string](Get-ProfileProp $profile 'onboarded_with')
+    return (((ConvertTo-Json -InputObject $out -Depth 8) -replace "`r`n", "`n") + "`n")
+}
+
+function Write-EnesiProfile([string]$root, $profile) {
+    $text = ConvertTo-EnesiProfileText $profile
     $dir = Join-Path $root '.enesi'
-    New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $path = Join-Path $dir 'progetto.json'
-    [IO.File]::WriteAllText($path, ((ConvertTo-Json -InputObject $out -Depth 8) + "`n"), (New-Object Text.UTF8Encoding $false))
+    # Same content already on disk (maybe with CRLF from git): leave its bytes alone.
+    $old = $null; try { $old = ConvertTo-EnesiProfileText (Read-JsonFile $path (New-Object System.Collections.Generic.List[string])) } catch { }
+    if ($old -ceq $text) { return $path }
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    [IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding $false))
     return $path
 }
 
@@ -438,7 +484,9 @@ function Get-ProfileHash([string]$root) {
     $p = Join-Path $root '.enesi/progetto.json'
     if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { return $null }
     $sha = [Security.Cryptography.SHA256]::Create()
-    try { return (($sha.ComputeHash([IO.File]::ReadAllBytes($p)) | ForEach-Object { $_.ToString('x2') }) -join '') }
+    # CR bytes dropped: a CRLF checkout (git autocrlf) keeps the approval
+    $b = [byte[]]@([IO.File]::ReadAllBytes($p) | Where-Object { $_ -ne 13 })
+    try { return (($sha.ComputeHash($b) | ForEach-Object { $_.ToString('x2') }) -join '') }
     finally { $sha.Dispose() }
 }
 
@@ -510,4 +558,33 @@ function Resolve-ToolPath([string]$tool, [string]$root, [string]$claudeHome) {
         }
     } catch { }
     return $tool
+}
+
+# Per-developer secrets in locale.json, projects["<root>"].<name>; never in the repository.
+function Save-LocalSecret([string]$root, [string]$claudeHome, [string]$name, $value) {
+    $dir = Join-Path $claudeHome 'enesi-method'
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $path = Join-Path $dir 'locale.json'
+    $o = Read-LocalObject $path
+    if ($null -eq $o) {
+        if (Test-Path -LiteralPath $path -PathType Leaf) { throw "cannot read $path : fix it first" }   # never drop the tool paths
+        $o = [pscustomobject]@{}
+    }
+    $projects = Get-ProfileProp $o 'projects'
+    if ($null -eq $projects) { $projects = [pscustomobject]@{}; $o | Add-Member -NotePropertyName projects -NotePropertyValue $projects -Force }
+    elseif ($projects -isnot [System.Management.Automation.PSCustomObject]) { throw "$path : projects is not an object" }
+    $proj = Find-RootValue $projects $root
+    if ($null -eq $proj) { $proj = [pscustomobject]@{}; $projects | Add-Member -NotePropertyName (Get-RootKey $root) -NotePropertyValue $proj -Force }
+    elseif ($proj -isnot [System.Management.Automation.PSCustomObject]) { throw "$path : the entry for this root is not an object" }
+    $proj | Add-Member -NotePropertyName $name -NotePropertyValue $value -Force
+    [IO.File]::WriteAllText($path, ((ConvertTo-Json -InputObject $o -Depth 8) + "`n"), (New-Object Text.UTF8Encoding $false))
+    if ((Get-CurrentOs) -ne 'windows') {
+        $r = Invoke-External 'chmod' @('600', $path) '' 10
+        if ($r.ExitCode -ne 0) { throw "cannot set mode 600 on $path" }
+    }
+}
+
+function Get-LocalSecret([string]$root, [string]$claudeHome, [string]$name) {
+    try { return (Get-ProfileProp (Find-RootValue (Get-ProfileProp (Read-LocalObject (Join-Path $claudeHome 'enesi-method/locale.json')) 'projects') $root) $name) }
+    catch { return $null }
 }

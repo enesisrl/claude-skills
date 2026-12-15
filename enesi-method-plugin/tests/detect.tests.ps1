@@ -94,3 +94,15 @@ Test-Case 'detect: nonexistent root does not throw' {
     $s = Get-SiteInfo (Join-Path ([IO.Path]::GetTempPath()) 'enesi-no-such-root')
     Assert-Equal 'other' $s.Stack 'Stack'; Assert-True (@($s.Warnings | Where-Object { $_ -match 'root not found' }).Count -eq 1) 'warning'
 }
+Test-Case 'detect: unreadable boost.php, .git/config and private/ never throw' {
+    if ((Get-CurrentOs) -eq 'windows') { return }
+    $d = New-Site @{ 'artisan' = 'x'; 'config/boost.php' = 'x'; '.git/config' = 'x'; 'private/a.txt' = 'x' }
+    $locked = @('config/boost.php', '.git/config', 'private') | ForEach-Object { Join-Path $d $_ }
+    foreach ($f in $locked) { & chmod 000 $f }
+    & chmod 300 $locked[2]   # private/: traversable but not listable
+    try { $s = Get-SiteInfo $d; $err = '' } catch { $err = $_.Exception.Message }
+    foreach ($f in $locked) { & chmod 755 $f }
+    Remove-Item -Recurse -Force $d
+    Assert-Equal '' $err 'no throw'; Assert-Equal 'laravel' $s.Stack 'Stack'
+    Assert-True (@($s.Warnings | Where-Object { $_ -like '*boost.php*' }).Count -gt 0) "warning [$($s.Warnings -join '|')]"
+}

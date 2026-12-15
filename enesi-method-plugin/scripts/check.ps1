@@ -1,10 +1,10 @@
-param([ValidateSet('Check', 'Hook', 'Gate', 'Detect', 'Profile')][string]$Mode = 'Check')
+param([ValidateSet('Check', 'Hook', 'Gate', 'Detect', 'Profile', 'Secret')][string]$Mode = 'Check')
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib.ps1')
 
-# stdin only in Gate/Profile: reading it from a console in Check/Hook would block.
+# stdin only in Gate/Profile/Secret: reading it from a console in Check/Hook would block.
 $in = ''
-if ($Mode -eq 'Gate' -or $Mode -eq 'Profile') { try { $in = [Console]::In.ReadToEnd() } catch { $in = '' } }
+if ($Mode -eq 'Gate' -or $Mode -eq 'Profile' -or $Mode -eq 'Secret') { try { $in = [Console]::In.ReadToEnd() } catch { $in = '' } }
 $dir = $env:CLAUDE_PROJECT_DIR
 if (-not $dir -and $in -and $Mode -eq 'Gate') { try { $dir = [string]($in | ConvertFrom-Json).cwd } catch { } }
 if (-not $dir) { $dir = (Get-Location).Path }
@@ -26,11 +26,26 @@ if ($Mode -eq 'Profile') {
     } catch { [Console]::Error.Write(("enesi-method profile failed: $($_.Exception.Message)`n" -replace '[^\x00-\x7F]', '?')); exit 1 }
 }
 
+if ($Mode -eq 'Secret') {
+    # Messages never include the input: it holds the password.
+    $deck = $null; try { $deck = ($in | ConvertFrom-Json -ErrorAction Stop).deck } catch { }
+    if ($null -eq $deck -or -not ($deck.user -is [string] -and $deck.user) -or -not ($deck.app_password -is [string] -and $deck.app_password)) {
+        [Console]::Error.Write("enesi-method secret failed: expected {`"deck`":{`"user`":`"...`",`"app_password`":`"...`"}} on stdin.`n"); exit 1
+    }
+    try {
+        Save-LocalSecret $dir (Get-ClaudeHome) 'deck' ([pscustomobject]@{ user = $deck.user; app_password = $deck.app_password })
+        [Console]::Out.Write(("Secret saved: deck credentials for $dir`n" -replace '[^\x00-\x7F]', '?')); exit 0
+    } catch { [Console]::Error.Write(("enesi-method secret failed: $($_.Exception.Message)`n" -replace '[^\x00-\x7F]', '?')); exit 1 }
+}
+
 try { $r = Invoke-EnesiCheck $Mode $in $dir }
 catch {
     # Here the gate target was never recognized: fail open (Gate); Hook text goes to stdout, the only stream Claude sees.
     $m = "enesi-method check failed: $($_.Exception.Message)`n"
-    if ($Mode -eq 'Hook') { $r = [pscustomobject]@{ ExitCode = 0; Stdout = "$m" + "Run /enesi-method:check.`n"; Stderr = '' } }
+    if ($Mode -eq 'Hook') {
+        $n = Get-OnboardingNotice $dir (Get-ClaudeHome); if ($n) { $n += "`n" }
+        $r = [pscustomobject]@{ ExitCode = 0; Stdout = "$m" + "Run /enesi-method:check.`n" + $n; Stderr = '' }
+    }
     elseif ($Mode -eq 'Gate') { $r = [pscustomobject]@{ ExitCode = 0; Stdout = ''; Stderr = $m } }
     else { $r = [pscustomobject]@{ ExitCode = 1; Stdout = ''; Stderr = $m } }
 }

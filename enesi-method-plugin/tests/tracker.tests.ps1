@@ -11,6 +11,10 @@ Test-Case 'tracker: valid jira, trello, github, with url and states' {
     $tr = [pscustomobject]@{ type = 'github'; ref = 'a/b'; url = 'https://github.com/a/b'; states = [pscustomobject]@{ start = 'In progress'; delivered = 'Done' } }
     Assert-Equal 0 @(Test-EnesiProfile (New-TrackerProfile $tr)).Count 'full'
 }
+Test-Case 'tracker: deck with an https Nextcloud base URL' {
+    Assert-Equal 0 @(Test-EnesiProfile (New-TrackerProfile ([pscustomobject]@{ type = 'deck'; ref = 'https://cloud.example.com'; board = '12'; states = [pscustomobject]@{ start = 'Doing'; delivered = 'Done' } }))).Count 'ok'
+    foreach ($r in 'http://cloud.example.com', 'cloud.example.com', 'HTTPS:/x') { Assert-True (@(Test-EnesiProfile (New-TrackerProfile (New-Tracker 'deck' $r))).Count -gt 0) "bad [$r]" }
+}
 Test-Case 'tracker: bad type, ref, url, states' {
     Assert-True (@(Test-EnesiProfile (New-TrackerProfile (New-Tracker 'asana' 'X'))).Count -gt 0) 'type'
     Assert-True (@(Test-EnesiProfile (New-TrackerProfile (New-Tracker 'jira' ''))).Count -gt 0) 'empty ref'
@@ -33,7 +37,7 @@ Test-Case 'tracker: Write puts tracker after verify, stable and round-trips' {
     Assert-Equal 'jira|PROJ|In Progress|Done' ($back.tracker.type + '|' + $back.tracker.ref + '|' + $back.tracker.states.start + '|' + $back.tracker.states.delivered) 'fields'
     Assert-Equal $first $second 'idempotent'
 }
-Test-Case 'tracker: Write omits nothing when null, and without tracker stays valid' {
+Test-Case 'tracker: Write omits the key when tracker is null or absent' {
     $d = New-Site @{}
     $a = Write-EnesiProfile $d (New-TrackerProfile $null); $ta = [IO.File]::ReadAllText($a) | ConvertFrom-Json
     $null = Write-EnesiProfile $d (New-Profile); $tb = [IO.File]::ReadAllText($a) | ConvertFrom-Json; Remove-Item -Recurse -Force $d

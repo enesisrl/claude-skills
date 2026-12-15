@@ -3,6 +3,7 @@ $script:MasterEntry = ',{"id":"master-laravel-enesi-plugin@enesi-master","versio
 $script:MasterList = $script:GoodList.TrimEnd(']') + $script:MasterEntry
 $script:MasterFiles = @{ 'private/artisan' = 'x'; 'private/composer.json' = $script:CoreReq }
 $script:WarnText = 'This project is not onboarded: run /enesi-method:onboarding.'
+$script:UnapprovedText = "The project profile .enesi/progetto.json is new or changed and not approved on this machine: run /enesi-method:onboarding and choose 'configura questa macchina'."
 $script:ProfJson = '{"schema":1,"stack":"laravel","root_app":".","verify":{"test":{"cmd":["{php}","artisan","test"],"cwd":".","required":true}},"onboarded_with":"1.0.0"}'
 $script:OnboardIn = '{"hook_event_name":"PreToolUse","tool_name":"Skill","tool_input":{"skill":"enesi-method:onboarding"}}'
 $script:DemoIn = '{"hook_event_name":"PreToolUse","tool_name":"Skill","tool_input":{"skill":"enesi-method:demo"}}'
@@ -29,8 +30,9 @@ Test-Case 'onboarding hook: warns only with .git and no profile, also when compl
     Assert-Equal 0 $r.ExitCode 'ExitCode'; Assert-True ($r.Stdout -like "*$script:WarnText*") "Stdout [$($r.Stdout)]"
     $d = New-Site @{ 'index.php' = 'x' }; $r = Invoke-EnesiCheck 'Hook' '' $d $run $h 'mac'; Remove-Item -Recurse -Force $d
     Assert-Equal '' $r.Stdout 'no .git'
-    $d = New-Site @{ '.git/HEAD' = 'x'; '.enesi/progetto.json' = $script:ProfJson }; $r = Invoke-EnesiCheck 'Hook' '' $d $run $h 'mac'; Remove-Item -Recurse -Force $d
-    Assert-Equal '' $r.Stdout 'with profile'
+    $d = New-Site @{ '.git/HEAD' = 'x'; '.enesi/progetto.json' = $script:ProfJson }; Save-ProfileApproval $d $h
+    $r = Invoke-EnesiCheck 'Hook' '' $d $run $h 'mac'; Remove-Item -Recurse -Force $d
+    Assert-Equal '' $r.Stdout 'with approved profile'
     Remove-Item -Recurse -Force $h
 }
 Test-Case 'onboarding hook: warning is added to the unmet-requirements text' {
@@ -94,4 +96,55 @@ Test-Case 'check.ps1 Detect: JSON with Stack, UTF-8; unreadable root exits 1' {
     Assert-Equal 0 $r.ExitCode 'non-ascii root'
     $r = Invoke-ModeChild 'Detect' '' (Join-Path $d 'missing') $h; Remove-Item -Recurse -Force $h
     Assert-Equal 1 $r.ExitCode 'missing root'
+}
+Test-Case 'onboarding hook: profile not approved or changed after approval gives the approval notice' {
+    $h = New-Home; $run = New-Runner $script:GoodList
+    foreach ($files in @(@{ '.enesi/progetto.json' = $script:ProfJson }, @{ '.git/HEAD' = 'x'; '.enesi/progetto.json' = '{bad' })) {
+        $d = New-Site $files; $r = Invoke-EnesiCheck 'Hook' '' $d $run $h 'mac'; Remove-Item -Recurse -Force $d
+        Assert-Equal 0 $r.ExitCode 'ExitCode'; Assert-Equal ($script:UnapprovedText + "`n") $r.Stdout 'unapproved'
+    }
+    $d = New-Site @{ '.git/HEAD' = 'x'; '.enesi/progetto.json' = $script:ProfJson }; Save-ProfileApproval $d $h
+    [IO.File]::WriteAllText((Join-Path $d '.enesi/progetto.json'), $script:ProfJson.Replace('"1.0.0"', '"1.0.1"'))
+    $r = Invoke-EnesiCheck 'Hook' '' $d $run $h 'mac'; Remove-Item -Recurse -Force $d, $h
+    Assert-True ($r.Stdout -like "*$script:UnapprovedText*") "changed [$($r.Stdout)]"
+}
+Test-Case 'onboarding hook: notice still printed when the check itself fails' {
+    $h = New-Home; $boom = { param($f, $a, $w, $t) if ("$f" -like '*claude*') { return [pscustomobject]@{ Found = $true; TimedOut = $false; ExitCode = 0; Stdout = $script:GoodList; Stderr = '' } }; throw 'boom' }
+    $d = New-Site @{ '.git/HEAD' = 'x' }; $r = Invoke-EnesiCheck 'Hook' '' $d $boom $h 'mac'; Remove-Item -Recurse -Force $d
+    Assert-Equal 0 $r.ExitCode 'ExitCode'
+    Assert-True ($r.Stdout -like '*could not verify*' -and $r.Stdout -like "*$script:WarnText*") "Stdout [$($r.Stdout)]"
+    $d = New-Site @{ '.enesi/progetto.json' = $script:ProfJson }; $r = Invoke-EnesiCheck 'Hook' '' $d $boom $h 'mac'; Remove-Item -Recurse -Force $d, $h
+    Assert-True ($r.Stdout -like "*$script:UnapprovedText*") "unapproved [$($r.Stdout)]"
+}
+Test-Case 'master requirement: listed together with missing base plugins' {
+    $h = New-Home; $d = New-Site $script:MasterFiles
+    $r = Invoke-EnesiCheck 'Check' '' $d (New-Runner '[]') $h 'mac'; Remove-Item -Recurse -Force $d, $h
+    Assert-True ($r.Stdout -like '*egm@egm : not installed*') "base [$($r.Stdout)]"
+    Assert-True ($r.Stdout -like '*master-laravel-enesi-plugin@enesi-master : not installed*') "master [$($r.Stdout)]"
+}
+Test-Case 'approval: survives a CRLF conversion of the profile' {
+    $d = New-Site @{}; $h = New-Home
+    $path = Write-EnesiProfile $d ($script:ProfJson | ConvertFrom-Json); Save-ProfileApproval $d $h
+    [IO.File]::WriteAllText($path, ([IO.File]::ReadAllText($path) -replace "`r?`n", "`r`n"))
+    $ok = Test-ProfileApproved $d $h; Remove-Item -Recurse -Force $d, $h
+    Assert-True $ok 'approved after CRLF'
+}
+Test-Case 'check.ps1 Profile: identical content leaves the file bytes untouched' {
+    $d = New-Site @{}; $h = New-Home
+    $path = Write-EnesiProfile $d ($script:ProfJson | ConvertFrom-Json)
+    [IO.File]::WriteAllText($path, ([IO.File]::ReadAllText($path) -replace "`r?`n", "`r`n")); $before = [IO.File]::ReadAllBytes($path)
+    $r = Invoke-ModeChild 'Profile' $script:ProfJson $d $h
+    $after = [IO.File]::ReadAllBytes($path); $ok = Test-ProfileApproved $d $h; Remove-Item -Recurse -Force $d, $h
+    Assert-Equal 0 $r.ExitCode "ExitCode [$($r.Stderr)]"
+    Assert-Equal ([Convert]::ToBase64String($before)) ([Convert]::ToBase64String($after)) 'bytes'; Assert-True $ok 'approved'
+}
+Test-Case 'check.ps1 Profile: non-ASCII written as \uXXXX arrives decoded' {
+    $d = New-Site @{}; $h = New-Home
+    $in = $script:ProfJson.Replace('"onboarded_with"', '"tracker":{"type":"jira","ref":"P","states":{"start":"In lavorazione \u00e0"}},"onboarded_with"')
+    $r = Invoke-ModeChild 'Profile' $in $d $h
+    $p = Join-Path $d '.enesi/progetto.json'; $bytes = [IO.File]::ReadAllBytes($p); $back = [IO.File]::ReadAllText($p) | ConvertFrom-Json
+    Remove-Item -Recurse -Force $d, $h
+    Assert-Equal 0 $r.ExitCode "ExitCode [$($r.Stderr)]"
+    Assert-Equal ('In lavorazione ' + [char]0xE0) $back.tracker.states.start 'decoded'
+    Assert-True ($bytes[0] -ne 0xEF) 'no BOM'
 }

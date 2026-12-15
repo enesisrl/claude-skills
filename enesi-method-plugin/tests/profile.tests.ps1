@@ -69,3 +69,20 @@ Test-Case 'profile: single-element cmd stays an array' {
     $path = Write-EnesiProfile $d $p; $txt = [IO.File]::ReadAllText($path); Remove-Item -Recurse -Force $d
     Assert-True ($txt -match '"cmd":\s*\[') 'array'
 }
+Test-Case 'profile: unknown keys rejected at every level' {
+    $p = New-Profile; $p | Add-Member -NotePropertyName extra -NotePropertyValue 1
+    Assert-True (@(Test-EnesiProfile $p) -contains 'extra : unknown key') 'top'
+    $p = New-Profile; $p | Add-Member -NotePropertyName tracker -NotePropertyValue ([pscustomobject]@{ type = 'jira'; ref = 'P'; token = 'x' })
+    Assert-True (@(Test-EnesiProfile $p) -contains 'tracker.token : unknown key') 'tracker'
+    $p = New-Profile; $p | Add-Member -NotePropertyName tracker -NotePropertyValue ([pscustomobject]@{ type = 'jira'; ref = 'P'; states = [pscustomobject]@{ start = 'a'; review = 'b' } })
+    Assert-True (@(Test-EnesiProfile $p) -contains 'tracker.states.review : unknown key') 'states'
+}
+Test-Case 'profile: verify required as an object, onboarded_with a string' {
+    $p = New-Profile; $p.PSObject.Properties.Remove('verify')
+    Assert-True (@(Test-EnesiProfile $p).Count -gt 0) 'verify missing'
+    Assert-True (@(Test-EnesiProfile (New-Profile @{ verify = 'x' })).Count -gt 0) 'verify string'
+    Assert-True (@(Test-EnesiProfile (New-Profile @{ verify = $null })).Count -gt 0) 'verify null'
+    Assert-True (@(Test-EnesiProfile (New-Profile @{ onboarded_with = 3 })).Count -gt 0) 'onboarded_with number'
+    $p = New-Profile; $p.PSObject.Properties.Remove('onboarded_with')
+    Assert-True (@(Test-EnesiProfile $p).Count -gt 0) 'onboarded_with missing'
+}
