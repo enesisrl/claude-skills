@@ -91,6 +91,7 @@ function Invoke-External([string]$file, [string[]]$arguments, [string]$workingDi
     $psi.FileName = $exe; $psi.Arguments = $argStr
     $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
     $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
+    $utf8 = New-Object Text.UTF8Encoding $false; $psi.StandardOutputEncoding = $utf8; $psi.StandardErrorEncoding = $utf8   # 5.1 would use the OEM code page: garbles git's UTF-8 names
     if ($workingDir) { $psi.WorkingDirectory = $workingDir }
     $p = New-Object System.Diagnostics.Process
     $p.StartInfo = $psi
@@ -639,4 +640,100 @@ function Save-LocalSecret([string]$root, [string]$claudeHome, [string]$name, $va
 function Get-LocalSecret([string]$root, [string]$claudeHome, [string]$name) {
     try { return (Get-ProfileProp (Find-RootValue (Get-ProfileProp (Read-LocalObject (Join-Path $claudeHome 'enesi-method/secrets.json')) 'projects') $root) $name) }
     catch { return $null }
+}
+
+# --- Delivery (/enesi-method:consegna, step 1): read-only git state, only `git fetch` writes ---
+
+# Why a changed file gets no .diff ('' = it gets one).
+function Get-DeliverySkipReason([string]$path) {
+    $leaf = ($path -split '/')[-1]
+    if (@('composer.lock', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml') -ccontains $leaf) { return 'lock file' }
+    if ("/$path" -match '/(vendor|node_modules)/' -or "/$path" -match '/public/build/') { return 'excluded folder' }
+    return ''
+}
+
+# Returns Ok, Problems, Warnings, Commits (Id, Author, Subject, Body), Files (all changed paths, plain),
+# Skipped (Path, Reason: files listed in Files but without a .diff), Diffs (Path, File: name inside DiffDir),
+# DiffDir (outside the repo) and Base (sha the diffs start from).
+function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir, [string]$base = '', [string]$claudeHome = '') {
+    if (-not $runner) { $runner = { param($f, $a, $w, $t) Invoke-External $f $a $w $t } }
+    if (-not $claudeHome) { $claudeHome = Get-ClaudeHome }
+    $problems = New-Object System.Collections.Generic.List[string]
+    $warnings = New-Object System.Collections.Generic.List[string]
+    $commits = @(); $files = @(); $skipped = @(); $diffs = @(); $diffDir = ''; $baseSha = ''
+    $done = {
+        [pscustomobject]@{ Ok = ($problems.Count -eq 0); Problems = [string[]]$problems.ToArray(); Warnings = [string[]]$warnings.ToArray()
+            Commits = [object[]]@($commits); Files = [string[]]@($files); Skipped = [object[]]@($skipped); Diffs = [object[]]@($diffs); DiffDir = $diffDir; Base = $baseSha }
+    }
+    $git = { param([string[]]$a, [int]$t = 60) & $runner 'git' (@('-c', 'core.quotepath=off') + $a) $root $t }
+    $lines = { param($r) @(([string]$r.Stdout) -split "`r?`n" | Where-Object { $_ }) }
+
+    $pw = New-Object System.Collections.Generic.List[string]
+    $prof = Read-JsonFile (Join-Path $root '.enesi/progetto.json') $pw
+    if ($null -eq $prof -or $pw.Count -gt 0 -or @(Test-EnesiProfile $prof).Count -gt 0) { $problems.Add('profile missing or invalid'); return (& $done) }
+    if (-not (Test-ProfileApproved $root $claudeHome)) { $problems.Add('profile not approved on this machine'); return (& $done) }
+
+    # --show-cdup is empty exactly at the top level (and symlink-safe, unlike comparing --show-toplevel).
+    $r = & $git @('rev-parse', '--show-cdup')
+    if (-not $r.Found -or $r.ExitCode -ne 0 -or ([string]$r.Stdout).Trim()) { $problems.Add('not a git repository root'); return (& $done) }
+    $gd = ([string](& $git @('rev-parse', '--absolute-git-dir')).Stdout).Trim()
+    if ((& $git @('symbolic-ref', '-q', 'HEAD')).ExitCode -ne 0) { $problems.Add('detached HEAD') }
+    if (@('rebase-merge', 'rebase-apply', 'MERGE_HEAD', 'CHERRY_PICK_HEAD') | Where-Object { Test-Path -LiteralPath (Join-Path $gd $_) }) { $problems.Add('rebase or merge in progress') }
+    if (([string](& $git @('status', '--porcelain')).Stdout).Trim()) { $problems.Add('working tree not clean') }
+    if ($problems.Count -gt 0) { return (& $done) }
+
+    if ((& $lines (& $git @('remote'))).Count -gt 0) {
+        if ((& $git @('fetch') 120).ExitCode -ne 0) { $warnings.Add('git fetch failed: working with local state') }
+    }
+    # rev-list HEAD --not --remotes returns the whole history when no remote ref exists: detect that first.
+    $remoteRefs = @(& $lines (& $git @('for-each-ref', '--format=%(refname)', 'refs/remotes')))
+    if (-not $base -and $remoteRefs.Count -eq 0) { $problems.Add('no remote: base required'); return (& $done) }
+    if ((& $git @('rev-parse', '--verify', '-q', 'HEAD')).ExitCode -ne 0) { $problems.Add('nothing to deliver'); return (& $done) }
+
+    $exclude = @('--not'); if ($base) { $exclude += $base } else { $exclude += '--remotes' }
+    $r = & $git (@('log', '--no-merges', '-z', '--format=%H%x1f%an%x1f%s%x1f%b', 'HEAD') + $exclude)
+    if ($r.ExitCode -ne 0) { throw "git log failed: $($r.Stderr)" }
+    $commits = @(([string]$r.Stdout -split "`0") | Where-Object { $_.Trim() } | ForEach-Object {
+        $f = $_.TrimStart("`r", "`n") -split [char]0x1F, 4
+        [pscustomobject]@{ Id = $f[0]; Author = $f[1]; Subject = $f[2]; Body = ([string]$f[3]).TrimEnd() }
+    })
+    if ($commits.Count -eq 0) { $problems.Add('nothing to deliver'); return (& $done) }
+
+    # Diff base: with -Base, merge-base(HEAD, base); otherwise the merge-base with the nearest remote-tracking ref
+    # (fewest commits up to HEAD), i.e. the same notion of "already pushed" as the commit list.
+    $cands = @(if ($base) { $base } else { $remoteRefs })
+    $best = $null; $bestN = [int]::MaxValue
+    foreach ($c in $cands) {
+        $m = & $git @('merge-base', 'HEAD', $c)
+        if ($m.ExitCode -ne 0) { continue }
+        $sha = ([string]$m.Stdout).Trim()
+        $n = [int](([string](& $git @('rev-list', '--count', "$sha..HEAD")).Stdout).Trim())
+        if ($n -lt $bestN) { $best = $sha; $bestN = $n }
+    }
+    if (-not $best) { $best = '4b825dc642cb6eb9a060e54bf8d69288fbd09020' }   # empty tree: unrelated histories
+    $baseSha = $best
+
+    $r = & $git @('diff', '-z', '--numstat', '--no-renames', $baseSha, 'HEAD')
+    if ($r.ExitCode -ne 0) { throw "git diff failed: $($r.Stderr)" }
+    if (-not $outDir) { $outDir = Join-Path ([IO.Path]::GetTempPath()) ('enesi-consegna-' + [guid]::NewGuid().ToString('N')) }
+    New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+    $diffDir = $outDir
+    $fl = New-Object System.Collections.Generic.List[string]; $sk = New-Object System.Collections.Generic.List[object]; $df = New-Object System.Collections.Generic.List[object]
+    foreach ($rec in (([string]$r.Stdout -split "`0") | Where-Object { $_ })) {
+        $p = $rec -split "`t", 3
+        if ($p.Count -lt 3) { continue }
+        $path = $p[2]; $fl.Add($path)
+        $reason = Get-DeliverySkipReason $path
+        if (-not $reason -and $p[0] -ceq '-') { $reason = 'binary' }
+        if (-not $reason -and ([int]$p[0] + [int]$p[1]) -gt 2000) { $reason = "diff too large: $([int]$p[0] + [int]$p[1]) lines" }
+        if ($reason) { $sk.Add([pscustomobject]@{ Path = $path; Reason = $reason }); continue }
+        $d = & $git @('diff', '--no-renames', $baseSha, 'HEAD', '--', ":(literal)$path")
+        if ($d.ExitCode -ne 0) { throw "git diff failed for a file: $($d.Stderr)" }
+        $leaf = (($path -split '/')[-1] -replace '[^A-Za-z0-9._-]', '_'); if ($leaf.Length -gt 60) { $leaf = $leaf.Substring(0, 60) }
+        $name = ('{0:0000}-{1}.diff' -f ($df.Count + 1), $leaf)   # counter makes it unique; no separators possible
+        [IO.File]::WriteAllText((Join-Path $outDir $name), [string]$d.Stdout, (New-Object Text.UTF8Encoding $false))
+        $df.Add([pscustomobject]@{ Path = $path; File = $name })
+    }
+    $files = $fl.ToArray(); $skipped = $sk.ToArray(); $diffs = $df.ToArray()
+    return (& $done)
 }
