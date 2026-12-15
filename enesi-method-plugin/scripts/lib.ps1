@@ -652,7 +652,33 @@ function Get-DeliverySkipReason([string]$path) {
     return ''
 }
 
-# Returns Ok, Problems, Warnings, Commits (Id, Author, Subject, Body), Files (all changed paths, plain),
+# Ticket keys named in commit Subject/Body, per tracker type: distinct, in order of appearance. Text is untrusted: regex only,
+# config values escaped. GitHub keys are '#N'; Deck ref is the Nextcloud base URL; Trello gives the card id.
+function Get-TicketKeys($tracker, [object[]]$commits) {
+    $type = [string](Get-ProfileProp $tracker 'type'); $ref = [string](Get-ProfileProp $tracker 'ref')
+    $e = [regex]::Escape($ref.TrimEnd('/'))
+    $pat = switch ($type) {
+        'jira'   { "\b($e-\d+)\b" }
+        'github' { "(?<![\w/.&-])(?i:$e)#(\d+)(?!\w)|(?<![\w/&])#(\d+)(?!\w)" }
+        'trello' { 'trello\.com/c/([A-Za-z0-9]+)' }
+        'deck'   { "(?i:$e)(?:/index\.php)?/apps/deck/(?:#/)?(?:board/\d+/)?card/(\d+)" }
+        default  { $null }
+    }
+    $keys = New-Object System.Collections.Generic.List[string]
+    if (-not $pat -or -not $ref) { return [string[]]@() }
+    foreach ($c in @($commits)) {
+        foreach ($text in @([string]$c.Subject, [string]$c.Body)) {
+            foreach ($m in [regex]::Matches($text, $pat)) {
+                $k = if ($type -ceq 'github') { '#' + $(if ($m.Groups[1].Success) { $m.Groups[1].Value } else { $m.Groups[2].Value }) }
+                     else { $m.Groups[1].Value }
+                if (-not $keys.Contains($k)) { $keys.Add($k) }
+            }
+        }
+    }
+    return [string[]]$keys.ToArray()
+}
+
+# Returns Ok, Problems, Warnings, Tickets (see Get-TicketKeys), Commits (Id, Author, Subject, Body), Files (all changed paths, plain),
 # Skipped (Path, Reason: files listed in Files but without a .diff), Diffs (Path, File: name inside DiffDir),
 # DiffDir (outside the repo) and Base (sha the diffs start from). Any unexpected git failure throws.
 function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir, [string]$base = '', [string]$claudeHome = '') {
@@ -660,10 +686,10 @@ function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir,
     if (-not $claudeHome) { $claudeHome = Get-ClaudeHome }
     $problems = New-Object System.Collections.Generic.List[string]
     $warnings = New-Object System.Collections.Generic.List[string]
-    $commits = @(); $files = @(); $skipped = @(); $diffs = @(); $diffDir = ''; $baseSha = ''
+    $tickets = [string[]]@(); $commits = @(); $files = @(); $skipped = @(); $diffs = @(); $diffDir = ''; $baseSha = ''
     $done = {
         [pscustomobject]@{ Ok = ($problems.Count -eq 0); Problems = [string[]]$problems.ToArray(); Warnings = [string[]]$warnings.ToArray()
-            Commits = [object[]]@($commits); Files = [string[]]@($files); Skipped = [object[]]@($skipped); Diffs = [object[]]@($diffs); DiffDir = $diffDir; Base = $baseSha }
+            Tickets = [string[]]@($tickets); Commits = [object[]]@($commits); Files = [string[]]@($files); Skipped = [object[]]@($skipped); Diffs = [object[]]@($diffs); DiffDir = $diffDir; Base = $baseSha }
     }
     $git = { param([string[]]$a, [int]$t = 60) & $runner 'git' (@('--no-optional-locks', '-c', 'core.quotepath=off') + $a) $root $t }
     # A failed or timed-out call never counts as empty output.
@@ -712,6 +738,7 @@ function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir,
         [pscustomobject]@{ Id = $f[0]; Author = $f[1]; Subject = $f[2]; Body = ([string]$f[3]).TrimEnd() }
     })
     if ($commits.Count -eq 0) { $problems.Add('nothing to deliver'); return (& $done) }
+    $tickets = Get-TicketKeys (Get-ProfileProp $prof 'tracker') $commits
 
     # Diff base: with -Base, merge-base(HEAD, base). Otherwise the boundary commits of HEAD --not --remotes (the pushed
     # commits the new work sits on); with several (e.g. a merged pushed main) the one with fewest commits up to HEAD.
