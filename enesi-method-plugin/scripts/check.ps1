@@ -22,14 +22,14 @@ if ($Mode -eq 'Detect') {
 if ($Mode -eq 'Delivery') {
     try {
         $st = Get-DeliveryState $dir $null '' $Base
-        $written = @(); if ($st.DiffDir) { try { $written = Write-DeliveryFiles $st } catch { try { $null = Remove-DeliveryDir $st.DiffDir } catch { }; throw } }
+        $written = @(); if ($st.DiffDir) { try { $written = Write-DeliveryFiles $st } catch { try { $null = Remove-DeliveryDir $st.DiffDir $dir } catch { }; throw } }
         $b = (New-Object Text.UTF8Encoding $false).GetBytes((ConvertTo-Json -InputObject (Get-DeliveryCompact $st $written) -Depth 4) + "`n")
         $o = [Console]::OpenStandardOutput(); $o.Write($b, 0, $b.Length); $o.Flush()
         if ($st.Ok) { exit 0 } else { exit 1 }
     } catch { [Console]::Error.Write(("enesi-method delivery failed: $($_.Exception.Message)`n" -replace '[^\x00-\x7F]', '?')); exit 1 }
 }
 if ($Mode -eq 'Cleanup') {
-    try { $null = Remove-DeliveryDir $targetDir; [Console]::Out.Write("Cleanup done`n"); exit 0 }
+    try { $null = Remove-DeliveryDir $targetDir $dir; [Console]::Out.Write("Cleanup done`n"); exit 0 }
     catch { [Console]::Error.Write(("enesi-method $($_.Exception.Message)`n" -replace '[^\x00-\x7F]', '?')); exit 1 }
 }
 if ($Mode -eq 'Deck') {

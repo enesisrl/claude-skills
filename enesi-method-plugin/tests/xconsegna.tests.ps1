@@ -25,20 +25,40 @@ Test-Case 'consegna: all files skipped -> mappa.txt says nessuno' {
 }
 }
 
-Test-Case 'cleanup: removes only enesi-consegna-* directly under the temp dir' {
-    $ok = Join-Path $tmpRoot ('enesi-consegna-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $ok | Out-Null
+Test-Case 'cleanup: removes only enesi-consegna-* directly under <root>/.enesi/tmp' {
+    $p = Join-Path $tmpRoot ('enesi cl ' + [guid]::NewGuid().ToString('N')); $t = Join-Path $p '.enesi/tmp'
+    $ok = Join-Path $t ('enesi-consegna-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $ok | Out-Null
     [IO.File]::WriteAllText((Join-Path $ok 'x'), 'x')
-    $other = Join-Path $tmpRoot ('keep-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $other | Out-Null
+    $other = Join-Path $t ('keep-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $other | Out-Null
     $nested = Join-Path $other 'enesi-consegna-x'; New-Item -ItemType Directory -Path $nested | Out-Null
-    $r1 = Invoke-ModeChild 'Cleanup' '' $tmpRoot $tmpRoot "-Dir `"$other`""
-    $r2 = Invoke-ModeChild 'Cleanup' '' $tmpRoot $tmpRoot "-Dir `"$nested`""
-    $r3 = Invoke-ModeChild 'Cleanup' '' $tmpRoot $tmpRoot "-Dir `"$tmpRoot`""
-    $r4 = Invoke-ModeChild 'Cleanup' '' $tmpRoot $tmpRoot "-Dir `"$ok`""
-    $r5 = Invoke-ModeChild 'Cleanup' '' $tmpRoot $tmpRoot ''
-    $kept = (Test-Path $other) -and (Test-Path $nested); $gone = -not (Test-Path $ok)
-    Remove-Item -Recurse -Force $other
-    Assert-Equal 1 $r1.ExitCode 'wrong name'; Assert-Equal 1 $r2.ExitCode 'wrong parent'; Assert-Equal 1 $r3.ExitCode 'temp itself'
+    $old = Join-Path $tmpRoot ('enesi-consegna-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $old | Out-Null
+    $r1 = Invoke-ModeChild 'Cleanup' '' $p $p "-Dir `"$other`""
+    $r2 = Invoke-ModeChild 'Cleanup' '' $p $p "-Dir `"$nested`""
+    $r3 = Invoke-ModeChild 'Cleanup' '' $p $p "-Dir `"$t`""
+    $r6 = Invoke-ModeChild 'Cleanup' '' $p $p "-Dir `"$old`""
+    $r4 = Invoke-ModeChild 'Cleanup' '' $p $p "-Dir `"$ok`""
+    $r5 = Invoke-ModeChild 'Cleanup' '' $p $p ''
+    $kept = (Test-Path $other) -and (Test-Path $nested) -and (Test-Path $old); $gone = -not (Test-Path $ok)
+    Remove-Item -Recurse -Force $p, $old
+    Assert-Equal 1 $r1.ExitCode 'wrong name'; Assert-Equal 1 $r2.ExitCode 'wrong parent'; Assert-Equal 1 $r3.ExitCode 'tmp itself'
+    Assert-Equal 1 $r6.ExitCode 'old system temp location'
     Assert-Equal 0 $r4.ExitCode "ok [$($r4.Stderr)]"; Assert-Equal 1 $r5.ExitCode 'no dir'; Assert-True ($kept -and $gone) 'effects'
+}
+Test-Case 'cleanup: refused when .enesi/tmp or the delivery dir is a link' {
+    $p = Join-Path $tmpRoot ('enesi cl ' + [guid]::NewGuid().ToString('N')); $out = Join-Path $tmpRoot ('enesi out ' + [guid]::NewGuid().ToString('N'))
+    $victim = Join-Path $out ('enesi-consegna-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $victim, (Join-Path $p '.enesi') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $victim 'x'), 'x')
+    $ok = $true; try { New-Item -ItemType SymbolicLink -Path (Join-Path $p '.enesi/tmp') -Target $out -ErrorAction Stop | Out-Null } catch { $ok = $false }
+    if (-not $ok) { Remove-Item -Recurse -Force $p, $out; Write-Host 'SKIP symlink not creatable'; return }
+    $r1 = Invoke-ModeChild 'Cleanup' '' $p $p "-Dir `"$(Join-Path $p (Join-Path '.enesi/tmp' (Split-Path -Leaf $victim)))`""
+    $k1 = Test-Path (Join-Path $victim 'x')
+    (Get-Item -LiteralPath (Join-Path $p '.enesi/tmp') -Force).Delete()
+    $t = Join-Path $p '.enesi/tmp'; New-Item -ItemType Directory -Path $t | Out-Null
+    $lnk = Join-Path $t 'enesi-consegna-lnk'; New-Item -ItemType SymbolicLink -Path $lnk -Target $victim | Out-Null
+    $r2 = Invoke-ModeChild 'Cleanup' '' $p $p "-Dir `"$lnk`""
+    $k2 = Test-Path (Join-Path $victim 'x')
+    (Get-Item -LiteralPath $lnk -Force).Delete(); Remove-Item -Recurse -Force $p, $out
+    Assert-Equal 1 $r1.ExitCode 'tmp is a link'; Assert-Equal 1 $r2.ExitCode 'dir is a link'; Assert-True ($k1 -and $k2) 'outside kept'
 }
 
 $script:DeckProf = '{"schema":1,"stack":"other","root_app":".","verify":{},"tracker":{"type":"deck","ref":"https://cloud.example.com","board":"7","states":{"delivered":"Fatto"}},"onboarded_with":"x"}'
@@ -48,7 +68,7 @@ function New-DeckEnv() {
     $null = Invoke-ModeChild 'Secret' $script:DeckIn $d $h
     [pscustomobject]@{ D = $d; H = $h }
 }
-function New-DeliveryTmp() { $d = Join-Path ([IO.Path]::GetTempPath()) ('enesi-consegna-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $d | Out-Null; $d }
+function New-DeliveryTmp([string]$root) { $d = Join-Path $root ('.enesi/tmp/enesi-consegna-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $d | Out-Null; $d }
 function New-FakeHttp($stacks) {
     $calls = New-Object System.Collections.Generic.List[object]; $script:Calls = $calls
     $st = $stacks
@@ -61,12 +81,12 @@ function New-FakeHttp($stacks) {
 $script:StacksJson = '[{"id":11,"title":"Da fare","cards":[{"id":42},{"id":43}]},{"id":12,"title":"Fatto","cards":[]}]'
 
 Test-Case 'deck: comment is cut at 1000 chars, non-ASCII escaped, UTF-8 bytes, headers set, nothing printed' {
-    $e = New-DeckEnv; $dd = New-DeliveryTmp; $f = Join-Path $dd 'c.txt'
+    $e = New-DeckEnv; $dd = New-DeliveryTmp $e.D; $f = Join-Path $dd 'c.txt'
     [IO.File]::WriteAllText($f, ('a' * 995 + [string][char]0xE0 + [char]0xE8 + [char]0xEC + 'xyz'), (New-Object Text.UTF8Encoding $false))
     $http = New-FakeHttp $null
     $out = Invoke-DeckAction $e.D $e.H '42' $f '' $http
     $c = $script:Calls[0]
-    Remove-Item -Recurse -Force $e.D, $e.H, $dd
+    Remove-Item -Recurse -Force $e.D, $e.H
     Assert-Equal 1 $script:Calls.Count 'one call'; Assert-Equal 'POST' $c.Method 'method'
     Assert-Equal 'https://cloud.example.com/ocs/v2.php/apps/deck/api/v1.0/cards/42/comments' $c.Uri 'uri'
     Assert-Equal 'true' $c.Headers['OCS-APIRequest'] 'ocs header'
@@ -111,18 +131,19 @@ Test-Case 'deck: -CommentFile outside a delivery dir is refused and nothing is s
     $e = New-DeckEnv; $http = New-FakeHttp $null
     $outside = Join-Path $e.D 'c.txt'; [IO.File]::WriteAllText($outside, 'hi')
     $sec = Join-Path $e.H 'enesi-method/secrets.json'
-    $nested = Join-Path (New-DeliveryTmp) 'sub'; New-Item -ItemType Directory -Path $nested | Out-Null; [IO.File]::WriteAllText((Join-Path $nested 'c.txt'), 'hi')
+    $nested = Join-Path (New-DeliveryTmp $e.D) 'sub'; New-Item -ItemType Directory -Path $nested | Out-Null; [IO.File]::WriteAllText((Join-Path $nested 'c.txt'), 'hi')
+    $old = Join-Path $tmpRoot ('enesi-consegna-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $old | Out-Null; [IO.File]::WriteAllText((Join-Path $old 'c.txt'), 'hi')
     $r = @{}
-    foreach ($t in @(@('project', $outside), @('secrets', $sec), @('nested', (Join-Path $nested 'c.txt')), @('missing', (Join-Path (Split-Path -Parent (Split-Path -Parent $nested)) 'nope.txt')))) {
+    foreach ($t in @(@('project', $outside), @('secrets', $sec), @('nested', (Join-Path $nested 'c.txt')), @('missing', (Join-Path (Split-Path -Parent (Split-Path -Parent $nested)) 'nope.txt')), @('oldtemp', (Join-Path $old 'c.txt')))) {
         $r[$t[0]] = ''; try { $null = Invoke-DeckAction $e.D $e.H '42' $t[1] '' $http } catch { $r[$t[0]] = $_.Exception.Message }
     }
     $sent = $script:Calls.Count
-    Remove-Item -Recurse -Force $e.D, $e.H, (Split-Path -Parent $nested)
+    Remove-Item -Recurse -Force $e.D, $e.H, $old
     foreach ($k in $r.Keys) { Assert-True ($r[$k] -like '*delivery directory*' -or $r[$k] -like '*not a file*') "$k refused [$($r[$k])]" }
     Assert-Equal 0 $sent 'nothing sent'
 }
 Test-Case 'deck: trailing newline in card id refused; numeric card compare; no-response message; surrogate pair kept whole' {
-    $e = New-DeckEnv; $dd = New-DeliveryTmp
+    $e = New-DeckEnv; $dd = New-DeliveryTmp $e.D
     $bad = ''; try { $null = Invoke-DeckAction $e.D $e.H "42`n" '' 'Fatto' (New-FakeHttp $null) } catch { $bad = $_.Exception.Message }
     $http = New-FakeHttp ($script:StacksJson | ConvertFrom-Json)
     $out = Invoke-DeckAction $e.D $e.H '042' '' 'Fatto' $http
@@ -131,7 +152,7 @@ Test-Case 'deck: trailing newline in card id refused; numeric card compare; no-r
     [IO.File]::WriteAllText($f, ('a' * 999 + $pair + 'b'), (New-Object Text.UTF8Encoding $false))
     $h2 = New-FakeHttp $null; $null = Invoke-DeckAction $e.D $e.H '42' $f '' $h2
     $m = ($script:Calls[0].Body | ConvertFrom-Json).message
-    Remove-Item -Recurse -Force $e.D, $e.H, $dd
+    Remove-Item -Recurse -Force $e.D, $e.H
     Assert-Equal 'invalid card id' $bad 'newline'; Assert-Equal 'Card 042 moved to Fatto' $out 'numeric compare'
     Assert-Equal 'deck GET failed: no response' $nr 'no response'
     Assert-Equal 999 $m.Length 'cut before the high surrogate'

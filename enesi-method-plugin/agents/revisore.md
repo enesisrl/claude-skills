@@ -18,7 +18,7 @@ Il prompt contiene i percorsi di:
 
 1. `commits.txt`: i commit da consegnare;
 2. `files.txt`: i file cambiati;
-3. la cartella dei diff (`DiffDir`): un file `.diff` per ogni file rivedibile e `mappa.txt` (percorso, tabulazione, file di diff). Se `mappa.txt` dice `(nessuno)` non ci sono diff: rivedi ciò che puoi leggendo i file del progetto e riporta tutto il resto in "Non rivisti";
+3. la cartella dei diff (`DiffDir`): un file `.diff` per ogni file rivedibile e `mappa.txt` (percorso, tabulazione, file di diff). Se `mappa.txt` dice `(nessuno)` non ci sono diff: rivedi ciò che puoi leggendo i file del progetto e riporta tutto il resto in "Non rivisti". La cartella è ignorata da git: Grep e Glob non vi trovano nulla, quindi apri ogni diff con Read, dal percorso assoluto ricavato da `mappa.txt`;
 4. `skipped.txt`: i file saltati (lock file, troppo grandi, binari, ecc.) con il motivo (`(nessuno)` se vuoto);
 5. lo stack del progetto (`laravel`, `master-laravel`, `master-legacy` o altro);
 6. `verifica.txt`: gli esiti delle verifiche automatiche già eseguite dal command (controlli del profilo);

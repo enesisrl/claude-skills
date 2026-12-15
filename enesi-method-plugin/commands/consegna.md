@@ -13,7 +13,7 @@ Lo script si lancia dalla root del progetto (lo script usa `CLAUDE_PROJECT_DIR` 
 
 ## 1. Controlli iniziali
 
-Lancia `-Mode Delivery` (aggiungi dopo `-Base "<rif>"`, tra virgolette, solo se serve). Exit 0: JSON compatto con `Ok`, `Problems`, `Warnings`, `Tickets`, `DiffDir`, `Base`, `Counts` (Commits, Files, Skipped, Diffs), `Subjects` e `Written` (nomi dei file scritti in `DiffDir`: `commits.txt`, `files.txt`, `skipped.txt`, `mappa.txt`). Mostra i `Warnings`; se c'è "no common base with remotes: diff against empty tree" spiega che il revisore vedrebbe tutto il progetto e proponi di rilanciare con `-Base` (la base della consegna); se c'è "no net changes" i commit non cambiano alcun file rispetto alla base (per esempio una modifica e il suo revert): dillo e chiedi se proseguire.
+Lancia `-Mode Delivery` (aggiungi dopo `-Base "<rif>"`, tra virgolette, solo se serve). Exit 0: JSON compatto con `Ok`, `Problems`, `Warnings`, `Tickets`, `DiffDir`, `Base`, `Counts` (Commits, Files, Skipped, Diffs), `Subjects` e `Written` (nomi dei file scritti in `DiffDir`: `commits.txt`, `files.txt`, `skipped.txt`, `mappa.txt`). `DiffDir` sta in `<root>/.enesi/tmp/` (ignorata da git: non conta come modifica del working tree). Mostra i `Warnings`; se c'è "no common base with remotes: diff against empty tree" spiega che il revisore vedrebbe tutto il progetto e proponi di rilanciare con `-Base` (la base della consegna); se c'è "no net changes" i commit non cambiano alcun file rispetto alla base (per esempio una modifica e il suo revert): dillo e chiedi se proseguire.
 
 Exit 1 con JSON: spiega ogni elemento di `Problems` e vai al passo 5:
 
@@ -64,7 +64,7 @@ Solo se il profilo ha `tracker` e verifica e revisione sono passate o forzate.
 
 ## 5. Riepilogo e pulizia
 
-Se `DiffDir` è valorizzato, eliminalo con `-Mode Cleanup -Dir "<DiffDir>"` (solo cartelle `enesi-consegna-*` nella cartella temporanea; se rifiuta, mostra il motivo). Poi mostra:
+Se `DiffDir` è valorizzato, eliminalo con `-Mode Cleanup -Dir "<DiffDir>"` (solo cartelle `enesi-consegna-*` in `<root>/.enesi/tmp/`; se rifiuta, mostra il motivo). Poi mostra:
 
 - commit consegnati;
 - esiti di verifica (per controllo) e di revisione;

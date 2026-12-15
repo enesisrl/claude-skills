@@ -691,7 +691,7 @@ function Get-TicketKeys($tracker, [object[]]$commits) {
 
 # Returns Ok, Problems, Warnings, Tickets (see Get-TicketKeys), Commits (Id, Author, Subject, Body), Files (all changed paths, plain),
 # Skipped (Path, Reason: files listed in Files but without a .diff), Diffs (Path, File: name inside DiffDir),
-# DiffDir (outside the repo) and Base (sha the diffs start from). Any unexpected git failure throws.
+# DiffDir (<root>/.enesi/tmp/enesi-consegna-*, ignored by git) and Base (sha the diffs start from). Any unexpected git failure throws.
 function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir, [string]$base = '', [string]$claudeHome = '') {
     if (-not $runner) { $runner = { param($f, $a, $w, $t, $v) Invoke-External $f $a $w $t $v } }
     if (-not $claudeHome) { $claudeHome = Get-ClaudeHome }
@@ -780,9 +780,16 @@ function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir,
 
     $dflags = @('--no-color', '--no-ext-diff', '--no-textconv', '--no-renames')
     $r = & $must (& $git (@('diff', '-z', '--numstat') + $dflags + @($baseSha, 'HEAD'))) 'diff'
-    if (-not $outDir) { $outDir = Join-Path ([IO.Path]::GetTempPath()) ('enesi-consegna-' + [guid]::NewGuid().ToString('N')) }
+    if (-not $outDir) {   # tests may pass their own directory; the default lives in the project, where the reviewer may read
+        $tmp = Join-Path (Join-Path $root '.enesi') 'tmp'; $gi = Join-Path $tmp '.gitignore'
+        foreach ($p in @((Split-Path -Parent $tmp), $tmp, $gi)) { if (Test-IsLink $p) { throw "delivery dir refused: $p is a link" } }
+        New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+        [IO.File]::WriteAllText($gi, "*`n", (New-Object Text.UTF8Encoding $false))   # ignores the folder and itself: git status stays clean
+        $outDir = Join-Path $tmp ('enesi-consegna-' + [guid]::NewGuid().ToString('N'))
+    }
     $created = -not (Test-Path -LiteralPath $outDir)
     New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+    if (Test-IsLink $outDir) { throw "delivery dir refused: $outDir is a link" }
     $diffDir = $outDir
     try {
         $fl = New-Object System.Collections.Generic.List[string]; $sk = New-Object System.Collections.Generic.List[object]; $df = New-Object System.Collections.Generic.List[object]
@@ -839,21 +846,26 @@ function Get-DeliveryCompact($st, [string[]]$written) {
     }
 }
 
-# Deletes a delivery directory: leaf enesi-consegna-*, parent = the system temp dir, not a link. Returns $true, or throws.
-function Assert-DeliveryDir([string]$dir) {
-    if (-not $dir) { throw 'cleanup refused: no directory' }
+# True when the path is a symbolic link or junction (a committed link could redirect writes outside the project).
+function Test-IsLink([string]$p) {
+    $it = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+    return [bool]($null -ne $it -and ($it.LinkType -or ($it.Attributes -band [IO.FileAttributes]::ReparsePoint)))
+}
+# A delivery directory: leaf enesi-consegna-*, parent = <root>/.enesi/tmp, no link on .enesi, .enesi/tmp or the dir. Returns the full path, or throws.
+function Assert-DeliveryDir([string]$dir, [string]$root) {
+    if (-not $dir -or -not $root) { throw 'cleanup refused: no directory' }
     $full = [IO.Path]::GetFullPath($dir).TrimEnd('\', '/')
-    $tmp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\', '/')
+    $tmp = [IO.Path]::GetFullPath((Join-Path (Join-Path $root '.enesi') 'tmp')).TrimEnd('\', '/')
     $parent = [IO.Path]::GetDirectoryName($full); if ($null -eq $parent) { throw 'cleanup refused: not a delivery directory' }
     $parent = $parent.TrimEnd('\', '/')
     $cmp = if ((Get-CurrentOs) -eq 'windows') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
     if ([IO.Path]::GetFileName($full) -notlike 'enesi-consegna-*' -or -not $parent.Equals($tmp, $cmp)) { throw 'cleanup refused: not a delivery directory' }
+    foreach ($p in @((Split-Path -Parent $tmp), $tmp, $full)) { if (Test-IsLink $p) { throw 'cleanup refused: link in the delivery path' } }
     return $full
 }
-function Remove-DeliveryDir([string]$dir) {
-    $full = Assert-DeliveryDir $dir
+function Remove-DeliveryDir([string]$dir, [string]$root) {
+    $full = Assert-DeliveryDir $dir $root
     if (-not (Test-Path -LiteralPath $full -PathType Container)) { return $true }
-    if ((Get-Item -LiteralPath $full -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'cleanup refused: directory is a link' }
     Remove-Item -LiteralPath $full -Recurse -Force
     return $true
 }
@@ -896,7 +908,7 @@ function Invoke-DeckAction([string]$root, [string]$claudeHome, [string]$card, [s
     }
     if ($commentFile) {
         # Only a plain file directly inside a delivery directory (written there by the command): never an arbitrary path.
-        $null = Assert-DeliveryDir ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($commentFile)))
+        $null = Assert-DeliveryDir ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($commentFile))) $root
         $it = Get-Item -LiteralPath $commentFile -Force -ErrorAction SilentlyContinue
         if ($null -eq $it -or $it.PSIsContainer -or ($it.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'comment file is not a file inside a delivery directory' }
         $text = [IO.File]::ReadAllText($commentFile, $enc).Trim()

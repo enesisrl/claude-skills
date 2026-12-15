@@ -229,8 +229,34 @@ Test-Case 'delivery: check.ps1 -Mode Delivery happy path prints JSON and exits 0
     $o = $r.Stdout | ConvertFrom-Json
     Assert-Equal $true $o.Ok 'Ok'; Assert-Equal 'f1' $o.Subjects[0] 'commit'; Assert-Equal 1 $o.Counts.Files 'file count'
     Assert-True ((Split-Path -Leaf $o.DiffDir) -like 'enesi-consegna-*') 'default dir name'
+    $t = Join-Path $e.Repo '.enesi/tmp'
+    Assert-Equal ([IO.Path]::GetFullPath($t)) ([IO.Path]::GetFullPath((Split-Path -Parent $o.DiffDir))) 'dir inside <root>/.enesi/tmp'
+    Assert-Equal "*`n" ([IO.File]::ReadAllText((Join-Path $t '.gitignore'))) 'gitignore'
     foreach ($n in $o.Written) { Assert-True (Test-Path (Join-Path $o.DiffDir $n)) "written $n" }
-    Remove-Item -LiteralPath $o.DiffDir -Recurse -Force -ErrorAction SilentlyContinue
+    Assert-Equal '' ((& git -C $e.Repo status --porcelain) -join '|') 'git status clean with the delivery dir present'
+    $s2 = Get-DeliveryState $e.Repo $null '' '' $e.Home
+    Assert-True $s2.Ok "second run still clean [$($s2.Problems -join '|')]"
+    Assert-True (Remove-DeliveryDir $o.DiffDir $e.Repo) 'cleanup accepted'; $null = Remove-DeliveryDir $s2.DiffDir $e.Repo
+    Assert-True (-not (Test-Path $o.DiffDir)) 'removed'
+}
+Test-Case 'delivery: refused when .enesi/tmp or its .gitignore is a link; nothing written outside' {
+    $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' 'f1'
+    [IO.File]::AppendAllText((Join-Path $e.Repo '.git/info/exclude'), "`n.enesi/tmp`n")   # stands in for a committed link
+    $out = Join-Path $e.B 'outside'; New-Item -ItemType Directory -Path $out | Out-Null
+    $ok = $true; try { New-Item -ItemType SymbolicLink -Path (Join-Path $e.Repo '.enesi/tmp') -Target $out -ErrorAction Stop | Out-Null } catch { $ok = $false }
+    if (-not $ok) { Write-Host 'SKIP symlink not creatable'; return }
+    $m1 = ''; try { $null = Get-DeliveryState $e.Repo $null '' '' $e.Home } catch { $m1 = $_.Exception.Message }
+    $n1 = @(Get-ChildItem -LiteralPath $out -Force).Count
+    (Get-Item -LiteralPath (Join-Path $e.Repo '.enesi/tmp') -Force).Delete()
+    $t = Join-Path $e.Repo '.enesi/tmp'; New-Item -ItemType Directory -Path $t | Out-Null
+    $victim = Join-Path $out 'victim.txt'; [IO.File]::WriteAllText($victim, 'keep')
+    New-Item -ItemType SymbolicLink -Path (Join-Path $t '.gitignore') -Target $victim | Out-Null
+    $m2 = ''; try { $null = Get-DeliveryState $e.Repo $null '' '' $e.Home } catch { $m2 = $_.Exception.Message }
+    $n2 = @(Get-ChildItem -LiteralPath $t -Force).Count
+    (Get-Item -LiteralPath (Join-Path $t '.gitignore') -Force).Delete()
+    Assert-True ($m1 -like '*link*') "tmp link refused [$m1]"; Assert-Equal 0 $n1 'nothing written through the link'
+    Assert-True ($m2 -like '*link*') "gitignore link refused [$m2]"; Assert-Equal 'keep' ([IO.File]::ReadAllText($victim)) 'target untouched'
+    Assert-Equal 1 $n2 'no delivery dir created'
 }
 }
 Test-Case 'delivery: check.ps1 -Mode Delivery prints JSON, exit 1 when not ok, never reads stdin' {
