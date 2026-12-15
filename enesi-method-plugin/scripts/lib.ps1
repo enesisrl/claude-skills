@@ -766,3 +766,33 @@ function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir,
     }
     return (& $done)
 }
+
+# One profile check. Profile re-read and approval re-verified on every call. ExitCode: 0 passed/skipped, 1 failed/timeout/unavailable, 3 invalid (nothing run).
+# Tail = last 40 lines of stdout followed by stderr, ASCII only; the command's output is untrusted data.
+function Invoke-ProfileCheck([string]$root, [string]$check, [scriptblock]$runner, [string]$claudeHome = '') {
+    if (-not $runner) { $runner = { param($f, $a, $w, $t) Invoke-External $f $a $w $t } }
+    if (-not $claudeHome) { $claudeHome = Get-ClaudeHome }
+    $res = { param($st, $req, $code, $sec, $tail) [pscustomobject]@{ Check = $check; Status = $st; Required = [bool]$req; ExitCode = $code; Seconds = $sec; Tail = $tail } }
+    if (@('test', 'format', 'static', 'build', 'audit') -cnotcontains $check) { return & $res 'invalid' $false 3 0 "unknown check '$check' (valid: test, format, static, build, audit)" }
+    $pw = New-Object System.Collections.Generic.List[string]
+    $prof = Read-JsonFile (Join-Path $root '.enesi/progetto.json') $pw
+    if ($null -eq $prof -or $pw.Count -gt 0 -or @(Test-EnesiProfile $prof).Count -gt 0) { return & $res 'invalid' $false 3 0 'profile missing or invalid' }
+    if (-not (Test-ProfileApproved $root $claudeHome)) { return & $res 'invalid' $false 3 0 'profile not approved on this machine' }
+    $e = Get-ProfileProp (Get-ProfileProp $prof 'verify') $check
+    $cmd = Get-ProfileProp $e 'cmd'
+    if ($null -eq $cmd) { return & $res 'skipped' $false 0 0 '' }
+    $req = [bool](Get-ProfileProp $e 'required')
+    $file = [string]$cmd[0]
+    if ($file -cmatch '^\{(php|composer|node|npm)\}$') { $file = Resolve-ToolPath $Matches[1] $root $claudeHome }
+    $cwd = [string](Get-ProfileProp $e 'cwd'); $wd = if ($cwd) { Join-Path $root $cwd } else { $root }
+    $to = Get-ProfileProp $e 'timeout'; $timeout = if ($null -ne $to) { [int]$to } else { 540 }
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $r = & $runner $file ([string[]]@($cmd | Select-Object -Skip 1)) $wd $timeout
+    $sec = [math]::Round($sw.Elapsed.TotalSeconds, 1)
+    $text = ([string]$r.Stdout) + $(if ($r.Stderr) { "`n" + [string]$r.Stderr } else { '' })
+    $tail = ((@($text -split "`r?`n" | Where-Object { $_ -ne '' }) | Select-Object -Last 40) -join "`n") -replace '[^\x09\x20-\x7E\n]', '?'
+    if (-not $r.Found) { return & $res 'unavailable' $req 1 $sec $tail }
+    if ($r.TimedOut) { return & $res 'timeout' $req 1 $sec $tail }
+    if ($r.ExitCode -ne 0) { return & $res 'failed' $req 1 $sec $tail }
+    return & $res 'passed' $req 0 $sec $tail
+}

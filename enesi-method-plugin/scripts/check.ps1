@@ -1,4 +1,4 @@
-param([ValidateSet('Check', 'Hook', 'Gate', 'Detect', 'Profile', 'Secret', 'Delivery')][string]$Mode = 'Check', [string]$Base = '')
+param([ValidateSet('Check', 'Hook', 'Gate', 'Detect', 'Profile', 'Secret', 'Delivery', 'Verify')][string]$Mode = 'Check', [string]$Base = '', [string]$Check = '')
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib.ps1')
 
@@ -25,6 +25,14 @@ if ($Mode -eq 'Delivery') {
         $o = [Console]::OpenStandardOutput(); $o.Write($b, 0, $b.Length); $o.Flush()
         if ($st.Ok) { exit 0 } else { exit 1 }
     } catch { [Console]::Error.Write(("enesi-method delivery failed: $($_.Exception.Message)`n" -replace '[^\x00-\x7F]', '?')); exit 1 }
+}
+if ($Mode -eq 'Verify') {
+    try {
+        $r = Invoke-ProfileCheck $dir $Check $null ''
+        $line = "check=$($r.Check) status=$($r.Status) required=$(([string]$r.Required).ToLowerInvariant()) exit=$($r.ExitCode) seconds=$($r.Seconds.ToString([Globalization.CultureInfo]::InvariantCulture))`n"
+        $t = ''; if ($r.Tail) { $t = $r.Tail + "`n" }
+        [Console]::Out.Write(($line + $t -replace '[^\x00-\x7F]', '?')); exit $r.ExitCode
+    } catch { [Console]::Error.Write(("enesi-method verify failed: $($_.Exception.Message)`n" -replace '[^\x00-\x7F]', '?')); exit 1 }
 }
 if ($Mode -eq 'Profile') {
     try {
