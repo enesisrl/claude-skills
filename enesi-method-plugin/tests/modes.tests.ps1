@@ -90,3 +90,10 @@ Test-Case 'modes: output is ASCII only' {
     }
     Remove-Item -Recurse -Force $h
 }
+Test-Case 'modes: hook exits 0 with a message when the runner throws' {
+    $h = New-Home
+    $r = Invoke-EnesiCheck 'Hook' '' 'x' { param($f, $a, $w, $t) if ("$f" -eq 'graphify') { throw 'boom' }; [pscustomobject]@{ Found = $true; TimedOut = $false; ExitCode = 0; Stdout = '[]'; Stderr = '' } } $h 'mac'
+    Remove-Item -Recurse -Force $h
+    Assert-Equal 0 $r.ExitCode 'ExitCode'; Assert-True ($r.Stdout -like '*/enesi-method:check*') 'Stdout'
+    Assert-True (($r.Stdout + $r.Stderr) -cmatch '^[\x00-\x7F]*$') 'ascii'
+}

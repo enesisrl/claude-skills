@@ -222,6 +222,7 @@ function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDi
         return & $res $code (($lines -join $nl) + $nl) ''
     } catch {
         if ($mode -eq 'Gate') { return & $res 2 '' "enesi-method blocked $($target.Name): check failed ($($_.Exception.Message)). Run /enesi-method:check.$nl" }
+        if ($mode -eq 'Hook') { return & $res 0 "enesi-method could not verify requirements: $($_.Exception.Message). Run /enesi-method:check.$nl" '' }
         return & $res 1 '' "enesi-method check failed: $($_.Exception.Message)$nl"
     }
 }
