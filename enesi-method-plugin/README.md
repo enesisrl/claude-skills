@@ -46,6 +46,11 @@ Tre hook, tutti con `"shell": "powershell"`:
 - **Non blocca**: tutto il resto (altre skill, altri plugin, la sessione), `/enesi-method:check` (esente, altrimenti non vedresti cosa manca) e i plugin consigliati.
 - Input dell'hook illeggibile o chiamata non riconosciuta come del metodo: passa, con avviso su stderr (fail-open sul parsing).
 
+## Costo e permessi
+
+- **Costo del gate**: PowerShell parte a ogni chiamata `Skill`/`Agent` (circa 0,3 s su Mac, 0,8-1 s in una VM Windows; circa 1,2 s su Mac e 1,7 s su Windows per le chiamate del metodo, che eseguono anche il controllo completo).
+- **Windows**: al primo `/enesi-method:check` Claude Code chiede di approvare il comando PowerShell: scegli "always allow" per quel comando.
+
 ## Limiti e modello di minaccia
 
 - **Fail-open se PowerShell non parte**: se PowerShell non si avvia, l'hook fallisce in modo non bloccante e il metodo passa. Con le impostazioni di default l'execution policy non è un problema (Claude Code lancia PowerShell con `-ExecutionPolicy Bypass`).

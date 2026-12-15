@@ -1,7 +1,7 @@
 {
   "name": "enesi-method",
   "version": "0.1.0",
-  "description": "Metodo di lavoro Enesi: verifica i requisiti dello sviluppatore (EGM, Graphify, claude-code-setup) e blocca le skill enesi-method finche non si e a norma.",
+  "description": "Metodo di lavoro Enesi: verifica i requisiti dello sviluppatore (EGM, Graphify, claude-code-setup) e blocca le skill enesi-method finché non si è a norma.",
   "author": {
     "name": "Emanuele Toffolon",
     "email": "emanuele.toffolon@enesi.it"
