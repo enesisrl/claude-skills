@@ -47,7 +47,7 @@ Cosa fa, chiedendo conferma prima di ogni installazione o modifica:
 
 1. **Sito nuovo o esistente.** Su una cartella vuota chiede se è un Master Enesi e propone `master-install` (plugin Master) nella cartella della sessione; senza `.git` propone `git init`.
 2. **Rilevamento** con lo script (`-Mode Detect`, sola lettura): tipo (`master-laravel`, `laravel`, `master-legacy`, `other`), cartella dell'app, versione di Laravel, stato di Boost e comandi di verifica candidati. Lo sviluppatore conferma o corregge.
-3. **Plugin Master** (`master-laravel-enesi-plugin@enesi-master`): requisito **solo nei progetti Master Laravel**. Se manca mostra l'installazione (clone di `enesisrl/master-laravel-claude-plugin` + `install.ps1` / `install.sh`). La skill di onboarding è esente da questo requisito.
+3. **Plugin Master** (`master-laravel-enesi-plugin@enesi-master`, versione >= 1.4.0): requisito **solo nei progetti Master Laravel**. Se manca mostra l'installazione (clone di `enesisrl/master-laravel-claude-plugin` + `install.ps1` / `install.sh`). La skill di onboarding è esente da questo requisito.
 4. **`CLAUDE.md`**: se manca lo crea da un'analisi del sito; se c'è propone solo aggiunte, non lo riscrive.
 5. **Laravel Boost** (siti Laravel, PHP ^8.2, Laravel >= 12.41.1): lo installa; sui Master lo configura per funzionare dalla **root** (`private/config/boost.php` con `guidelines_path`, `mcp_config_path` e `skills_path` = `'../.claude/skills'`, poi `.mcp.json` con `<php> private/artisan boost:mcp`). Se `.mcp.json` contiene percorsi della macchina propone di metterlo in `.gitignore`. Al primo uso Claude Code chiede di approvare il server MCP del progetto. Con Laravel troppo vecchio salta Boost (sui Master propone `master-upgrade`).
 6. **Profilo** `.enesi/progetto.json`, scritto dallo script (`-Mode Profile`) dopo la conferma.
@@ -88,6 +88,8 @@ Risoluzione: progetto, poi globale, poi il nome nudo dal PATH.
 ### Riconferma del profilo
 
 Il profilo è committato, quindi chiunque faccia push potrebbe cambiarne i comandi. A fine onboarding lo script salva l'impronta SHA-256 del profilo in `~/.claude/enesi-method/approvati.json` (chiave = percorso della root). Prima di eseguire i comandi del profilo (fase 2b, consegna) l'impronta viene ricontrollata: se il profilo è cambiato non si esegue nulla finché lo sviluppatore non lo riconferma. Per riconfermare, rilanciare `/enesi-method:onboarding`.
+
+**Clone di un progetto già onboardato.** Se il profilo c'è già, l'onboarding propone tre strade: *configura questa macchina e riconferma il profilo* (controlla PHP e `locale.json`, il plugin Master, ricrea la voce `laravel-boost` di `.mcp.json` se manca, perché sui Master è in `.gitignore`, e riconferma il profilo committato **invariato**, così le modifiche del team restano), *rifai l'onboarding* o *lascia stare*.
 
 ## Cosa blocca e cosa no
 

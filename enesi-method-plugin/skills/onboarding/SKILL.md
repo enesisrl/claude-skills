@@ -40,7 +40,10 @@ pwsh -NoProfile -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Detect
 
 ### 1. Sito nuovo o esistente
 
-Lancia `-Mode Detect`. Se `HasProfile` è `true`, il progetto è già onboardato: chiedi se rifare l'onboarding (il nuovo profilo sostituirà il vecchio) o fermarti.
+Lancia `-Mode Detect`. Se `HasProfile` è `true`, il progetto è già onboardato (tipico di un clone di un collega). Proponi tre strade:
+- **configura questa macchina e riconferma il profilo** (di solito la giusta su un clone): controlla PHP e `locale.json` (passo 2), il plugin Master (passo 3), la voce `laravel-boost` di `.mcp.json` (passo 5, ultimo paragrafo), poi mostra `.enesi/progetto.json` così com'è e, solo dopo un sì esplicito, passalo **invariato** a `-Mode Profile` (passo 6): lo script lo rivalida e registra l'approvazione per questo sviluppatore. Non ricostruirlo dai candidati: perderesti le modifiche del team. Poi riepilogo (passo 8);
+- **rifai l'onboarding**: tutti i passi; il nuovo profilo sostituirà il vecchio;
+- **lascia stare**: fermati.
 
 Se `IsNew` è `true` (nessun file di codice nella root né in `private/`):
 - chiedi se è un **Master Enesi**. Se sì: prima il passo 3 (plugin Master), poi proponi la skill `master-install` del plugin Master **nella cartella della sessione** (è la root del progetto). Dopo l'installazione rilancia `-Mode Detect` e prosegui dal passo 2.
@@ -63,7 +66,7 @@ Se il file esiste già, aggiungi solo le voci mancanti. Da qui in poi, "il PHP r
 
 ### 3. Plugin Master (solo `master-laravel`)
 
-Controlla con `claude plugin list` che `master-laravel-enesi-plugin@enesi-master` sia abilitato. Se manca, mostra l'installazione (la lancia lo sviluppatore):
+Controlla con `claude plugin list` che `master-laravel-enesi-plugin@enesi-master` sia abilitato e che ogni copia sia almeno alla versione `1.4.0` (minima in `requirements.json`, voce `conditional`). Se manca o è più vecchio, mostra l'installazione (la lancia lo sviluppatore):
 
 ```
 git clone https://github.com/enesisrl/master-laravel-claude-plugin
@@ -98,6 +101,8 @@ Ogni modifica qui tocca `composer.json` o la configurazione: chiedi conferma pri
    ```json
    { "mcpServers": { "laravel-boost": { "command": "<php risolto, percorso assoluto>", "args": ["private/artisan", "boost:mcp"] } } }
    ```
+
+**Sempre** (anche se `Boost.RootConfigured` o `Boost.Installed` sono `true`, ad esempio su un clone dove `.mcp.json` è in `.gitignore`): se Boost è installato, controlla che `.mcp.json` nella root esista e abbia la voce `laravel-boost` nella forma attesa (sui Master `command` = PHP risolto assoluto e `args` = `["private/artisan","boost:mcp"]`; sui `laravel` `args` = `["artisan","boost:mcp"]` con il PHP risolto). Se manca o è diversa, proponi di crearla o correggerla con il PHP risolto, lasciando intatte le altre voci.
 
 Se `.mcp.json` contiene un percorso della macchina (come qui), proponi di aggiungerlo a `.gitignore`. Avvisa lo sviluppatore che al primo uso Claude Code chiederà di approvare il server MCP del progetto. Se Boost ha scritto linee guida in un `CLAUDE.md` che c'era già, mostra la differenza.
 
