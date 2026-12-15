@@ -304,3 +304,81 @@ Nuova copia scratch (poi rimossa), Boost configurato per la root come sopra (`bo
 ```
 
 (`<php>` = percorso assoluto del php Dunebox 8.5.) Esito: `claude -p ... --model haiku --max-turns 3 --settings '{"enableAllProjectMcpServers":true}'` dalla root: "laravel-boost risulta connesso", tool elencati `mcp__laravel-boost__browser-logs`, `database-connections`, `database-query`, `database-schema`, `get-absolute-url` (elenco troncato dal `head`). Anche a mano, dalla root: `<php> private/artisan boost:mcp` risponde a `initialize` con `protocolVersion 2025-11-25`. Quindi la forma senza `cd` funziona e sostituisce quella con `sh -c` (Windows incluso, a livello di forma; non provata sulla VM, senza PHP). Resta necessario che il plugin riscriva la voce con il php assoluto e `private/artisan`.
+
+## Verifica end-to-end fase 2a
+
+Data 2026-12-15, plugin `enesi-method` 0.2.0 (commit `4df2f65`). Tutto su COPIE nello scratchpad (`.../scratchpad/2a-e2e/`, senza `.git` e `node_modules`; `private/vendor` tenuto per il Master); nessun progetto in `~/Web` modificato (verificato con `git status` pulito sull'originale del Master). Nessun plugin installato o disinstallato, nessuna impostazione dell'utente toccata.
+
+### Come sono state eseguite le prove (Mac)
+
+- **Flusso (casi a, b, c, d):** `claude -p "/enesi-method:onboarding ..." --plugin-dir <copia del plugin senza hooks/> --model sonnet`, perche' sul Mac del CTO il gate di fase 1 blocca le skill `enesi-method:*` (EGM non abilitato a livello utente, atteso). Permessi di default: `--permission-mode bypassPermissions`, `acceptEdits` e `--allowedTools` annidati sono stati **negati dal classificatore dell'auto mode** ("Undermining Oversight"), quindi non usati. Le conferme sono state date nel prompt ("rispondi sì a tutte le conferme"): **la modalita' interattiva NON e' stata provata**.
+- **Hook (caso e) e gate:** `--plugin-dir` sul plugin **reale** (con `hooks/`), solo per leggere avvisi e blocco.
+- Plugin Master 1.4.0 abilitato sul Mac (reale). Dati del plugin in `~/.claude/enesi-method/`: la cartella non esisteva prima; a fine prova ho rimosso `approvati.json`, `locale.json` e la cartella (nessuna voce preesistente da ripristinare).
+
+### Caso (a) Master Laravel, Boost solo in `private/`: OK
+
+Copia di un Master reale (`private/` con Boost gia' in `require-dev`, nessun `.mcp.json`, nessuna config Boost). Run flusso, 1:25 min. Osservato:
+
+- Detect: `master-laravel`, `root_app private`, Laravel 13.42.0, `Boost.Installed true`, `RootConfigured false`.
+- `private/config/boost.php` creato con `'claude_code' => ['guidelines_path' => dirname(base_path()).'/CLAUDE.md', 'mcp_config_path' => dirname(base_path()).'/.mcp.json', 'skills_path' => '../.claude/skills']` (relativo, come da design).
+- `boost:install -n --guidelines --skills --mcp` eseguito: `CLAUDE.md` e `.claude/skills/` (6 skill) in root.
+- `.mcp.json` in root: `{"mcpServers":{"laravel-boost":{"command":"/Users/.../dunebox/system/bin/php","args":["private/artisan","boost:mcp"]}}}`.
+- `.gitignore`: aggiunta `.mcp.json`. `locale.json`: `{"tools":{"php":".../dunebox/system/bin/php"}}`.
+- Profilo `.enesi/progetto.json` scritto con `-Mode Profile` (test e audit `required: true`); voce in `approvati.json` con impronta `02c28a53...fe8f9e` (sha256 del profilo).
+- `claude-automation-recommender` eseguito, raccomandazioni riportate (Pint hook, blocco `vendor/.env`, skill `pre-merge`, context7), non applicate. `CLAUDE.md` di root: linee guida Boost piu' sezione di progetto; quello gia' in `private/` non toccato (duplicati `private/CLAUDE.md`, `private/.mcp.json`, `private/.claude/skills` segnalati come da togliere).
+- **laravel-boost connette**: con `--settings '{"enableAllProjectMcpServers":true}'` il primo tentativo da `failed`/`CONNECTION_CLOSED`: causa ambientale, Postgres locale (porta 54422) spento, `artisan` non parte (`SQLSTATE[08006] Connection refused`). A mano con `DB_CONNECTION=sqlite DB_DATABASE=:memory:`, `php private/artisan boost:mcp` dalla root risponde a `initialize` (`protocolVersion 2025-11-25`); sulla sola copia, `.env` portato a sqlite: `{"name":"laravel-boost","status":"connected","source":"project"}` (poi `.env` ripristinato). La forma `command` assoluto + `private/artisan` funziona; in produzione serve il DB del progetto acceso.
+- Nota: il flusso, con Postgres spento, ha lanciato `vendor:publish` e `boost:install` con `DB_CONNECTION=sqlite` solo nel comando (scelta del modello, `.env` non toccato). Non sono stati eseguiti test ne' `composer audit`.
+
+### Caso (b) Laravel puro (copia di `devscope`, senza `vendor/`): OK
+
+- Detect: `laravel`, Laravel 12.21.0, `Boost.Installed false`, Candidates `test`, `build`, `audit`; `format: null` con avviso `pint not found: no format check proposed`.
+- Boost non installato per scelta del prompt (manca `vendor/`); nessun `.mcp.json`. `CLAUDE.md` creato. Profilo scritto con `-Mode Profile` e approvato (voce in `approvati.json`).
+- Da segnalare: il modello ha aggiunto a mano `format` (Pint e' in `require-dev`) al profilo rispetto ai Candidates dello script: consentito dal passo 2 (sviluppatore puo' aggiungere comandi), ma con `vendor/` assente il comando non e' ancora eseguibile.
+- Recommender eseguito, non applicato.
+
+### Caso (c) cartella vuota (sito nuovo): OK (parziale per costruzione)
+
+Detect: `Stack other`, `IsNew true`, `HasGit false`, tutti i Candidates `null`. Il flusso propone `master-laravel-enesi-plugin:master-install` nella cartella della sessione (Master Enesi, plugin Master 1.4.0 ok), poi Detect, `git init`, CLAUDE.md, Boost, profilo, recommender. **Non eseguito**; cartella rimasta vuota. In `-p` la domanda "e' un Master?" non puo' ricevere risposta interattiva: la risposta era nel prompt, quindi la formulazione della domanda non e' stata vista.
+
+### Caso (d) clone di un repository gia' onboardato: OK
+
+Copia del risultato di (a) con `.mcp.json` rimosso (percorso nuovo = nessuna voce di approvazione). Strada 1 ("configura questa macchina e riconferma"): Detect `HasProfile true`, `Boost.RootConfigured true`; `.mcp.json` ricreato con la voce `laravel-boost` (php Dunebox assoluto, `private/artisan`); profilo passato **invariato** a `-Mode Profile` -> `Profile written`; md5 di `.enesi/progetto.json` identico prima e dopo (`ee6f8e09...`); nuova voce di approvazione per il nuovo percorso con la **stessa impronta** `02c28a53...` di (a). `CLAUDE.md` e Boost non toccati.
+
+### Caso (e) hook reali (plugin con `hooks/`)
+
+- Copia con `.git` e senza profilo, startup: tra le righe del contesto compare `This project is not onboarded: run /enesi-method:onboarding.` (dopo le righe dei requisiti non soddisfatti: `egm@egm : not enabled` ecc.).
+- Gate: `/enesi-method:onboarding` -> `enesi-method blocked enesi-method:onboarding: requirements not met. Run /enesi-method:check for details.` con le righe EGM e i comandi di installazione.
+- Progetto con profilo e approvato: nessun avviso di onboarding. Progetto con profilo **ma non approvato** su questa macchina: nessun avviso. E' coerente col README (l'impronta si ricontrolla in fase 2b, non all'avvio): da confermare con il CTO che sia voluto.
+- Ramo del gate "plugin Master disabilitato solo nella copia": non realizzabile senza toccare la config; coperto dai test (`gate.tests.ps1`), non provato qui.
+
+### Windows VM (PowerShell 5.1.26100, utente `Enesi srl`, senza PHP/Git/Node)
+
+Plugin e copia di `devscope` (senza `.git`) copiati con `utmctl file push` in `C:\ProgramData\enesiprobe\e2e`.
+
+- **Suite**: `tests/run.ps1` -> `Passed: 89  Failed: 0`.
+- **Detect** (reale, nella copia): stesso risultato del Mac: `Stack laravel`, `LaravelVersion 12.21.0`, `HasGit false`, Candidates `test`/`build`/`audit`, `format null`, avviso `pint not found: no format check proposed`.
+- **Profile** (here-string con pipe a `powershell -NoProfile -ExecutionPolicy Bypass -File ...check.ps1 -Mode Profile`): `Profile written: ...\proj\.enesi\progetto.json`, exit 0; `.enesi\progetto.json` creato; `approvati.json` con la chiave `C:\\ProgramData\\enesiprobe\\e2e\\proj` e impronta sha256. Profilo con `cmd` stringa invece di array: `enesi-method profile failed: invalid profile: verify.audit : cmd must be a non-empty array of strings`, exit 1. Nota: un profilo con una chiave extra (`"x": 1`) e' accettato (nessuna validazione di chiavi sconosciute).
+- **Avviso all'avvio con Claude reale** (`claude --plugin-dir <copia> -p "Hai avvisi enesi-method nel contesto? Citali"`, haiku, in una cartella con `.git` e senza profilo): Claude cita sia i requisiti mancanti (`egm@egm`, `claude-code-setup@claude-plugins-official`, con i comandi di installazione) sia `Progetto non onboardato ... /enesi-method:onboarding`. L'avviso arriva su Windows.
+- Pulizia VM: rimossi `e2e`, gli zip e gli script; `approvati.json` dell'utente VM rimosso (non era stato salvato prima: dall'ultima fase potevano esserci voci di prove precedenti, non verificabile).
+
+### Tabella
+
+| Controllo | Mac | VM Windows |
+|---|---|---|
+| Suite di test | non rieseguita qui (fase 1/2a) | 89 PASS |
+| Detect (Laravel puro) | OK (b) | OK, identico al Mac |
+| Detect (Master) | OK (a) | non provato (nessun Master sulla VM) |
+| Detect (cartella vuota) | OK (c) | non provato |
+| Profile + approvazione | OK (a, b, d) | OK, invalido -> exit 1 |
+| Boost in root + `.mcp.json` | OK (a); connette solo con DB acceso | non provato (no PHP) |
+| Avviso all'avvio | OK (e) | OK |
+| Gate | blocca (EGM non abilitato, atteso) | non provato su VM |
+| Interattivo / risposte alle conferme | non provato (`-p`) | non provato |
+
+### Differenze dal design / da segnalare al CTO
+
+1. L'avviso all'avvio compare solo senza profilo: un profilo presente ma non approvato su quella macchina non avvisa fino alla fase 2b.
+2. `-Mode Profile` non rifiuta chiavi sconosciute nel profilo.
+3. Con Postgres spento sul Master, `boost:install` e `laravel-boost` non partono: per il collega serve il DB del progetto acceso (o l'onboarding lo deve annotare nel riepilogo).
+4. Sul Master l'onboarding lascia duplicati in `private/` (`CLAUDE.md`, `.mcp.json`, `.claude/skills`) quando Boost era gia' configurato li'; li segnala ma non li rimuove.
+5. `claude -p` annidato con flag di permessi larghi e' negato dall'auto mode: le prove di flusso usano i permessi di default.
