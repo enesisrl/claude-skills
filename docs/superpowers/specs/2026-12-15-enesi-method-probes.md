@@ -294,3 +294,13 @@ Nota strumenti: `vmexec.sh` restituisce output vuoto se il testo contiene caratt
 
 ### Pulizia
 Mac: copia scratch e zip rimossi. VM: `claude plugin uninstall master-laravel-enesi-plugin@enesi-master`, `claude plugin marketplace remove enesi-master`, rimossi `%USERPROFILE%\mp2a`, `pintprobe`, `mp.zip`, `lib.ps1`, `t3.ps1`, `t3out.txt` (restano i file di fase 1 in `C:\ProgramData\enesiprobe`).
+
+### Sonda Boost senza cd (Mac)
+
+Nuova copia scratch (poi rimossa), Boost configurato per la root come sopra (`boost:install -n --guidelines --skills --mcp`, 3 passi ✓). `.mcp.json` riscritto in forma cross-OS, senza `sh -c` ne' `cd`:
+
+```json
+{"mcpServers":{"laravel-boost":{"command":"<php>","args":["private/artisan","boost:mcp"]}}}
+```
+
+(`<php>` = percorso assoluto del php Dunebox 8.5.) Esito: `claude -p ... --model haiku --max-turns 3 --settings '{"enableAllProjectMcpServers":true}'` dalla root: "laravel-boost risulta connesso", tool elencati `mcp__laravel-boost__browser-logs`, `database-connections`, `database-query`, `database-schema`, `get-absolute-url` (elenco troncato dal `head`). Anche a mano, dalla root: `<php> private/artisan boost:mcp` risponde a `initialize` con `protocolVersion 2025-11-25`. Quindi la forma senza `cd` funziona e sostituisce quella con `sh -c` (Windows incluso, a livello di forma; non provata sulla VM, senza PHP). Resta necessario che il plugin riscriva la voce con il php assoluto e `private/artisan`.
