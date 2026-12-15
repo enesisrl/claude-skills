@@ -60,3 +60,10 @@ Test-Case 'graphify: drift is a warning only' {
     Assert-True $r.Ok 'Ok'; $w = $r.Warnings -join '|'
     Assert-True ($w -like '*uv tool upgrade graphifyy*') 'upgrade'; Assert-True ($w -notlike '*graphify install*') 'no install'
 }
+Test-Case 'external: grandchild holding the pipe cannot hang the call' {
+    $cmd = "Start-Process '$($script:PsExe)' -ArgumentList '-NoProfile','-Command','Start-Sleep 8' -NoNewWindow; exit 0"
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $r = Invoke-External $script:PsExe @('-NoProfile', '-Command', $cmd) '' 20
+    Assert-True ($sw.Elapsed.TotalSeconds -lt 6) "returned in $($sw.Elapsed.TotalSeconds)s"
+    Assert-True $r.TimedOut 'TimedOut'; Assert-Equal 0 $r.ExitCode 'ExitCode'
+}

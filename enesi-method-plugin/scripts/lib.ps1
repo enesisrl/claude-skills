@@ -81,7 +81,11 @@ function Invoke-External([string]$file, [string[]]$arguments, [string]$workingDi
         try { $p.Kill() } catch { }
         return & $res $true $true -1 '' ''
     }
-    $p.WaitForExit()   # flush the async readers
+    # A grandchild may keep the pipes open after the child exits: bound the wait for EOF.
+    if (-not [Threading.Tasks.Task]::WaitAll(@($so, $se), 2000)) {
+        $o = ''; $e = ''; if ($so.IsCompleted) { $o = $so.Result }; if ($se.IsCompleted) { $e = $se.Result }
+        return & $res $true $true $p.ExitCode $o $e
+    }
     return & $res $true $false $p.ExitCode $so.Result $se.Result
 }
 
