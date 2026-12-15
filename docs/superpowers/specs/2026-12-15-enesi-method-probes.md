@@ -382,3 +382,64 @@ Plugin e copia di `devscope` (senza `.git`) copiati con `utmctl file push` in `C
 3. Con Postgres spento sul Master, `boost:install` e `laravel-boost` non partono: per il collega serve il DB del progetto acceso (o l'onboarding lo deve annotare nel riepilogo).
 4. Sul Master l'onboarding lascia duplicati in `private/` (`CLAUDE.md`, `.mcp.json`, `.claude/skills`) quando Boost era gia' configurato li'; li segnala ma non li rimuove.
 5. `claude -p` annidato con flag di permessi larghi e' negato dall'auto mode: le prove di flusso usano i permessi di default.
+
+## Sonde fase 2b
+
+Sonde eseguite su Mac (Darwin, pwsh, git 2.56.1, Claude Code 2.1.327) in cartelle usa-e-getta dello scratchpad. Nessun server Deck chiamato; nessun file del plugin modificato.
+
+### Step 1 Windows: da fare
+
+Da eseguire sulla VM: `.cmd` finto che legge stdin e `.cmd` che avvia un figlio che dorme 60 s; chiusura di stdin (`RedirectStandardInput` + `StandardInput.Close()`) e `taskkill /T /F /PID`.
+
+### Step 2 (Mac): stdin e kill dell'albero
+
+Script `readstdin.sh` (`cat >/dev/null; echo done-stdin`) e `child.sh` (stampa `started`, avvia `sleep 60 &`, stampa `partial-out`, `wait`), lanciati con `Invoke-External` attuale (`pwsh -NoProfile -File t.ps1`, timeout 4 s).
+
+- **(a) stdin**: `Invoke-External` attuale NON chiude stdin: `readstdin.sh` resta appeso fino al timeout (`TimedOut=True Exit=-1`, 4 s). Con `RedirectStandardInput=$true` + `$p.StandardInput.Close()` termina subito (`exited=True out=done-stdin`).
+- **(b) nipote dopo il kill**: dopo il timeout `$p.Kill()` termina solo il figlio; il `sleep 60` resta vivo, riparentato a PID 1 (`ps`: `19480 1 19470 sleep 60`). Inoltre con il timeout `Stdout` torna vuoto (`stdout=[]`), l'output parziale viene perso.
+- **Gruppo di processi**: il figlio avviato da .NET `Process.Start` ha lo STESSO pgid di pwsh (`pwsh pid=19505 pgid=19503`, figlio e nipote pgid=19503). `kill -TERM -<pgid>` ucciderebbe anche pwsh: NON usabile (macOS non ha `setsid`).
+- **Metodo che funziona**: raccogliere i discendenti PRIMA di uccidere il padre, con `pgrep -P <pid>` ricorsivo, poi `kill -TERM <discendenti>` e `$p.Kill()`:
+  `function Get-Desc($id){ foreach($c in @(pgrep -P $id)){ if($c){ $c; Get-Desc $c } } }`. Risultato: `sleep` terminato (`Terminated: 15`), nessun processo vivo dopo.
+- **Output parziale**: con `ReadToEndAsync()` avviato prima e kill dell'albero, il task arriva a EOF entro 2 s e `Result` contiene `started|partial-out`. Uccidendo solo il padre, il nipote terrebbe aperta la pipe: l'EOF non arriva (per questo oggi c'e' il `WaitAll(...,2000)`).
+- **Implicazioni Task 2**: su Mac/Linux kill = `pgrep -P` ricorsivo prima di `Kill()` (fallback `ps -o pid=,ppid=`); chiudere stdin subito dopo `Start()`; al timeout leggere `.Result` dei task gia' completati dopo il kill dell'albero (breve attesa, es. 2 s). Su Windows il metodo (`taskkill /T /F`) resta da provare (Step 1).
+
+### Step 3 (Mac): `git rev-list` e quotepath
+
+Repo in scratchpad con remote bare locale (`GIT_CONFIG_GLOBAL=/dev/null`). Comando: `git rev-list HEAD --not --remotes --oneline`.
+
+| Caso | Esito osservato |
+|---|---|
+| Branch `feat` nuovo mai pushato, 2 commit (f1,f2) | `f2`, `f1`: solo i commit propri (main e' gia' sul remote) |
+| `main` avanza sul remote (m1, pushato) e viene mergiato in `feat` + commit f3 | `f3`, `merge main`, `f2`, `f1`: m1 NON compare; compare il commit di merge stesso (con `--no-merges` sparirebbe) |
+| Remote avanza (m2) ma senza `git fetch`: `remotes/origin/main` vecchio | m2 compare tra i commit "propri" (falso positivo); dopo `git fetch` sparisce. Quindi il fetch e' necessario (warning `git fetch failed: working with local state` coerente) |
+| Branch gia' pushato con un commit locale in piu' | solo `f4` |
+| Repo SENZA remote | exit 0 e TUTTA la storia (`c2`, `c1`): non e' un errore, quindi senza remote serve la base esplicita (`no remote: base required`) |
+| Base esplicita: `git rev-list --oneline HEAD --not HEAD~1` | `c2` (equivale a `HEAD~1..HEAD`) |
+
+Quotepath (file `è file.txt`, `日本.txt`):
+
+- Default: `"\303\250 file.txt"` e `"\346\227\245\346\234\254.txt"` (virgolettati, ottali).
+- `git -c core.quotepath=off diff --name-only HEAD~1`: `è file.txt`, `日本.txt` (UTF-8 reale, spazio incluso senza virgolette).
+- `-z` con quotepath off: percorsi separati da `\0`, UTF-8 intatto: la forma piu' robusta (nomi con a-capo o virgolette).
+- `git merge-base HEAD origin/main` funziona come base del diff.
+- Implicazione Task 3: usare `--not --remotes` dopo un fetch; con 0 remote richiedere `-Base`; `-c core.quotepath=off` (meglio `-z`) per i nomi; decidere se escludere i merge (`--no-merges`). Su Windows ricordare l'encoding di stdout (UTF-8) in `Invoke-External`.
+
+### Step 4 (Mac): `${CLAUDE_PLUGIN_ROOT}` in agenti e command, shell in background
+
+Plugin usa-e-getta `probe2` (`.claude-plugin/plugin.json`, `agents/echoer.md`, `commands/showroot.md`, entrambi con il testo `[${CLAUDE_PLUGIN_ROOT}]` nel corpo), lanciato con `claude --plugin-dir <plugin> --model haiku -p ... < stdin`.
+
+- **Command**: `/probe2:showroot` risponde `ROOT=[/private/tmp/.../scratchpad/pl]`: `${CLAUDE_PLUGIN_ROOT}` SOSTITUITA nel corpo del command.
+- **Agente**: lanciato con Agent tool `subagent_type probe2:echoer`: risponde `ROOT=/private/tmp/.../scratchpad/pl` (percorso reale): SOSTITUITA anche nel corpo dell'agente (agents/*.md). (Il modello ha tolto le parentesi quadre ma il percorso e' risolto, quindi non e' il testo letterale.)
+- Nota: con `-p` senza stdin chiuso compare `Warning: no stdin data received in 3s`: usare `< /dev/null`.
+- **Implicazione Task 7**: nel `commands/consegna.md` si puo' usare `${CLAUDE_PLUGIN_ROOT}` direttamente (come negli altri command).
+- **Comando oltre 10 minuti in background**: NON misurato (impraticabile in questa sonda). Da documentazione (https://code.claude.com/docs/en/tools-reference.md, sezioni "Time limit for background commands" e `BASH_MAX_TIMEOUT_MS` in env-vars.md): il foreground ha tetto 10 min (default 2 min; `BASH_MAX_TIMEOUT_MS` default 600000). In sessione locale da terminale/desktop/VS Code i comandi in background NON hanno limite; in sessioni non presidiate (`-p`, SDK, CI, cloud) il limite e' 30 min (10 min in `-p` con prompt come testo), o il `timeout` passato con `run_in_background` fino a 2 h. Alla scadenza il comando e' fermato con avviso `Background command "<description>" was stopped after reaching its background time limit`. Limite introdotto da v2.1.285 (dalla v2.1.288 non si applica alle sessioni locali interattive). Implicazione Task 7: un `-Mode Verify` con `timeout` > 540 s va in background (come da piano); in sessione interattiva non ha limite, in `-p` conviene passare `timeout` esplicito.
+
+### Step 5: API Deck (solo da documentazione, https://deck.readthedocs.io/en/latest/API/)
+
+Nessuna chiamata effettuata. Intestazioni per tutte le richieste: `OCS-APIRequest: true`, `Content-Type: application/json`, auth basic (`utente:password-app`), `Accept: application/json` negli esempi.
+
+- **Commentare una card**: `POST /ocs/v2.php/apps/deck/api/v1.0/cards/{cardId}/comments` (endpoint OCS, NON sotto `/index.php/apps/deck/api/v1.0`), corpo `{"message":"...","parentId":null}`; `message` max 1000 caratteri (limite da rispettare nel riassunto); le menzioni (`@utente`) sono interpretate dal server. Risposta in `ocs.data`. Altri: `GET` lista (`limit` 20, `offset`), `PUT .../comments/{commentId}` (solo l'autore).
+- **Spostare una card in un'altra colonna (stack)**: `PUT /index.php/apps/deck/api/v1.0/boards/{boardId}/stacks/{stackId}/cards/{cardId}/reorder` con corpo `{"order": <posizione>, "stackId": <stack di destinazione>}`; `stackId` e `boardId` nel percorso sono quelli di origine; risposta 200. `PUT .../cards/{cardId}` (update) accetta solo title, description, type, order, duedate: non cambia lo stack.
+- **Trovare gli id**: `GET /index.php/apps/deck/api/v1.0/boards/{boardId}/stacks` (stack con le card), `GET .../stacks/{stackId}/cards/{cardId}` (dettaglio card, dice in quale stack/board sta); l'id card e' quello del link card.
+- Base REST: `https://<host>/index.php/apps/deck/api/v1.0`; base OCS (commenti, config): `https://<host>/ocs/v2.php/apps/deck/api/v1.0/`.
+- Da verificare al primo uso reale: base64 di `utente:password-app`, il nome dello stack "delivered" va cercato con `GET /boards/{boardId}/stacks` (la doc non fissa un nome), e quale boardId serva per card spostate tra board diversi (la doc non lo copre: stesso board).
