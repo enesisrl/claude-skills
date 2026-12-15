@@ -577,11 +577,12 @@ function Save-LocalSecret([string]$root, [string]$claudeHome, [string]$name, $va
     if ($null -eq $proj) { $proj = [pscustomobject]@{}; $projects | Add-Member -NotePropertyName (Get-RootKey $root) -NotePropertyValue $proj -Force }
     elseif ($proj -isnot [System.Management.Automation.PSCustomObject]) { throw "$path : the entry for this root is not an object" }
     $proj | Add-Member -NotePropertyName $name -NotePropertyValue $value -Force
-    [IO.File]::WriteAllText($path, ((ConvertTo-Json -InputObject $o -Depth 8) + "`n"), (New-Object Text.UTF8Encoding $false))
-    if ((Get-CurrentOs) -ne 'windows') {
+    if ((Get-CurrentOs) -ne 'windows') {   # mode 600 before the secret is written
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { [IO.File]::WriteAllText($path, '') }
         $r = Invoke-External 'chmod' @('600', $path) '' 10
         if ($r.ExitCode -ne 0) { throw "cannot set mode 600 on $path" }
     }
+    [IO.File]::WriteAllText($path, ((ConvertTo-Json -InputObject $o -Depth 8) + "`n"), (New-Object Text.UTF8Encoding $false))
 }
 
 function Get-LocalSecret([string]$root, [string]$claudeHome, [string]$name) {

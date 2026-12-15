@@ -119,7 +119,7 @@ Tre hook, tutti con `"shell": "powershell"`:
 ## Costo e permessi
 
 - **Costo del gate**: PowerShell parte a ogni chiamata `Skill`/`Agent` (circa 0,3 s su Mac, 0,8-1 s in una VM Windows; circa 1,2 s su Mac e 1,7 s su Windows per le chiamate del metodo, che eseguono anche il controllo completo).
-- **Windows**: al primo `/enesi-method:check` e al primo lancio dello script durante l'onboarding (`-Mode Detect`, `-Mode Profile`) Claude Code chiede di approvare il comando PowerShell: scegli "always allow" per quel comando.
+- **Windows**: al primo `/enesi-method:check` e al primo lancio dello script durante l'onboarding (`-Mode Detect`, `-Mode Profile`, `-Mode Secret`) Claude Code chiede di approvare il comando PowerShell: scegli "always allow" per quel comando.
 
 ## Limiti e modello di minaccia
 
