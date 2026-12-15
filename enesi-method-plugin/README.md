@@ -79,6 +79,8 @@ Chiavi ammesse: `schema`, `stack`, `root_app`, `verify` (obbligatoria), `tracker
 "test": { "cmd": ["{php}", "artisan", "test"], "cwd": "private", "required": true }
 ```
 
+Ogni controllo accetta anche `timeout` (opzionale, secondi, intero 1-3600, default 540): allo scadere il comando e i suoi processi figli vengono terminati.
+
 I segnaposto `{php}`, `{composer}`, `{node}`, `{npm}` si risolvono sulla macchina di ciascuno, così lo stesso profilo funziona su Mac e Windows. Il profilo si scrive solo con lo script, che lo valida; nel JSON passato allo script i caratteri non ASCII vanno scritti come `\uXXXX`.
 
 ### `locale.json`

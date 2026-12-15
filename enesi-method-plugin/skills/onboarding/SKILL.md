@@ -165,6 +165,7 @@ Componi il profilo con i dati confermati ai passi 2-5:
 - Chiavi ammesse: solo `schema`, `stack`, `root_app`, `verify` (obbligatoria), `tracker` (passo 7), `onboarded_with` (stringa). Lo script rifiuta le chiavi sconosciute.
 - Ogni comando è un array (programma + argomenti), `cwd` relativa alla root. Niente stringhe di shell né `&&`.
 - I tool PHP si lanciano tramite `{php}`: `["{php}","vendor/bin/pint","--test"]`, `["{php}","vendor/bin/phpstan","analyse"]` (su Windows `vendor/bin/pint` da solo non parte).
+- `timeout` (secondi, intero 1-3600, default 540) è opzionale in ogni controllo: oltre quel tempo il comando viene terminato con tutti i suoi processi figli.
 - `null` = controllo non disponibile; `required: true` su `null` è vietato.
 
 Mostra il profilo finale, chiedi conferma, poi passalo a `-Mode Profile` (vedi "Come lanciare lo script"). Lo script valida il profilo, scrive `.enesi/progetto.json` (se il contenuto è identico a quello già presente lascia il file com'è) e registra l'approvazione per questo sviluppatore (fuori dal repository). Se risponde `invalid profile: ...`, correggi e riprova; non scrivere il file a mano.

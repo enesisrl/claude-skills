@@ -56,6 +56,23 @@ function ConvertTo-ArgString([string[]]$a) {
     return ($out -join ' ')
 }
 
+# Kills the process and its descendants. Unix: process groups would kill pwsh itself, so walk pgrep -P first.
+function Stop-ProcessTree($p) {
+    $ErrorActionPreference = 'Continue'
+    try {
+        if ((Get-CurrentOs) -eq 'windows') { $null = & taskkill.exe /T /F /PID $p.Id 2>$null }
+        else {
+            $all = New-Object System.Collections.Generic.List[string]
+            $queue = New-Object System.Collections.Generic.Queue[string]; $queue.Enqueue([string]$p.Id)
+            while ($queue.Count -gt 0) {
+                foreach ($k in @(& pgrep -P $queue.Dequeue() 2>$null)) { if ($k) { $all.Add([string]$k); $queue.Enqueue([string]$k) } }
+            }
+            foreach ($k in $all) { $null = & kill -TERM $k 2>$null }
+        }
+    } catch { }
+    try { $p.Kill() } catch { }
+}
+
 # The only place that launches external programs. No 2>&1: it throws under 'Stop' in PS 5.1.
 function Invoke-External([string]$file, [string[]]$arguments, [string]$workingDir, [int]$timeoutSec) {
     $res = { param($f, $t, $c, $o, $e) [pscustomobject]@{ Found = $f; TimedOut = $t; ExitCode = $c; Stdout = $o; Stderr = $e } }
@@ -67,21 +84,24 @@ function Invoke-External([string]$file, [string[]]$arguments, [string]$workingDi
     if ($path -like '*.ps1') {
         $exe = (Get-Process -Id $PID).Path
         $argStr = (ConvertTo-ArgString @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $path)) + ' ' + $argStr
-    } elseif ($path -match '\.(cmd|bat)$') {   # untested: needs Windows
+    } elseif ($path -match '\.(cmd|bat)$') {
         $exe = 'cmd.exe'; $argStr = '/c "' + (ConvertTo-ArgString @($path)) + ' ' + $argStr + '"'
     } else { $exe = $path }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $exe; $psi.Arguments = $argStr
     $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
-    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
     if ($workingDir) { $psi.WorkingDirectory = $workingDir }
     $p = New-Object System.Diagnostics.Process
     $p.StartInfo = $psi
     try { $null = $p.Start() } catch { return & $res $false $false -1 '' $_.Exception.Message }
+    try { $p.StandardInput.Close() } catch { }   # the child must never wait for input
     $so = $p.StandardOutput.ReadToEndAsync(); $se = $p.StandardError.ReadToEndAsync()
     if (-not $p.WaitForExit($timeoutSec * 1000)) {
-        try { $p.Kill() } catch { }
-        return & $res $true $true -1 '' ''
+        Stop-ProcessTree $p
+        $null = [Threading.Tasks.Task]::WaitAll(@($so, $se), 2000)
+        $o = ''; $e = ''; if ($so.IsCompleted -and -not $so.IsFaulted) { $o = $so.Result }; if ($se.IsCompleted -and -not $se.IsFaulted) { $e = $se.Result }
+        return & $res $true $true -1 $o $e
     }
     # A grandchild may keep the pipes open after the child exits: bound the wait for EOF.
     if (-not [Threading.Tasks.Task]::WaitAll(@($so, $se), 2000)) {
@@ -411,6 +431,8 @@ function Test-EnesiProfile($profile) {
             if ($a -match '\{[^{}]*\}') { $pr.Add("verify.$k : cmd[$i] has a placeholder token; only {php}, {composer}, {node}, {npm} are allowed, as the first element") }
         }
         if (-not (Test-RelativeInside (Get-ProfileProp $e 'cwd'))) { $pr.Add("verify.$k : cwd must be a relative path inside the project root (no .. segments)") }
+        $to = Get-ProfileProp $e 'timeout'
+        if ($null -ne $to -and (($to -isnot [int] -and $to -isnot [long]) -or $to -lt 1 -or $to -gt 3600)) { $pr.Add("verify.$k : timeout must be an integer between 1 and 3600 (seconds)") }
     }
     $tr = Get-ProfileProp $profile 'tracker'
     if ($null -ne $tr -and -not (Test-ProfileObject $tr)) { $pr.Add('tracker must be an object or null') }
@@ -445,7 +467,9 @@ function ConvertTo-EnesiProfileText($profile) {
         $e = Get-ProfileProp (Get-ProfileProp $profile 'verify') $k
         if ($null -eq $e) { $v[$k] = $null; continue }
         $c = Get-ProfileProp $e 'cmd'
-        $v[$k] = if ($null -eq $c) { $null } else { [ordered]@{ cmd = [string[]]@($c); cwd = [string](Get-ProfileProp $e 'cwd'); required = [bool](Get-ProfileProp $e 'required') } }
+        if ($null -eq $c) { $v[$k] = $null; continue }
+        $v[$k] = [ordered]@{ cmd = [string[]]@($c); cwd = [string](Get-ProfileProp $e 'cwd'); required = [bool](Get-ProfileProp $e 'required') }
+        $to = Get-ProfileProp $e 'timeout'; if ($null -ne $to) { $v[$k]['timeout'] = [int]$to }
     }
     $out = [ordered]@{
         schema = 1; stack = [string](Get-ProfileProp $profile 'stack'); root_app = [string](Get-ProfileProp $profile 'root_app')
