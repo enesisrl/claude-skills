@@ -229,3 +229,73 @@ function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDi
         return & $res 1 '' "enesi-method check failed: $($_.Exception.Message)$nl"
     }
 }
+
+# ---- Site detection (onboarding) --------------------------------------------
+
+# Returns the parsed JSON, or $null (with a warning added) when missing/invalid. BOM tolerated.
+function Read-JsonFile([string]$path, $warnings) {
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $null }
+    try { return ((Get-Content -LiteralPath $path -Raw -ErrorAction Stop).TrimStart([char]0xFEFF) | ConvertFrom-Json -ErrorAction Stop) }
+    catch { $warnings.Add("cannot read $path : $($_.Exception.Message)"); return $null }
+}
+
+# composer.lock is read as text: real locks can hold keys that differ only by case, which ConvertFrom-Json rejects.
+function Read-LockText([string]$appDir) {
+    $p = Join-Path $appDir 'composer.lock'
+    if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { return '' }
+    try { return (Get-Content -LiteralPath $p -Raw -ErrorAction Stop) } catch { return '' }
+}
+
+function Get-LaravelVersion([string]$appDir) {
+    if ((Read-LockText $appDir) -match '"name":\s*"laravel/framework",\s*"version":\s*"v?([^"]+)"') { return $Matches[1] }
+    return $null
+}
+
+function Get-SiteInfo([string]$root) {
+    $warn = New-Object System.Collections.Generic.List[string]
+    $has = { param($rel) Test-Path -LiteralPath (Join-Path $root $rel) }
+    $stack = 'other'; $app = '.'
+    if (& $has 'private/artisan') {
+        $cj = Read-JsonFile (Join-Path $root 'private/composer.json') $warn
+        if ($cj -and $cj.require -and $cj.require.PSObject.Properties['enesisrl/laravel-master-core']) { $stack = 'master-laravel'; $app = 'private' }
+    }
+    if ($stack -eq 'other') {
+        if (& $has 'artisan') { $stack = 'laravel' }
+        elseif (& $has 'admin/config.inc') { $stack = 'master-legacy' }
+    }
+    $appDir = if ($app -eq '.') { $root } else { Join-Path $root $app }
+    if ($app -eq '.') { $null = Read-JsonFile (Join-Path $root 'composer.json') $warn }   # surfaces an invalid file
+    $isLaravel = ($stack -eq 'laravel' -or $stack -eq 'master-laravel')
+    $cand = [ordered]@{ test = $null; format = $null; static = $null; build = $null; audit = $null }
+    $mk = { param($cmd, $cwd, $req) [pscustomobject]@{ cmd = [string[]]$cmd; cwd = $cwd; required = $req } }
+    if ($isLaravel) {
+        $cand.test = & $mk @('{php}', 'artisan', 'test') $app $true
+        $cand.audit = & $mk @('{composer}', 'audit') $app $true
+        if (Test-Path -LiteralPath (Join-Path $appDir 'vendor/bin/pint')) { $cand.format = & $mk @('{php}', 'vendor/bin/pint', '--test') $app $false }
+        else { $warn.Add('pint not found: no format check proposed') }
+        if ((Test-Path -LiteralPath (Join-Path $appDir 'phpstan.neon')) -or (Test-Path -LiteralPath (Join-Path $appDir 'phpstan.neon.dist'))) {
+            $cand.static = & $mk @('{php}', 'vendor/bin/phpstan', 'analyse') $app $false
+        }
+    }
+    $pkg = Read-JsonFile (Join-Path $appDir 'package.json') $warn
+    if ($pkg -and $pkg.scripts) {
+        if ($pkg.scripts.build) { $cand.build = & $mk @('{npm}', 'run', 'build') $app $false }
+        $t = [string]$pkg.scripts.test
+        if (-not $isLaravel -and $t -and $t -notmatch 'no test specified') { $cand.test = & $mk @('{npm}', 'test') $app $true }
+    }
+    $boost = [pscustomobject]@{ Installed = $false; RootConfigured = $false }
+    $boost.Installed = ((Read-LockText $appDir) -match '"name":\s*"laravel/boost"')
+    $bp = Join-Path $appDir 'config/boost.php'
+    if (Test-Path -LiteralPath $bp -PathType Leaf) {
+        $txt = Get-Content -LiteralPath $bp -Raw
+        # Boost appends skills_path to private/, so only the relative '../.claude/skills' is right
+        $boost.RootConfigured = (([regex]::Matches($txt, 'dirname\(base_path\(\)\)').Count -ge 2) -and ($txt -match "skills_path'\s*=>\s*['""]\.\./\.claude/skills"))
+    }
+    $isNew = (@(Get-ChildItem -LiteralPath $root -Force | Where-Object { $_.Name -ne '.git' }).Count -eq 0)
+    return [pscustomobject]@{
+        Stack = $stack; RootApp = $app; IsNew = $isNew
+        HasGit = (& $has '.git'); HasProfile = (& $has '.enesi/progetto.json')
+        LaravelVersion = (Get-LaravelVersion $appDir); Boost = $boost
+        Candidates = [pscustomobject]$cand; Warnings = [string[]]$warn.ToArray()
+    }
+}
