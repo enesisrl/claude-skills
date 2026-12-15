@@ -96,7 +96,14 @@ Test-Case 'delivery: fetch runs with a no-prompt environment, other calls withou
     $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' 'f1'
     $seen = New-Object System.Collections.Generic.List[object]
     $cap = { param($f, $a, $w, $t, $v) $seen.Add([pscustomobject]@{ A = ($a -join ' '); V = $v }); Invoke-External $f $a $w $t $v }.GetNewClosure()
-    $s = Get-DeliveryState $e.Repo $cap $e.Out '' $e.Home
+    # Isolate from the machine's own ssh setup (env and global/system git config).
+    $saved = @{}; foreach ($n in 'GIT_SSH', 'GIT_SSH_COMMAND', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM') { $saved[$n] = [Environment]::GetEnvironmentVariable($n) }
+    $empty = Join-Path ([IO.Path]::GetTempPath()) ('enesi-empty-' + [guid]::NewGuid().ToString('N') + '.gitconfig'); [IO.File]::WriteAllText($empty, '')
+    try {
+        [Environment]::SetEnvironmentVariable('GIT_SSH', $null); [Environment]::SetEnvironmentVariable('GIT_SSH_COMMAND', $null)
+        [Environment]::SetEnvironmentVariable('GIT_CONFIG_GLOBAL', $empty); [Environment]::SetEnvironmentVariable('GIT_CONFIG_NOSYSTEM', '1')
+        $s = Get-DeliveryState $e.Repo $cap $e.Out '' $e.Home
+    } finally { foreach ($n in $saved.Keys) { [Environment]::SetEnvironmentVariable($n, $saved[$n]) }; Remove-Item -LiteralPath $empty -ErrorAction SilentlyContinue }
     Assert-True $s.Ok 'ok'
     $fe = @($seen | Where-Object { $_.A -like '* fetch *' })
     Assert-Equal 1 $fe.Count 'one fetch'
