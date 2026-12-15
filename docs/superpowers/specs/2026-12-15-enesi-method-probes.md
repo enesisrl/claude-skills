@@ -189,3 +189,28 @@ Lasciati sulla VM, nessuna disinstallazione. I test successivi sulla VM (Task 8)
 - Marketplace da cartella locale (in user settings): `ponytail`, `caveman`, `superpowers-dev` (cartelle in `%USERPROFILE%\enesi-probe\{ponytail,caveman,sp}`). `enesi-claude-skills` e' stato rimosso.
 - `%USERPROFILE%\.claude\CLAUDE.md`: **creato** da `graphify install` (CreationTime = LastWriteTime 2026-12-15 14:43:56, 228 byte; non esisteva prima). Contenuto: una sezione `# graphify` che dice che la skill `graphify` (`~/.claude/skills/graphify/SKILL.md`) va usata alla digitazione di `/graphify`. Inoltre `.claude\skills\graphify\` creata dallo stesso comando.
 - Altro: cartelle `%USERPROFILE%\enesi-probe` (repo, `work`, `ps1b`, zip e log di debug, `stderr-test.ps1`), `C:\ProgramData\enesiprobe\out.txt`; user PATH con `.local\bin` (aggiunto dal controller) e alias winget di uv.
+
+## Verifica end-to-end (Task 8)
+
+Plugin caricato con `claude --plugin-dir <copia scratch>` (copia con `skills/demo`, `commands/demo.md`, `agents/demo.md` usa-e-getta, non committati), `-p ... --model haiku --max-turns 3`. Mac: Claude Code 2.1.327, da `Web/passaporto-prodotto` (egm 0.1.1, non a norma). VM: Claude Code 2.1.347, da `%USERPROFILE%\e2e\proj` (egm e claude-code-setup non installati). Test suite sulla VM (`tests\run.ps1`): **Passed: 44 Failed: 0**.
+
+| # | Controllo | Mac | VM |
+|---|---|---|---|
+| 1 | `/enesi-method:check` mostra il blocco e il comando | ✅ blocco egm 0.1.1 + `cd "/Users/emanueletoffolon/Contenuti/emanuele"; claude plugin uninstall egm@egm --scope local` | ✅ con `--allowedTools PowerShell` (vedi nota A): `egm@egm : not installed`, `claude-code-setup... : not installed`, comandi di install, consigliati (rtk) |
+| 2 | Avviso SessionStart arriva a Claude | ✅ citato: `SessionStart:startup hook success: enesi-method requirements are NOT met: - egm@egm : version 0.1.1 is below 0.2.0 ...` | ✅ stesso formato, `not installed` x2 |
+| 3 | Skill `enesi-method:demo` bloccata col motivo | ✅ `PreToolUse:Skill hook error: ... enesi-method blocked enesi-method:demo: requirements not met. Run /enesi-method:check for details.` + elenco | ✅ idem |
+| 4 | `/enesi-method:demo` digitato bloccato (UserPromptExpansion, matcher `^enesi-method:`) | ✅ `UserPromptExpansion operation blocked by hook: ... blocked enesi-method:demo ... Original prompt: /enesi-method:demo`: il matcher scatta | ✅ idem |
+| 5 | Agent `enesi-method:demo` bloccato | ✅ `PreToolUse:Agent hook error: ... blocked enesi-method:demo` | ✅ idem |
+| 6 | Skill di altro plugin passa | ✅ `superpowers:brainstorming` caricata, non bloccata | ✅ in `enesi-probe\work` (dove superpowers e' installato) caricata; nella cartella `e2e\proj` risultava `Unknown skill` solo perche' superpowers non e' attivo li (non e' un blocco del gate) |
+| 7 | `/enesi-method:check` mai bloccato | ✅ eseguito in `-p` con egm vecchio | ✅ eseguito; gate diretto con `command_name=enesi-method:check` e skill `enesi-method:check`: exit 0 / exit 0 |
+
+Latenza: gate su skill non del metodo (esce prima di `claude plugin list`): Mac `pwsh` ~0,28 s; VM `powershell.exe` 0,81-0,97 s. Gate su chiamata del metodo (con `claude plugin list`): Mac ~1,16 s.
+
+### Note e differenze dal design
+- **A (VM, check 1).** In `-p` (non interattivo) il primo tentativo di `/enesi-method:check` sulla VM NON ha eseguito lo script: il tool PowerShell di Claude ha negato il permesso ("avviava un PowerShell annidato" / "richiede approvazione"). Claude ha comunque riportato lo stato dal messaggio di SessionStart. Con `--allowedTools PowerShell` il comando gira e stampa l'output completo. In sessione interattiva il permesso verrebbe richiesto all'utente (non provato). Il testo di `commands/check.md` per Windows usa `powershell -NoProfile -ExecutionPolicy Bypass -File ...` che viene letto come PowerShell annidato.
+- Sul Mac il tool shell ha lanciato `pwsh` senza richieste (in `-p`).
+- Mac: il check segnala anche `Warning: graphify skill is out of date: run uv tool upgrade graphifyy` (solo avviso, atteso).
+- Il percorso nel messaggio di blocco mostra `.../scripts/check.ps1` con slash misti su Windows (`C:\Users\Enesi srl\e2e\enesi-method-plugin/scripts/check.ps1`): funziona.
+- Rumore preesistente sulla VM (non del plugin): hook SessionEnd di `caveman` bash eseguito da PowerShell -> ParserError su `||` su stderr (gia' in "Residui sulla VM").
+- Matcher `^enesi-method:` di `UserPromptExpansion`: verificato funzionante, nessun debug log necessario.
+- Pulizia: copie scratch rimosse (Mac e `%USERPROFILE%\e2e`), zip e script in `C:\ProgramData\enesiprobe\` rimossi (resta `out.txt` dei probe precedenti se presente).
