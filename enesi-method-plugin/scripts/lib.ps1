@@ -664,7 +664,7 @@ function Get-TicketKeys($tracker, [object[]]$commits) {
     $pat = switch ($type) {
         'jira'   { "\b($e-\d+)\b" }
         'github' { "(?<![\w/.&-])(?i:$e)#(\d+)(?!\w)|(?<![\w/&])#(\d+)(?!\w)" }
-        'trello' { 'trello\.com/c/([A-Za-z0-9]+)' }
+        'trello' { '(?<![\w.-])(?i:trello\.com)/c/([A-Za-z0-9]+)' }
         'deck'   { "(?i:$e)(?:/index\.php)?/apps/deck/(?:#/)?(?:board/\d+/)?card/(\d+)" }
         default  { $null }
     }
@@ -679,7 +679,7 @@ function Get-TicketKeys($tracker, [object[]]$commits) {
             }
         }
     }
-    return [string[]]$keys.ToArray()
+    return [string[]]$keys.ToArray()   # unrolls in the pipeline: callers always wrap in [string[]]@(...)
 }
 
 # Returns Ok, Problems, Warnings, Tickets (see Get-TicketKeys), Commits (Id, Author, Subject, Body), Files (all changed paths, plain),
@@ -742,7 +742,7 @@ function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir,
         [pscustomobject]@{ Id = $f[0]; Author = $f[1]; Subject = $f[2]; Body = ([string]$f[3]).TrimEnd() }
     })
     if ($commits.Count -eq 0) { $problems.Add('nothing to deliver'); return (& $done) }
-    $tickets = Get-TicketKeys (Get-ProfileProp $prof 'tracker') $commits
+    $tickets = [string[]]@(Get-TicketKeys (Get-ProfileProp $prof 'tracker') $commits)
 
     # Diff base: with -Base, merge-base(HEAD, base). Otherwise the boundary commits of HEAD --not --remotes (the pushed
     # commits the new work sits on); with several (e.g. a merged pushed main) the one with fewest commits up to HEAD.
