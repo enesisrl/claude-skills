@@ -869,6 +869,15 @@ function Remove-DeliveryDir([string]$dir, [string]$root) {
     Remove-Item -LiteralPath $full -Recurse -Force
     return $true
 }
+# Every enesi-consegna-* directly under <root>/.enesi/tmp, each with the checks of Remove-DeliveryDir. Returns how many.
+function Remove-AllDeliveryDirs([string]$root) {
+    if (-not $root) { throw 'cleanup refused: no directory' }
+    $tmp = Join-Path (Join-Path $root '.enesi') 'tmp'
+    if (-not (Test-Path -LiteralPath $tmp -PathType Container)) { return 0 }
+    $n = 0
+    foreach ($d in @(Get-ChildItem -LiteralPath $tmp -Force | Where-Object { $_.PSIsContainer -and $_.Name -like 'enesi-consegna-*' })) { $null = Remove-DeliveryDir $d.FullName $root; $n++ }
+    return $n
+}
 
 # Nextcloud Deck, from the approved profile tracker and the developer's own secrets.json (never printed).
 # -CommentFile: posts its text (UTF-8, cut at 1000 chars). -ToStack: moves the card to the stack named like states.delivered.

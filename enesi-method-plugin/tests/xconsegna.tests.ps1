@@ -42,7 +42,19 @@ Test-Case 'cleanup: removes only enesi-consegna-* directly under <root>/.enesi/t
     Remove-Item -Recurse -Force $p, $old
     Assert-Equal 1 $r1.ExitCode 'wrong name'; Assert-Equal 1 $r2.ExitCode 'wrong parent'; Assert-Equal 1 $r3.ExitCode 'tmp itself'
     Assert-Equal 1 $r6.ExitCode 'old system temp location'
-    Assert-Equal 0 $r4.ExitCode "ok [$($r4.Stderr)]"; Assert-Equal 1 $r5.ExitCode 'no dir'; Assert-True ($kept -and $gone) 'effects'
+    Assert-Equal 0 $r4.ExitCode "ok [$($r4.Stderr)]"; Assert-Equal 0 $r5.ExitCode 'no dir: nothing left'; Assert-True ($kept -and $gone) 'effects'
+}
+Test-Case 'cleanup: without -Dir removes every enesi-consegna-* under <root>/.enesi/tmp' {
+    $p = Join-Path $tmpRoot ('enesi cl ' + [guid]::NewGuid().ToString('N')); $t = Join-Path $p '.enesi/tmp'
+    $r0 = Invoke-ModeChild 'Cleanup' '' $p $p ''
+    $a = Join-Path $t 'enesi-consegna-a'; $b = Join-Path $t 'enesi-consegna-b'; $keep = Join-Path $t 'keep'
+    New-Item -ItemType Directory -Path $a, $b, $keep, (Join-Path $keep 'enesi-consegna-n') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $a 'x'), 'x'); [IO.File]::WriteAllText((Join-Path $t 'enesi-consegna-file'), 'x')
+    $r1 = Invoke-ModeChild 'Cleanup' '' $p $p ''
+    $gone = -not (Test-Path $a) -and -not (Test-Path $b); $kept = (Test-Path (Join-Path $keep 'enesi-consegna-n')) -and (Test-Path (Join-Path $t 'enesi-consegna-file'))
+    Remove-Item -Recurse -Force $p
+    Assert-Equal 0 $r0.ExitCode "no tmp [$($r0.Stderr)]"; Assert-Equal "Cleanup done: 0 removed`n" $r0.Stdout 'zero'
+    Assert-Equal 0 $r1.ExitCode "ExitCode [$($r1.Stderr)]"; Assert-Equal "Cleanup done: 2 removed`n" $r1.Stdout 'count'; Assert-True ($gone -and $kept) 'effects'
 }
 Test-Case 'cleanup: refused when .enesi/tmp or the delivery dir is a link' {
     $p = Join-Path $tmpRoot ('enesi cl ' + [guid]::NewGuid().ToString('N')); $out = Join-Path $tmpRoot ('enesi out ' + [guid]::NewGuid().ToString('N'))
@@ -51,6 +63,7 @@ Test-Case 'cleanup: refused when .enesi/tmp or the delivery dir is a link' {
     $ok = $true; try { New-Item -ItemType SymbolicLink -Path (Join-Path $p '.enesi/tmp') -Target $out -ErrorAction Stop | Out-Null } catch { $ok = $false }
     if (-not $ok) { Remove-Item -Recurse -Force $p, $out; Write-Host 'SKIP symlink not creatable'; return }
     $r1 = Invoke-ModeChild 'Cleanup' '' $p $p "-Dir `"$(Join-Path $p (Join-Path '.enesi/tmp' (Split-Path -Leaf $victim)))`""
+    $r3 = Invoke-ModeChild 'Cleanup' '' $p $p ''
     $k1 = Test-Path (Join-Path $victim 'x')
     (Get-Item -LiteralPath (Join-Path $p '.enesi/tmp') -Force).Delete()
     $t = Join-Path $p '.enesi/tmp'; New-Item -ItemType Directory -Path $t | Out-Null
@@ -58,7 +71,7 @@ Test-Case 'cleanup: refused when .enesi/tmp or the delivery dir is a link' {
     $r2 = Invoke-ModeChild 'Cleanup' '' $p $p "-Dir `"$lnk`""
     $k2 = Test-Path (Join-Path $victim 'x')
     (Get-Item -LiteralPath $lnk -Force).Delete(); Remove-Item -Recurse -Force $p, $out
-    Assert-Equal 1 $r1.ExitCode 'tmp is a link'; Assert-Equal 1 $r2.ExitCode 'dir is a link'; Assert-True ($k1 -and $k2) 'outside kept'
+    Assert-Equal 1 $r1.ExitCode 'tmp is a link'; Assert-Equal 1 $r3.ExitCode 'tmp is a link, no -Dir'; Assert-Equal 1 $r2.ExitCode 'dir is a link'; Assert-True ($k1 -and $k2) 'outside kept'
 }
 
 $script:DeckProf = '{"schema":1,"stack":"other","root_app":".","verify":{},"tracker":{"type":"deck","ref":"https://cloud.example.com","board":"7","states":{"delivered":"Fatto"}},"onboarded_with":"x"}'

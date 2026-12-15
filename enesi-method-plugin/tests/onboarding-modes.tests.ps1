@@ -80,6 +80,29 @@ Test-Case 'check.ps1 Profile: writes and approves a valid profile' {
     Remove-Item -Recurse -Force $d, $h
     Assert-Equal 0 $r.ExitCode "ExitCode [$($r.Stderr)]"; Assert-True ($r.Stdout -like 'Profile written: *progetto.json*') "Stdout [$($r.Stdout)]"; Assert-True $ok 'written and approved'
 }
+Test-Case 'check.ps1 Profile: JSON piped in-process with & (PowerShell tool form)' {
+    $d = New-Site @{ 'artisan' = 'x' }; $h = New-Home
+    $savedP = $env:CLAUDE_PROJECT_DIR; $savedC = $env:CLAUDE_CONFIG_DIR
+    try { $env:CLAUDE_PROJECT_DIR = $d; $env:CLAUDE_CONFIG_DIR = $h; $null = $script:ProfJson | & (Join-Path $root 'scripts/check.ps1') -Mode Profile; $code = $LASTEXITCODE }
+    finally { $env:CLAUDE_PROJECT_DIR = $savedP; $env:CLAUDE_CONFIG_DIR = $savedC }
+    $ok = (Test-Path -LiteralPath (Join-Path $d '.enesi/progetto.json')) -and (Test-ProfileApproved $d $h)
+    Remove-Item -Recurse -Force $d, $h
+    Assert-Equal 0 $code 'ExitCode'; Assert-True $ok 'written and approved'
+}
+Test-Case 'check.ps1 Profile: stdin to -Command "& script" (hooks.json form)' {
+    $d = New-Site @{ 'artisan' = 'x' }; $h = New-Home
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = (Get-Process -Id $PID).Path
+    $psi.Arguments = "-NoProfile -Command `"& '$(Join-Path $root 'scripts/check.ps1')' -Mode Profile; exit `$LASTEXITCODE`""
+    $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.WorkingDirectory = [IO.Path]::GetTempPath()
+    $psi.EnvironmentVariables['CLAUDE_PROJECT_DIR'] = $d; $psi.EnvironmentVariables['CLAUDE_CONFIG_DIR'] = $h
+    $p = [Diagnostics.Process]::Start($psi); $so = $p.StandardOutput.ReadToEndAsync(); $se = $p.StandardError.ReadToEndAsync()
+    $p.StandardInput.Write($script:ProfJson); $p.StandardInput.Close(); $p.WaitForExit(60000) | Out-Null
+    $ok = (Test-Path -LiteralPath (Join-Path $d '.enesi/progetto.json')) -and (Test-ProfileApproved $d $h)
+    Remove-Item -Recurse -Force $d, $h
+    Assert-Equal 0 $p.ExitCode "ExitCode [$($se.Result)]"; Assert-True ($so.Result -like 'Profile written: *') "Stdout [$($so.Result)]"; Assert-True $ok 'written and approved'
+}
 Test-Case 'check.ps1 Profile: invalid profile exits 1 and writes nothing' {
     $d = New-Site @{ 'artisan' = 'x' }; $h = New-Home
     $r = Invoke-ModeChild 'Profile' $script:ProfJson.Replace('"cwd":"."', '"cwd":".."') $d $h

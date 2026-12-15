@@ -4,12 +4,12 @@ description: Verifica i requisiti Enesi dello sviluppatore (EGM, Graphify, claud
 
 # Verifica requisiti enesi-method
 
-Lancia il controllo con il tool shell. Su Windows usa il comando PowerShell qui sotto, altrimenti (Mac/Linux) usa il comando `pwsh`.
+Lancia il controllo. Su Windows usa lo strumento PowerShell con il comando qui sotto, così com'è (niente `powershell -File` annidato: lo strumento lo rifiuta); su Mac/Linux lo strumento Bash con il comando `pwsh`.
 
 Windows:
 
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Check
+& "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Check
 ```
 
 Mac:

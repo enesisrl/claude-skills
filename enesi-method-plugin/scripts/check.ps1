@@ -4,8 +4,13 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib.ps1')
 
 # stdin only in Gate/Profile/Secret: reading it from a console in Check/Hook would block.
+# Pipeline first ('json' | & check.ps1 in the PowerShell tool), then the process stdin (hooks, bash heredoc).
+# $input is read by name: a literal $input in the script makes 'pwsh -File' wait for stdin EOF in every mode.
 $in = ''
-if ($Mode -eq 'Gate' -or $Mode -eq 'Profile' -or $Mode -eq 'Secret') { try { $in = [Console]::In.ReadToEnd() } catch { $in = '' } }
+if ($Mode -eq 'Gate' -or $Mode -eq 'Profile' -or $Mode -eq 'Secret') {
+    $in = (@($ExecutionContext.SessionState.PSVariable.GetValue('input')) -join "`n")
+    if (-not $in) { try { $in = [Console]::In.ReadToEnd() } catch { $in = '' } }
+}
 $dir = $env:CLAUDE_PROJECT_DIR
 if (-not $dir -and $in -and $Mode -eq 'Gate') { try { $dir = [string]($in | ConvertFrom-Json).cwd } catch { } }
 if (-not $dir) { $dir = (Get-Location).Path }
@@ -29,7 +34,11 @@ if ($Mode -eq 'Delivery') {
     } catch { [Console]::Error.Write(("enesi-method delivery failed: $($_.Exception.Message)`n" -replace '[^\x00-\x7F]', '?')); exit 1 }
 }
 if ($Mode -eq 'Cleanup') {
-    try { $null = Remove-DeliveryDir $targetDir $dir; [Console]::Out.Write("Cleanup done`n"); exit 0 }
+    try {
+        if ($targetDir) { $null = Remove-DeliveryDir $targetDir $dir; [Console]::Out.Write("Cleanup done`n") }
+        else { $n = Remove-AllDeliveryDirs $dir; [Console]::Out.Write("Cleanup done: $n removed`n") }
+        exit 0
+    }
     catch { [Console]::Error.Write(("enesi-method $($_.Exception.Message)`n" -replace '[^\x00-\x7F]', '?')); exit 1 }
 }
 if ($Mode -eq 'Deck') {
