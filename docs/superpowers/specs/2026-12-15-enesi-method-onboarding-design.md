@@ -53,7 +53,7 @@ Invocabile come `/enesi-method:onboarding` e dal modello quando l'avviso lo sugg
   "root_app": "private",
   "verify": {
     "test":   { "cmd": ["{php}", "artisan", "test"],              "cwd": "private", "required": true },
-    "format": { "cmd": ["vendor/bin/pint", "--test"],              "cwd": "private", "required": false },
+    "format": { "cmd": ["{php}", "vendor/bin/pint", "--test"],     "cwd": "private", "required": false },
     "static": null,
     "build":  null,
     "audit":  { "cmd": ["{composer}", "audit"],                    "cwd": "private", "required": true }
@@ -64,12 +64,15 @@ Invocabile come `/enesi-method:onboarding` e dal modello quando l'avviso lo sugg
 - **Ogni comando è un array** (programma + argomenti) con la sua **cartella di lavoro** relativa alla root: niente stringhe di shell, niente `&&` (PowerShell 5.1 non lo accetta), nessuna ambiguità di quoting tra Windows e Mac. Verificato: `php private/artisan test` lanciato dalla root non trova `vendor`, quindi `cwd` è necessario.
 - **Segnaposto `{php}`, `{composer}`, `{node}`, `{npm}`**: risolti sulla macchina dello sviluppatore dal file locale (sotto), altrimenti dal PATH. Così lo stesso profilo funziona su Mac (Dunebox) e Windows (XAMPP, Laragon, PATH…).
 - I comandi proposti dallo script sono **solo quelli che esistono davvero**: es. `vendor/bin/pint` solo se presente (su un clone senza `vendor` proporlo con una nota), script npm solo se non sono segnaposto che escono con errore (in due Master `npm test` è il segnaposto di default).
+- I tool PHP si lanciano con `{php}` come primo elemento (`["{php}","vendor/bin/pint","--test"]`, `["{php}","vendor/bin/phpstan","analyse"]`): su Windows `vendor/bin/pint` da solo non parte.
 - `null` = controllo non disponibile; `required: true` con controllo `null` è vietato.
-- Scritto in UTF-8 senza BOM.
+- Chiavi ammesse: `schema`, `stack`, `root_app`, `verify` (obbligatoria, oggetto), `tracker`, `onboarded_with` (stringa); dentro `tracker` solo `type`, `ref`, `board`, `url`, `states`; dentro `states` solo `start`, `delivered`. Le chiavi sconosciute sono rifiutate; un profilo scritto da un plugin più nuovo risulta quindi non valido per questa versione, e il requisito condizionale ricade sul rilevamento.
+- Scritto in UTF-8 senza BOM, con fine riga LF. Se il contenuto è identico a quello già su disco (anche con CRLF), il file non viene riscritto.
+- Nel JSON passato a `-Mode Profile` i caratteri non ASCII si scrivono come `\uXXXX` (lo stdin di Windows PowerShell non è UTF-8).
 
 ## Sicurezza: riconferma se il profilo cambia
 Il profilo è committato, quindi chi fa push o un repository clonato potrebbe cambiare i comandi che la fase 2b eseguirà. Regola:
-- Al termine dell'onboarding lo script salva **fuori dal repository**, nella home dello sviluppatore (`<home>/.claude/enesi-method/approvati.json`), l'impronta SHA-256 del profilo per quel progetto (chiave = percorso assoluto della root).
+- Al termine dell'onboarding lo script salva **fuori dal repository**, nella home dello sviluppatore (`<home>/.claude/enesi-method/approvati.json`), l'impronta SHA-256 del profilo per quel progetto (chiave = percorso assoluto della root). L'impronta si calcola sui byte del file **senza i CR** (0x0D): un checkout con CRLF (git `autocrlf` su Windows) non revoca l'approvazione; ogni altra modifica sì.
 - Prima di eseguire comandi del profilo (fase 2b) lo script ricalcola l'impronta: se è diversa o assente, **non esegue nulla**, mostra i comandi e chiede una nuova conferma esplicita.
 - In questa fase si implementano il salvataggio e la funzione di confronto (con test); l'uso in esecuzione è della 2b.
 
@@ -82,25 +85,33 @@ Il profilo è committato, quindi chi fa push o un repository clonato potrebbe ca
 Risoluzione di `{php}`: progetto → globale → `php` dal PATH. L'onboarding propone di compilarlo se `php` non è nel PATH o se trova un percorso specifico (es. in un `.mcp.json` esistente).
 
 ## Strumento di tracciamento (aggiunta del CTO)
-Durante l'onboarding (nuovo passo tra profilo e Claude Code Setup) chiedere se il progetto è tracciato su uno strumento esterno e se lo sviluppatore vuole collegarlo. Strumenti supportati: **Jira**, **Trello**, **GitHub Issues/Projects**.
+Durante l'onboarding (nuovo passo tra profilo e Claude Code Setup) chiedere se il progetto è tracciato su uno strumento esterno e se lo sviluppatore vuole collegarlo. Strumenti supportati: **Jira**, **Trello**, **GitHub Issues/Projects**, **Nextcloud Deck** (aggiunta del CTO).
 - **Verifica dell'accesso prima di collegare**, con lo strumento previsto per ciascuno:
   - Jira: **consigliata la CLI TWG** per risparmiare token; **la scelta resta allo sviluppatore**, che può usare il connettore MCP Atlassian (verifica: lettura del progetto indicato). Se sceglie TWG e `twg` manca, mostrare l'installazione ufficiale (eccezione approvata dal CTO alla regola "mai `curl | bash`" per gli installer ufficiali; lo sviluppatore la esegue lui) e il login; verifica con `twg doctor` e una lettura del progetto indicato.
   - Trello: connettore Trello di Claude, lettura della board indicata.
   - GitHub: CLI `gh` (`gh auth status` e lettura del repository/progetto indicato). Il remote `origin` su GitHub può suggerire il repository.
+  - Nextcloud Deck: **consigliata l'API REST ufficiale** di Deck (risparmio di token): base `<ref>/index.php/apps/deck/api/v1.0`, header `OCS-APIRequest: true` e `Accept: application/json`, HTTP basic con utente e **password per le app** di Nextcloud, con `curl` (Mac/Git Bash) o `Invoke-RestMethod` (PowerShell), senza mai scrivere la password nel testo del comando. Ammesso, a scelta dello sviluppatore, il server MCP della community `nextcloud-mcp-server` (cbcoutinho, via `uvx`). Verifica: `GET /boards`, scelta della board, poi `GET /boards/{id}/stacks` per le colonne (gli stati).
   - Se la verifica fallisce non si collega nulla: si spiega cosa manca e si prosegue.
-- **Salvataggio nel profilo** (committato, condiviso col team; mai credenziali): nuova chiave opzionale `tracker`, `null` oppure `{ "type": "jira"|"trello"|"github", "ref": "<chiave progetto Jira | id board Trello | owner/repo>", "url": "<link opzionale>", "states": { "start": "<stato di lavorazione>", "delivered": "<stato alla consegna>" } }`. Gli stati si scelgono tra quelli realmente disponibili letti durante la verifica; facoltativi.
+- **Scelta da elenchi reali, mai a caso**: progetti e board Jira (TWG o connettore MCP), board dei workspace Trello, Project GitHub (`gh project list --owner <owner>`), board Deck; lo sviluppatore sceglie dall'elenco mostrato.
+- **Salvataggio nel profilo** (committato, condiviso col team; mai credenziali): nuova chiave opzionale `tracker`, `null` oppure `{ "type": "jira"|"trello"|"github"|"deck", "ref": "<chiave progetto Jira | id board Trello | owner/repo | URL base https:// di Nextcloud>", "board": "<opzionale: board Jira, numero del Project GitHub, id della board Deck>", "url": "<link opzionale>", "states": { "start": "<stato di lavorazione>", "delivered": "<stato alla consegna>" } }`. Gli stati si scelgono tra quelli realmente disponibili letti durante la verifica (per Deck le colonne della board); facoltativi.
+- **Credenziali Deck**: utente e password per le app solo nel file locale dello sviluppatore, `<home>/.claude/enesi-method/locale.json`, sotto `projects["<root>"].deck = { "user", "app_password" }`; mai nel repository, mai stampate nell'output o nei log. Le scrive `-Mode Secret` (JSON da stdin `{"deck":{"user":"...","app_password":"..."}}`), che su Mac/Linux mette il file in modalità 600 (su Windows il file sta nel profilo utente); la funzione `Get-LocalSecret` le rilegge nello stesso processo che fa le chiamate.
 - **Uso (fasi successive, non qui):** collegare il lavoro al ticket (riferimento nel task/branch/commit e nell'attestato), commento sul ticket alla consegna con l'esito di verifica e revisione, cambio di stato all'inizio e alla consegna. Lo definisce la fase 2b.
 - Ogni sviluppatore che clona usa le proprie credenziali: la terza opzione dell'onboarding ("configura questa macchina") verifica anche l'accesso al tracker del profilo.
 
 ## Avviso all'avvio (estensione della fase 1)
-L'hook `SessionStart` (`-Mode Hook`) aggiunge un ramo: se la cartella del progetto **contiene `.git`** e **manca `.enesi/progetto.json`**, stampa su stdout (anche quando i requisiti sono a norma, caso in cui oggi tace): "This project is not onboarded: run /enesi-method:onboarding." Testi in inglese ASCII come il resto dello script; exit sempre 0. Fuori dai repository nessun avviso.
+L'hook `SessionStart` (`-Mode Hook`) aggiunge due rami, stampati su stdout anche quando i requisiti sono a norma (caso in cui oggi tace) e anche quando il controllo dei requisiti va in errore:
+- se la cartella del progetto **contiene `.git`** e **manca `.enesi/progetto.json`**: "This project is not onboarded: run /enesi-method:onboarding." Fuori dai repository nessun avviso;
+- se il profilo **c'è ma non è approvato** su questa macchina (nuovo, cambiato dopo l'approvazione, o illeggibile; approvazione del CTO): "The project profile .enesi/progetto.json is new or changed and not approved on this machine: run /enesi-method:onboarding and choose 'configura questa macchina'." Vale anche fuori da un repository git.
+
+Testi in inglese ASCII come il resto dello script; exit sempre 0; un errore nel calcolo dell'avviso non stampa nulla.
 
 ## Requisito condizionale del plugin Master
 Se il profilo dice `stack: master-laravel` (o, senza profilo, `Detect` dice così), il plugin `master-laravel-enesi-plugin@enesi-master` diventa requisito con le regole della fase 1 (abilitato, tutte le voci >= minima `1.4.0` in `requirements.json`). Vale in `Check`, `Hook` e `Gate`, **tranne** per `enesi-method:onboarding` (esente). Installazione mostrata: clone + `install.ps1`/`install.sh` (nuovo campo `install` testuale in `requirements.json`, perché non è un `claude plugin install` diretto).
 
 ## Nuove modalità dello script
 - `-Mode Detect`: sola lettura, stampa JSON (tipo, `root_app`, candidati, Boost presente/percorsi, `.git`, profilo presente).
-- `-Mode Profile`: riceve il profilo confermato (file temporaneo o stdin), lo valida (schema, array, `cwd` dentro la root, nessun `required` su `null`), lo scrive e registra l'impronta approvata.
+- `-Mode Profile`: riceve il profilo confermato da stdin, lo valida (schema, chiavi ammesse, array, `cwd` dentro la root, nessun `required` su `null`), lo scrive (non se il contenuto è identico) e registra l'impronta approvata.
+- `-Mode Secret`: riceve da stdin le credenziali Deck e le salva nel `locale.json` dello sviluppatore, senza mai stamparle.
 - Valgono le regole della fase 1 (PS 5.1, ASCII, un solo helper per i processi). Su Windows il lancio dello script dal tool PowerShell di Claude richiede approvazione (nota A della fase 1): da documentare anche per l'onboarding.
 
 ## Goals / non-goals / anti-goals

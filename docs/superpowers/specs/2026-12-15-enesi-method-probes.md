@@ -266,7 +266,7 @@ Comando: `cd private && ~/dunebox/system/bin/php artisan boost:install -n --guid
 ```
 
   Con questo, `claude -p ... --settings '{"enableAllProjectMcpServers":true}'` dalla root: "laravel-boost risulta connesso", tool esposti: `browser-logs`, `database-connections`, `database-query`, `database-schema`, `get-absolute-url`, `last-error`, `read-log-entries`, `record-rule`, `search-docs`.
-- **Conclusione per il plugin:** Boost in root funziona (guidelines e skills nel posto giusto), MA il plugin deve riscrivere la voce `laravel-boost` di `.mcp.json` con `cd private` e il php risolto (percorso della macchina); il default di Boost non parte. In `-p` un server di progetto richiede approvazione (`Pending approval`): in uso normale l'utente la da' una volta.
+- **Conclusione per il plugin** (superata dalla "Sonda Boost senza cd" più sotto): Boost in root funziona (guidelines e skills nel posto giusto), MA il plugin deve riscrivere la voce `laravel-boost` di `.mcp.json` con `cd private` e il php risolto (percorso della macchina); il default di Boost non parte. In `-p` un server di progetto richiede approvazione (`Pending approval`): in uso normale l'utente la da' una volta.
 
 ### Step 2 - Pint con `Invoke-External` (Mac, pwsh)
 
@@ -370,7 +370,7 @@ Plugin e copia di `devscope` (senza `.git`) copiati con `utmctl file push` in `C
 | Detect (Master) | OK (a) | non provato (nessun Master sulla VM) |
 | Detect (cartella vuota) | OK (c) | non provato |
 | Profile + approvazione | OK (a, b, d) | OK, invalido -> exit 1 |
-| Boost in root + `.mcp.json` | OK (a); connette solo con DB acceso | non provato (no PHP) |
+| Boost in root + `.mcp.json` | OK (connette con DB acceso; prova con sqlite) | non provato (no PHP) |
 | Avviso all'avvio | OK (e) | OK |
 | Gate | blocca (EGM non abilitato, atteso) | non provato su VM |
 | Interattivo / risposte alle conferme | non provato (`-p`) | non provato |

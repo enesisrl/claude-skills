@@ -41,18 +41,24 @@ Elenca ciò che manca con i comandi di installazione per il tuo OS (non li esegu
 /enesi-method:onboarding
 ```
 
-Da lanciare una volta per progetto, sito esistente o nuovo (anche a voce: "fai l'onboarding del progetto", "nuovo progetto Master"). All'avvio, in un repository git senza profilo, Claude riceve l'avviso `This project is not onboarded: run /enesi-method:onboarding.` (non blocca nulla).
+Da lanciare una volta per progetto, sito esistente o nuovo (anche a voce: "fai l'onboarding del progetto", "nuovo progetto Master"). All'avvio Claude riceve un avviso, che non blocca nulla:
+
+- in un repository git senza profilo: `This project is not onboarded: run /enesi-method:onboarding.`;
+- con un profilo nuovo o cambiato e non ancora approvato su questa macchina (anche se illeggibile): `The project profile .enesi/progetto.json is new or changed and not approved on this machine: run /enesi-method:onboarding and choose 'configura questa macchina'.`
 
 Cosa fa, chiedendo conferma prima di ogni installazione o modifica:
 
-1. **Sito nuovo o esistente.** Su una cartella vuota chiede se è un Master Enesi e propone `master-install` (plugin Master) nella cartella della sessione; senza `.git` propone `git init`.
-2. **Rilevamento** con lo script (`-Mode Detect`, sola lettura): tipo (`master-laravel`, `laravel`, `master-legacy`, `other`), cartella dell'app, versione di Laravel, stato di Boost e comandi di verifica candidati. Lo sviluppatore conferma o corregge.
-3. **Plugin Master** (`master-laravel-enesi-plugin@enesi-master`, versione >= 1.4.0): requisito **solo nei progetti Master Laravel**. Se manca mostra l'installazione (clone di `enesisrl/master-laravel-claude-plugin` + `install.ps1` / `install.sh`). La skill di onboarding è esente da questo requisito.
+1. **Sito nuovo o esistente.** Su una cartella vuota chiede se è un Master Enesi e propone `master-install` (plugin Master) nella cartella della sessione; senza `.git` propone `git init`. Se il profilo c'è già propone tre strade (vedi "Clone di un progetto già onboardato").
+2. **Rilevamento** con lo script (`-Mode Detect`, sola lettura, lanciato sempre dalla root del progetto): tipo (`master-laravel`, `laravel`, `master-legacy`, `other`), cartella dell'app, versione di Laravel, stato di Boost e comandi di verifica candidati. Lo sviluppatore conferma o corregge; propone `locale.json` se serve un PHP specifico.
+3. **Plugin Master** (`master-laravel-enesi-plugin@enesi-master`, versione >= 1.4.0): requisito **solo nei progetti Master Laravel**. Se manca o è più vecchio mostra l'installazione (clone di `enesisrl/master-laravel-claude-plugin` + `install.ps1` / `install.sh`). La skill di onboarding è esente da questo requisito.
 4. **`CLAUDE.md`**: se manca lo crea da un'analisi del sito; se c'è propone solo aggiunte, non lo riscrive.
-5. **Laravel Boost** (siti Laravel, PHP ^8.2, Laravel >= 12.41.1): lo installa; sui Master lo configura per funzionare dalla **root** (`private/config/boost.php` con `guidelines_path`, `mcp_config_path` e `skills_path` = `'../.claude/skills'`, poi `.mcp.json` con `<php> private/artisan boost:mcp`). Se `.mcp.json` contiene percorsi della macchina propone di metterlo in `.gitignore`. Al primo uso Claude Code chiede di approvare il server MCP del progetto. Con Laravel troppo vecchio salta Boost (sui Master propone `master-upgrade`).
+5. **Laravel Boost** (siti Laravel, PHP ^8.2, Laravel >= 12.41.1): se manca `vendor/` propone prima `composer install`; mostra gli agenti di `boost.json` (proposta: solo `claude_code`) e lo installa; sui Master lo configura per funzionare dalla **root** (`private/config/boost.php` con `guidelines_path`, `mcp_config_path` e `skills_path` = `'../.claude/skills'`, poi `.mcp.json` con `<php> private/artisan boost:mcp`). Controlla sempre la voce `laravel-boost` di `.mcp.json` e la crea o corregge se manca o è diversa. Se `.mcp.json` contiene percorsi della macchina propone di metterlo in `.gitignore`. Al primo uso Claude Code chiede di approvare il server MCP del progetto. Con Laravel troppo vecchio o senza `composer.lock` salta Boost (sui Master propone `master-upgrade`).
+   - **Database**: sui Master `boost:install` e il server `laravel-boost` avviano `artisan`, che si collega al DB del progetto (`private/.env`). Con il DB spento (es. Postgres di Dunebox) falliscono (`SQLSTATE... Connection refused`, MCP `failed`/`CONNECTION_CLOSED`): prima di Boost l'onboarding chiede di avviare i servizi e non cambia mai `DB_CONNECTION`. Se `laravel-boost` è `failed`, avvia il DB e riconnetti con `/mcp`.
+   - **Pulizia di `private/`** (Master, solo onboarding completo): quando Boost funziona dalla root propone, voce per voce, di togliere i vecchi file Boost rimasti in `private/`: `CLAUDE.md`/`AGENTS.md` solo se contengono soltanto il blocco `<laravel-boost-guidelines>` (altrimenti toglie solo il blocco e propone di portare il resto nel `CLAUDE.md` della root), la sola voce `laravel-boost` di `private/.mcp.json`, le skill duplicate in `private/.claude/skills/`, gli stessi blocchi negli altri file per agenti. Non tocca `boost.json`, `config/boost.php`, `.ai/`, le impostazioni, gli agenti e i command.
 6. **Profilo** `.enesi/progetto.json`, scritto dallo script (`-Mode Profile`) dopo la conferma.
-7. **Claude Code Setup**: lancia `/claude-code-setup:claude-automation-recommender` e riporta le proposte; applicarle è una scelta dello sviluppatore.
-8. **Riepilogo**: cosa è stato fatto, cosa resta, file da committare.
+7. **Strumento di tracciamento** (facoltativo): vedi sotto.
+8. **Claude Code Setup**: lancia `/claude-code-setup:claude-automation-recommender` e riporta le proposte; applicarle è una scelta dello sviluppatore.
+9. **Riepilogo**: cosa è stato fatto, cosa resta (sui Master: `laravel-boost` richiede il DB acceso), file da committare, comprese le rimozioni in `private/`.
 
 ### File creati
 
@@ -62,17 +68,17 @@ Cosa fa, chiedendo conferma prima di ogni installazione o modifica:
 | `CLAUDE.md`, `.claude/skills/` di Boost, `private/config/boost.php` | root / `private/` | sì |
 | `.mcp.json` | root del progetto | no, se contiene percorsi della macchina |
 | `approvati.json` | `~/.claude/enesi-method/` | no |
-| `locale.json` | `~/.claude/enesi-method/` | no |
+| `locale.json` (anche le credenziali Deck) | `~/.claude/enesi-method/` | no |
 
 ### Profilo di progetto
 
-Ogni controllo (`test`, `format`, `static`, `build`, `audit`) è un comando come array con la sua cartella di lavoro, oppure `null`:
+Chiavi ammesse: `schema`, `stack`, `root_app`, `verify` (obbligatoria), `tracker`, `onboarded_with`; lo script rifiuta le chiavi sconosciute (anche dentro `tracker` e `tracker.states`). Ogni controllo (`test`, `format`, `static`, `build`, `audit`) è un comando come array con la sua cartella di lavoro, oppure `null`:
 
 ```json
 "test": { "cmd": ["{php}", "artisan", "test"], "cwd": "private", "required": true }
 ```
 
-I segnaposto `{php}`, `{composer}`, `{node}`, `{npm}` si risolvono sulla macchina di ciascuno, così lo stesso profilo funziona su Mac e Windows. Il profilo si scrive solo con lo script, che lo valida.
+I segnaposto `{php}`, `{composer}`, `{node}`, `{npm}` si risolvono sulla macchina di ciascuno, così lo stesso profilo funziona su Mac e Windows. Il profilo si scrive solo con lo script, che lo valida; nel JSON passato allo script i caratteri non ASCII vanno scritti come `\uXXXX`.
 
 ### `locale.json`
 
@@ -87,13 +93,13 @@ Risoluzione: progetto, poi globale, poi il nome nudo dal PATH.
 
 ### Riconferma del profilo
 
-Il profilo è committato, quindi chiunque faccia push potrebbe cambiarne i comandi. A fine onboarding lo script salva l'impronta SHA-256 del profilo in `~/.claude/enesi-method/approvati.json` (chiave = percorso della root). Prima di eseguire i comandi del profilo (fase 2b, consegna) l'impronta viene ricontrollata: se il profilo è cambiato non si esegue nulla finché lo sviluppatore non lo riconferma. Per riconfermare, rilanciare `/enesi-method:onboarding`.
+Il profilo è committato, quindi chiunque faccia push potrebbe cambiarne i comandi. A fine onboarding lo script salva l'impronta SHA-256 del profilo in `~/.claude/enesi-method/approvati.json` (chiave = percorso della root); l'impronta ignora i caratteri CR, così un checkout con fine riga CRLF (git su Windows) non revoca l'approvazione, e un profilo con lo stesso contenuto non viene riscritto. All'avvio, se il profilo non è approvato su questa macchina, Claude riceve l'avviso. Prima di eseguire i comandi del profilo (fase 2b, consegna) l'impronta viene ricontrollata: se il profilo è cambiato non si esegue nulla finché lo sviluppatore non lo riconferma. Per riconfermare, rilanciare `/enesi-method:onboarding`.
 
-**Clone di un progetto già onboardato.** Se il profilo c'è già, l'onboarding propone tre strade: *configura questa macchina e riconferma il profilo* (controlla PHP e `locale.json`, il plugin Master, ricrea la voce `laravel-boost` di `.mcp.json` se manca, perché sui Master è in `.gitignore`, e riconferma il profilo committato **invariato**, così le modifiche del team restano), *rifai l'onboarding* o *lascia stare*.
+**Clone di un progetto già onboardato.** Se il profilo c'è già, l'onboarding propone tre strade: *configura questa macchina e riconferma il profilo* (controlla PHP e `locale.json`, il plugin Master, `vendor/` con `composer install` se manca, il DB acceso sui Master, ricrea la voce `laravel-boost` di `.mcp.json` se manca o è diversa, perché sui Master è in `.gitignore`, verifica l'accesso al tracker e riconferma il profilo committato **invariato**, così le modifiche del team restano), *rifai l'onboarding* (parte dal profilo esistente: i suoi comandi e il suo tracker sono i valori proposti) o *lascia stare*.
 
 ## Strumento di tracciamento
 
-Facoltativo, chiesto durante l'onboarding (dopo il profilo). Supportati **Jira**, **Trello** e **GitHub Issues/Projects**. Prima di collegare si verifica l'accesso: Jira con la CLI **TWG** consigliata (risparmio di token; se manca, Claude mostra l'installazione ufficiale e il login, che lancia lo sviluppatore) oppure, a scelta dello sviluppatore, con il connettore MCP Atlassian, Trello con il connettore Trello di Claude, GitHub con `gh` (il remote `origin` suggerisce il repository). Progetto e board si scelgono sempre da elenchi reali letti dallo strumento (progetti e board Jira, board Trello, Project GitHub), mai a caso. Se la verifica fallisce non si collega nulla. Il profilo salva la chiave opzionale `tracker` (`type`, `ref`, `board` opzionale, `url`, `states.start`, `states.delivered`; mai credenziali), condivisa col team; ogni sviluppatore usa le proprie credenziali, e sul clone la strada "configura questa macchina" ne verifica l'accesso. Per ora il tracker è solo collegato: commenti e cambi di stato sui ticket arriveranno nella fase 2b.
+Facoltativo, chiesto durante l'onboarding (dopo il profilo). Supportati **Jira**, **Trello**, **GitHub Issues/Projects** e **Nextcloud Deck**. Prima di collegare si verifica l'accesso: Jira con la CLI **TWG** consigliata (risparmio di token; se manca, Claude mostra l'installazione ufficiale e il login, che lancia lo sviluppatore) oppure, a scelta dello sviluppatore, con il connettore MCP Atlassian, Trello con il connettore Trello di Claude, GitHub con `gh` (il remote `origin` suggerisce il repository), Deck con l'API REST ufficiale di Deck (consigliata: `<ref>/index.php/apps/deck/api/v1.0`, header `OCS-APIRequest: true`, utente e **password per le app** di Nextcloud) oppure, a scelta dello sviluppatore, il server MCP della community `nextcloud-mcp-server` (via `uvx`). Progetto e board si scelgono sempre da elenchi reali letti dallo strumento (progetti e board Jira, board Trello, Project GitHub, board Deck con le loro colonne), mai a caso. Se la verifica fallisce non si collega nulla. Il profilo salva la chiave opzionale `tracker` (`type` = `jira`, `trello`, `github` o `deck`; `ref`, per Deck l'URL base `https://` di Nextcloud; `board` opzionale; `url`; `states.start`, `states.delivered`; mai credenziali), condivisa col team; ogni sviluppatore usa le proprie credenziali, e sul clone la strada "configura questa macchina" ne verifica l'accesso. Le credenziali Deck stanno solo nel `locale.json` dello sviluppatore (`projects["<root>"].deck = { user, app_password }`), salvate con `-Mode Secret` (stdin, mai stampate; su Mac file in modalità 600). Per ora il tracker è solo collegato: commenti e cambi di stato sui ticket arriveranno nella fase 2b.
 
 ## Cosa blocca e cosa no
 
@@ -101,7 +107,7 @@ Tre hook, tutti con `"shell": "powershell"`:
 
 | Evento | Matcher | Modalità | Effetto |
 |---|---|---|---|
-| `SessionStart` | `startup` | `Hook` | Se non a norma, avviso a Claude (mostra i comandi, non eseguirli); in un repository git senza `.enesi/progetto.json`, avviso di onboarding. Esce sempre 0. |
+| `SessionStart` | `startup` | `Hook` | Se non a norma, avviso a Claude (mostra i comandi, non eseguirli); in un repository git senza `.enesi/progetto.json`, avviso di onboarding; con un profilo non approvato su questa macchina, avviso di riconferma. Esce sempre 0. |
 | `PreToolUse` | `Skill\|Agent` | `Gate` | Blocca (exit 2) le skill e i subagenti `enesi-method:*` se non a norma. |
 | `UserPromptExpansion` | `^enesi-method:` | `Gate` | Blocca (exit 2) gli slash command `enesi-method:*` se non a norma. |
 
