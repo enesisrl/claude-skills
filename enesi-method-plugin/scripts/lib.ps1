@@ -386,6 +386,8 @@ function Test-EnesiProfile($profile) {
         if (@('jira', 'trello', 'github') -cnotcontains (Get-ProfileProp $tr 'type')) { $pr.Add('tracker.type must be one of jira, trello, github') }
         $ref = Get-ProfileProp $tr 'ref'
         if ($ref -isnot [string] -or $ref.Length -eq 0) { $pr.Add('tracker.ref must be a non-empty string') }
+        $bd = Get-ProfileProp $tr 'board'
+        if ($null -ne $bd -and ($bd -isnot [string] -or $bd.Length -eq 0)) { $pr.Add('tracker.board must be a non-empty string') }
         $url = Get-ProfileProp $tr 'url'
         if ($null -ne $url -and $url -isnot [string]) { $pr.Add('tracker.url must be a string') }
         $st = Get-ProfileProp $tr 'states'
@@ -414,6 +416,7 @@ function Write-EnesiProfile([string]$root, $profile) {
     $tr = Get-ProfileProp $profile 'tracker'
     if ($null -ne $tr) {
         $t = [ordered]@{ type = [string](Get-ProfileProp $tr 'type'); ref = [string](Get-ProfileProp $tr 'ref') }
+        $b = Get-ProfileProp $tr 'board'; if ($null -ne $b) { $t['board'] = [string]$b }
         $u = Get-ProfileProp $tr 'url'; if ($null -ne $u) { $t['url'] = [string]$u }
         $st = Get-ProfileProp $tr 'states'
         if ($null -ne $st) {

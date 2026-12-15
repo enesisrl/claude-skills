@@ -156,13 +156,15 @@ Chiedi se il progetto è tracciato su Jira, Trello o GitHub Issues/Projects e se
 - **Trello**: con il connettore Trello di Claude (tool `mcp__claude_ai_Trello__*`, es. `trelloReadBoard`): leggi la board indicata (`ref` = id della board). Gli stati sono le sue liste.
 - **GitHub**: `gh auth status`, poi `gh repo view <owner/repo>` (`ref` = `owner/repo`). Stati: `open`/`closed`, oppure i valori del campo Status di un Project (`gh project list --owner <owner>`) se lo si usa.
 
+**Scegli sempre da elenchi reali, mai a caso.** Jira: elenca progetti e board visibili allo sviluppatore (con TWG i comandi esatti si scoprono con `twg jira --help`, o col connettore MCP se scelto), mostrali e fai scegliere il progetto (`ref`) e, se ha più board, la board (`board`: id o nome). Trello: elenca le board dei workspace dello sviluppatore (`trelloReadWorkspace`, `trelloReadBoard`) e fai scegliere. GitHub: se vuole un Project e non solo le Issues, elenca con `gh project list --owner <owner>` e fai scegliere (`board` = numero del Project).
+
 Dagli stati realmente letti lo sviluppatore sceglie `start` (lavorazione) e `delivered` (consegna), entrambi facoltativi. Componi `tracker`, mostralo e, dopo la conferma, rilancia `-Mode Profile` col profilo del passo 6 più la chiave:
 
 ```json
-"tracker": { "type": "jira", "ref": "PROJ", "url": "https://...", "states": { "start": "In Progress", "delivered": "Done" } }
+"tracker": { "type": "jira", "ref": "PROJ", "board": "42", "url": "https://...", "states": { "start": "In Progress", "delivered": "Done" } }
 ```
 
-`url` e `states` sono opzionali. Qui si collega e basta: commenti e cambi di stato sui ticket arriveranno in una fase successiva.
+`board`, `url` e `states` sono opzionali. Qui si collega e basta: commenti e cambi di stato sui ticket arriveranno in una fase successiva.
 
 ### 8. Claude Code Setup
 

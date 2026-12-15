@@ -54,3 +54,10 @@ Test-Case 'tracker: TrackerHint null for non-GitHub, no origin, no git' {
     $d = New-Site @{}; $h = (Get-SiteInfo $d).TrackerHint; Remove-Item -Recurse -Force $d
     Assert-True ($null -eq $h) 'no git'
 }
+Test-Case 'tracker: optional board validated and written' {
+    Assert-Equal 0 @(Test-EnesiProfile (New-TrackerProfile ([pscustomobject]@{ type = 'jira'; ref = 'P'; board = '42' }))).Count 'ok'
+    foreach ($b in '', 7) { Assert-True (@(Test-EnesiProfile (New-TrackerProfile ([pscustomobject]@{ type = 'jira'; ref = 'P'; board = $b }))).Count -gt 0) "bad [$b]" }
+    $d = New-Site @{}; $path = Write-EnesiProfile $d (New-TrackerProfile ([pscustomobject]@{ type = 'github'; ref = 'a/b'; board = '3' }))
+    $back = [IO.File]::ReadAllText($path) | ConvertFrom-Json; Remove-Item -Recurse -Force $d
+    Assert-Equal '3' $back.tracker.board 'board'
+}
