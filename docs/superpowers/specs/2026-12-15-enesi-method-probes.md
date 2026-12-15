@@ -51,3 +51,126 @@ Nessuna sul piano dei nomi di campo, del matcher o dell'exit code. Sola cautela:
 ## Note
 - Haiku su prompt espliciti ha invocato skill/agente al primo tentativo; non è stato usato sonnet.
 - Sonda eseguita con `permission_mode: auto`.
+
+## Esiti VM Windows (pilotata da remoto)
+
+Data 2026-12-15. Le sonde del documento `2026-12-15-enesi-method-vm-probe.md` sono state eseguite da un agente da remoto (UTM, Task Scheduler come utente "Enesi srl", senza `-ExecutionPolicy Bypass` sull'host), non da una persona alla console. Adattamenti: niente snapshot (i passi sono stati eseguiti in ordine senza ripristini), repo copiato come zip (`git archive HEAD`, spinto con `utmctl file push`, estratto in `%USERPROFILE%\enesi-probe\claude-skills`, quindi con uno spazio nel percorso), cartella di lavoro `%USERPROFILE%\enesi-probe\work`, lanci `claude -p ... --model haiku --max-turns 3` (haiku ha invocato skill e agenti al primo tentativo).
+
+**Stato della VM (non pulita)**: Windows 11 Pro build 26200 (10.0.26200.0), **ARM64**, Windows PowerShell 5.1.26100.9974 (`Desktop`), lingua italiana. `pwsh`, `node`, `git`: assenti. Claude Code 2.1.347 nativo, installato dal controller in `%USERPROFILE%\.local\bin\claude.exe` (l'installer non ha aggiunto il PATH; lo ha fatto il controller). Execution policy `-List`: tutti gli ambiti `Undefined` (quindi effettiva `Restricted`). Preesistenti: un `%USERPROFILE%\.claude` con credenziali e cache plugin vecchi, account CodexSandbox, e plugin "synced" dall'account claude.ai (`seo-geo-aeo`, `code-analysis`, `engineering`, `cowork-plugin-management`, skill in `.claude\skills\synced`); i marketplace `anthropic-plugin-directory` e `claude-plugins-official` erano gia' configurati. Questi elementi non vanno a influire sui risultati sotto, ma la VM non e' "pulita" come richiesto.
+
+### P1/P2 Preparazione e repo senza Git
+- Installer nativo senza Node/Git: gia' fatto dal controller, `claude --version` = `2.1.347 (Claude Code)`; funziona (con la nota PATH sopra).
+- Repo: `$R = C:\Users\Enesi srl\enesi-probe\claude-skills`; contiene `.claude-plugin, docs, laravel-method-plugin, perf-audit-plugin, security-report-plugin, seo-plugin, web-vuln-audit-plugin`; `docs\superpowers\probes` contiene `probe-method` e `probe-method-ps1`.
+- `Get-Item ...\x.ps1 -Stream *` = solo `:$DATA`, **nessun Zone.Identifier** (file spinto da `utmctl`, non scaricato da browser: il caso Mark-of-the-Web non e' stato provato; anche `Invoke-WebRequest` non lo aggiunge).
+
+### P3 `marketplace add` senza Git
+- `claude plugin marketplace add enesisrl/claude-skills`: **fallito**, `EC=1`, testo: `Failed to add marketplace: Failed to clone marketplace repository: Command 'git' not found or is in an unsafe location (current directory)`. Stesso errore con URL `https://github.com/enesisrl/claude-skills.git` (e con un altro repo GitHub pubblico). L'errore cita Git. (Il tool non ha distinto "repo privato": fallisce prima del clone.)
+- `claude plugin marketplace add "$R"` (cartella locale): **ok**, `EC=0`, `Successfully added marketplace: enesi-claude-skills (declared in user settings)`; `marketplace list` mostra `Source: Folder (...\claude-skills)`. Rimosso poi con `marketplace remove enesi-claude-skills` (`EC=0`), lista tornata come prima.
+
+### P4 Le tre sonde con `--plugin-dir` (probe-method)
+Log `%TEMP%\probe-method.log` (TEMP = `C:\Users\ENESIS~1\AppData\Local\Temp`). Righe, abbreviate:
+```
+SS ED=Desktop V=5.1.26100.9974 PD=C:\Users\Enesi srl\enesi-probe\work JSON={"session_id":...,"cwd":"C:\\Users\\Enesi srl\\enesi-probe\\work","hook_event_name":"SessionStart","source":"startup"}
+ROOT=True
+ROOT OK (x.ps1 partito)
+PTU ... "hook_event_name":"PreToolUse","tool_name":"Skill","tool_input":{"skill":"probe-method:hello"} ...
+ROOT=True
+ROOT OK (x.ps1 partito)
+UPE ... "hook_event_name":"UserPromptExpansion","expansion_type":"slash_command","command_name":"probe-method:ping","command_args":"","command_source":"plugin","prompt":"/probe-method:ping"}
+ROOT=True
+ROOT OK (x.ps1 partito)
+PTU ... "tool_name":"Agent","tool_input":{"description":"Run probe watcher agent","prompt":"...","subagent_type":"probe-method:watcher"} ...
+ROOT=True
+ROOT OK (x.ps1 partito)
+```
+- 4a skill: bloccata (`PROBE BLOCCO PreToolUse`), `tool_input.skill = probe-method:hello`.
+- 4b `/probe-method:ping`: bloccato, output `UserPromptExpansion operation blocked by hook: [...]: PROBE BLOCCO UserPromptExpansion  This hook comes from the probe-method@inline plugin.  Original prompt: /probe-method:ping`; `command_name = probe-method:ping`.
+- 4c `/probe-method:other`: non bloccato, risposta `OTHER-PROBE`, nessuna riga `UPE` per `other`.
+- 4d subagente: bloccato (`PROBE BLOCCO PreToolUse`), `tool_input.subagent_type = probe-method:watcher`.
+- `CLAUDE_PROJECT_DIR` impostata = `C:\Users\Enesi srl\enesi-probe\work` (cartella di lancio).
+- `${CLAUDE_PLUGIN_ROOT}` viene espanso come **testo** con il percorso Windows (si vede nel messaggio di blocco: `"C:\Users\Enesi srl\...\probe-method/x.ps1"`, barra mista), non come `${env:...}` come su Mac; funziona anche con spazi nel percorso tra doppi apici.
+
+### P5 `.ps1` e execution policy
+`Get-ExecutionPolicy -List` = tutti `Undefined`. Log `probe-ps1.log`:
+```
+PS1 evt=SessionStart tool=- form=A ED=Desktop V=5.1.26100.9974 PD=...\work
+PS1 evt=SessionStart tool=- form=B ED=Desktop V=5.1.26100.9974 PD=...\work
+PS1 evt=PreToolUse tool=Agent form=B ...
+```
+- Forma A (`& "${CLAUDE_PLUGIN_ROOT}/hook.ps1" -Form A; exit $LASTEXITCODE`) **parte** (SessionStart). Il primo tentativo su `Skill` era invalido (la skill `probe-method-ps1:nothing` non esiste nel plugin: `Unknown skill`, nessun hook). Ripetuto con una copia del plugin con una skill `nothing`: `PS1 evt=PreToolUse tool=Skill form=A` e la skill risulta **bloccata** (`PROBE-PS1 BLOCCO form=A`), quindi exit 2 propagato con A.
+- Forma B (`powershell -NoProfile -ExecutionPolicy Bypass -File ...`) **parte**; su `Agent` l'agente e' **bloccato** (`PROBE-PS1 BLOCCO form=B`), exit 2 propagato.
+- Perche' A parte con policy `Restricted`: Claude Code lancia gli hook `"shell": "powershell"` cosi' (letto da `[Environment]::CommandLine` dentro un hook):
+```
+C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "<command>
+; if (-not $?) { if ($LASTEXITCODE -eq 2) { exit 2 } }"
+EP=MachinePolicy:Undefined,UserPolicy:Undefined,Process:Bypass,CurrentUser:Undefined,LocalMachine:Undefined | Effective=Bypass
+```
+  Cioe' la policy a livello `Process` e' `Bypass` per l'hook, e Claude Code aggiunge in coda un blocco che propaga exit 2 (utile: anche senza `exit $LASTEXITCODE` il 2 di uno script non andrebbe perso).
+- Controlli diretti fuori da Claude (host con policy `Restricted`):
+  - `powershell -NoProfile -File hook.ps1` : **bloccato**, `EC=1`, `Impossibile caricare il file ...\hook.ps1. L'esecuzione di script e' disabilitata nel sistema in uso ... UnauthorizedAccess`.
+  - `powershell -NoProfile -Command "& '...hook.ps1'"`: **bloccato** (`PSSecurityException`, `EC=1`).
+  - `powershell -NoProfile -ExecutionPolicy Bypass -File hook.ps1` : parte (`EC=0`, riga `form=direct-bypass` nel log).
+- Conclusione: dentro un hook di Claude Code la policy di default NON blocca i `.ps1` (A e B funzionano entrambe); la policy blocca solo chi lancia `powershell` fuori da Claude. I file non avevano Zone.Identifier, quindi non e' stato provato `RemoteSigned`+MOTW (ma con `-ExecutionPolicy Bypass` di Claude Code non dovrebbe contare).
+
+### P6 Tempi
+`claude plugin list --json` (3 lanci): 0,63 s / 0,55 s / 0,61 s. Avvio di `powershell.exe -NoProfile -Command "exit 0"`: 0,62 / 0,59 / 0,55 s. Il JSON e' valido, lista di oggetti (`seo-geo-aeo@synced`, ..., plugin `@builtin`); nessun avviso su stdout.
+
+### P7 `claude` nel PATH
+`Get-Command claude -All`: un solo risultato, `CommandType = Application`, `Source = C:\Users\Enesi srl\.local\bin\claude.exe`, `Version 2.1.347.0`, `.exe` da 333.506.720 byte (nessuno shim `.ps1`/`.cmd`, quindi nessun problema di policy per lanciarlo). PATH utente = `...\WindowsApps;C:\Users\Enesi srl\.local\bin` (aggiunto a mano dal controller).
+
+### P8 `graphify install`
+- `winget install --id astral-sh.uv -e` : ok (uv 0.13.15, **aarch64**), alias in `WinGet\Links`, richiede la VCRedist arm64 come dipendenza.
+- `uv tool install graphifyy` : **fallito**, `EC=1`: uv sceglie cpython 3.15.3 e non c'e' wheel `tree-sitter==0.25.2` per win-arm64/cp315, quindi compila e manca il compilatore (`Microsoft Visual C++ 14.0 or greater is required`). Con `--python 3.12` : ok (`Installed 2 executables: graphify, graphify-mcp`, in `C:\Users\Enesi srl\.local\bin\graphify.exe`). Non e' un problema di graphify in se', ma di VM ARM64 + Python troppo nuovo: da ricordare nella documentazione.
+- `graphify --version` : `graphify 0.9.130`, `EC=0`, nessun avviso su stderr (il drift non e' scattato).
+- `CLAUDE_CONFIG_DIR` : vuoto. `graphify install`: `skill installed -> C:\Users\Enesi srl\.claude\skills\graphify\SKILL.md` e `references -> ...\.claude\skills\graphify\references`; ha anche **creato/modificato `C:\Users\Enesi srl\.claude\CLAUDE.md`**. Unico SKILL.md di graphify sotto il profilo: `%USERPROFILE%\.claude\skills\graphify\SKILL.md`.
+
+### P9 PowerShell 5.1: stderr + exit 0 con `$ErrorActionPreference='Stop'`
+Test eseguito senza console reale (processo figlio di un task nascosto), quindi "console" = pipeline catturata dal genitore:
+```
+RESULT mode=plain   OK exit=0
+RESULT mode=merge   EXCEPTION: warn
+RESULT mode=capture EXCEPTION: warn
+```
+Processo con `Start-Process -RedirectStandardOutput/-RedirectStandardError`: identico (`plain` OK con `warn` su stderr; `merge` e `capture` EXCEPTION). I modi che rompono sono quelli con `2>&1` sul comando nativo; senza `2>&1` e' innocuo. In 5.1 conviene non usare `2>&1` con `Stop`, oppure `$ErrorActionPreference='Continue'` attorno al comando nativo.
+
+### P10 Superpowers senza Git Bash, Ponytail e Caveman senza Node (scope `local`, cartella `work`)
+- `superpowers@claude-plugins-official` e `superpowers@anthropic-plugin-directory` : **falliti** senza Git (`Failed to clone repository: Command 'git' not found ...`, `EC=1`). Entrambi gli id esistono come marketplace, ma il plugin viene clonato da Git.
+- `marketplace add DietrichGebert/ponytail` e `JuliusBrussee/caveman` : **falliti** per Git, come P3. ZIP `main.zip` scaricati con `Invoke-WebRequest` (nella VM), aggiunti come cartella: marketplace `ponytail` e `caveman`, `install ponytail@ponytail` e `install caveman@caveman` : ok (ponytail: "4 userConfig options not yet set"). Per Superpowers: ZIP di `obra/superpowers` aggiunto come cartella (marketplace `superpowers-dev`), `install superpowers@superpowers-dev --scope local` : ok (7.1.0).
+- Debug (`--debug-file`, un turno), righe rilevanti:
+  - `Git Bash not found; BashTool will be unavailable`.
+  - Superpowers: `[ERROR] Hook failed to run (SessionStart:startup): Hook ""${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd" session-start" requires bash but Git Bash was not found. Install Git for Windows ...`. L'hook di sessione fallisce (errore non bloccante, la sessione risponde `ok`).
+  - Ponytail: nessun errore; caricato come modulo hook "worker" (`hooks module ponytail@ponytail loaded (worker ...)`), non dipende da Node del sistema.
+  - Caveman: hook `SessionEnd` `command -v node >/dev/null 2>&1 || exit 0; HOOK_ROOT=$(printf %s "${CLAUDE_PLUGIN_ROOT}" | sed ...); node ...caveman-stats.js --record` eseguito da PowerShell (non c'e' bash): `failed: ... Il token '||' non e' un separatore di istruzioni valido in questa versione` (ParserError di PowerShell 5.1), mostrato su stderr a fine sessione. Non e' un errore per node mancante, ma perche' un hook scritto per bash gira in PowerShell. Non bloccante.
+- Le skill compaiono comunque: `ponytail:ponytail`, `ponytail:ponytail-audit/-debt/-gain/-help/-review`; `caveman:caveman`, `caveman:caveman-init`, `cavecrew`, `-commit`, `-compress` ecc.; `superpowers:*` (15 skill, `using-superpowers`, `brainstorming`, `writing-plans`, ...). Non e' stata aperta una sessione interattiva (errori visibili a schermo non verificati; verificati solo in `-p`/debug).
+
+### P11
+Non eseguito, nessun punto di ripristino (pass npm richiede Node e una VM pulita).
+
+### Confronto Mac / VM
+| Punto | Mac | VM Windows 11 ARM64, PS 5.1 |
+|---|---|---|
+| `"shell": "powershell"` accettato | si, `ED=Core` (pwsh 7) | si, `ED=Desktop` V=5.1.26100.9974 |
+| `${CLAUDE_PLUGIN_ROOT}` | riscritto in `${env:...}`, apici singoli non espandono | espanso come testo, percorso Windows (barra mista), con spazi ok tra doppi apici; ROOT=True |
+| `x.ps1` / `.ps1` da hook | parte | parte (policy `Restricted` sull'host, ma hook con `-ExecutionPolicy Bypass`) |
+| `CLAUDE_PROJECT_DIR` | cartella di lancio | cartella di lancio |
+| Skill / command / agent bloccati da exit 2 | si, `tool_input.skill`, `command_name`, `tool_input.subagent_type` (con namespace) | si, stessi campi e stesse stringhe |
+| Controllo `/probe-method:other` | non bloccato | non bloccato (`OTHER-PROBE`) |
+| `marketplace add owner/repo` | funziona | fallisce senza Git (`Command 'git' not found`); cartella locale ok |
+| `plugin list --json` | non misurato | ~0,6 s |
+| `claude` nel PATH | n/d | `claude.exe` (Application), nessuno shim |
+
+### Risposte (a)-(i)
+- (a) Si, l'hook `"shell": "powershell"` gira, con **Windows PowerShell 5.1** (`ED=Desktop`, `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command ...`); non serve `pwsh`.
+- (b) Si, `${CLAUDE_PLUGIN_ROOT}` e' espanso (ROOT=True) come percorso Windows letterale, anche con spazi.
+- (c) No, la execution policy di default non blocca un `.ps1` lanciato da un hook: la forma A inline `& "...ps1"` e la forma B (`-ExecutionPolicy Bypass -File`) partono entrambe (A perche' Claude lancia gia' con Process=Bypass). La policy blocca invece lo stesso script lanciato a mano da un `powershell` fuori da Claude.
+- (d) exit 2 blocca skill (`tool_input.skill`), slash command (`command_name`, evento `UserPromptExpansion`) e agente (`tool_input.subagent_type`), tutti con namespace `<plugin>:<nome>`; Claude Code aggiunge anche `if ($LASTEXITCODE -eq 2) { exit 2 }`.
+- (e) `marketplace add` senza Git: fallisce per i repo GitHub (`Command 'git' not found`), funziona con cartella locale; anche `install` da marketplace GitHub fallisce senza Git.
+- (f) `graphify install` mette la skill in `%USERPROFILE%\.claude\skills\graphify\SKILL.md` (e modifica `.claude\CLAUDE.md`); su ARM64 `uv tool install graphifyy` richiede `--python 3.12`.
+- (g) PS 5.1 con `Stop`: comando nativo che scrive su stderr ed esce 0 e' innocuo da solo; con `2>&1` (modi `merge` e `capture`) lancia un'eccezione, sia in pipeline sia con processo reindirizzato.
+- (h) Superpowers senza Git Bash: skill presenti ma l'hook SessionStart fallisce (`requires bash but Git Bash was not found`); Ponytail senza Node: nessun errore, skill presenti; Caveman senza Node: skill presenti, l'hook SessionEnd bash viene eseguito da PowerShell e da' un ParserError su `||` (non bloccante).
+- (i) `claude plugin list --json` ~0,6 s; avvio di `powershell.exe -NoProfile` ~0,6 s.
+
+### Altro / sorprese
+- Utente "Enesi srl" => percorsi con spazio; funzionano.
+- VM ARM64; `uv`/graphify: vedi P8.
+- Lasciati installati: uv, graphify, plugin `ponytail`, `caveman`, `superpowers` (scope local per `enesi-probe\work`), marketplace `ponytail`, `caveman`, `superpowers-dev` (cartelle locali). Rimosso `C:\ProgramData\enesiprobe\repo.zip`.
