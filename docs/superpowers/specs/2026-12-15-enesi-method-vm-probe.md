@@ -3,7 +3,7 @@
 Per il CTO. Ogni passo ha i comandi da copiare in PowerShell e, sotto, **Cosa incollare indietro**. Riferimenti: design `2026-12-15-enesi-method-requirements-design.md` (sezione "Sonde sulla VM Windows"), esiti Mac `2026-12-15-enesi-method-probes.md`.
 
 Regole generali:
-- La VM resta **pulita**: solo l'installer nativo, senza Node e senza Git. Fai uno **snapshot** della VM prima del passo 1 e uno dopo il passo 2, per poter tornare indietro (i passi 9 e 10 e la passata finale cambiano la macchina).
+- La VM resta **pulita**: solo l'installer nativo, senza Node e senza Git. Fai due **snapshot**: **S0** = VM appena pulita, prima del passo 1 (senza Claude Code); **S2** = dopo i passi 1 e 2 (installer nativo, login fatto, repo in `C:\probe\repo`). I passi 3-7 vanno eseguiti su S2; i passi 8 e 10 cambiano la macchina, quindi fai prima il passo 3-7 e 9, poi 8 e 10 (se vuoi, torna a S2 tra l'uno e l'altro). Il passo 11 usa S0.
 - Usa **Windows PowerShell 5.1** (`powershell.exe`, quello che parte da Start). Non installare PowerShell 7: se sulla VM c'e', segnalalo nel modulo finale.
 - I log delle sonde finiscono in `$env:TEMP`: `probe-method.log` e `probe-ps1.log`.
 - I comandi `claude -p ...` vanno lanciati con `$null |` davanti, per dare uno stdin vuoto (su Mac era `< /dev/null`).
@@ -77,7 +77,7 @@ $null | claude --plugin-dir $PM -p "Use the Agent tool with subagent_type probe-
 
 Get-Content "$env:TEMP\probe-method.log"
 ```
-Cosa leggere nel log (una riga per evento: `SS` = SessionStart, `PTU` = PreToolUse, `UPE` = UserPromptExpansion; `ED`/`V` = edizione e versione di PowerShell; `PD` = `CLAUDE_PROJECT_DIR`; `JSON` = stdin dell'hook). La riga `ROOT OK (x.ps1 partito)` dopo ogni evento significa che `& "${CLAUDE_PLUGIN_ROOT}/x.ps1"` e' stato eseguito. Sul Mac: `ED=Core`, tutti i `ROOT OK` presenti, 4a/4b/4d bloccati con il messaggio `PROBE BLOCCO ...`, 4c risponde normalmente, nessun `UPE` per `other`.
+Cosa leggere nel log (una riga per evento: `SS` = SessionStart, `PTU` = PreToolUse, `UPE` = UserPromptExpansion; `ED`/`V` = edizione e versione di PowerShell; `PD` = `CLAUDE_PROJECT_DIR`; `JSON` = stdin dell'hook). Dopo ogni evento ci sono due righe di prova: `ROOT=True` (prova senza script: `${CLAUDE_PLUGIN_ROOT}` e' stato espanso e `x.ps1` esiste) e `ROOT OK (x.ps1 partito)` (lo script e' stato eseguito, quindi soggetto alla execution policy). **`ROOT=True` senza `ROOT OK` = la policy ha bloccato `x.ps1`**; `ROOT=False` = variabile non espansa o percorso sbagliato. Sul Mac: `ED=Core`, `ROOT=True` e `ROOT OK` presenti, 4a/4b/4d bloccati con il messaggio `PROBE BLOCCO ...`, 4c risponde normalmente, nessun `UPE` per `other`.
 
 **Cosa incollare indietro**: l'output di ognuno dei quattro lanci (in particolare se 4a, 4b, 4d risultano bloccati e se 4c risponde) e **tutto** il log. Se il log manca o un hook non e' partito, incolla anche `claude --debug-file C:\probe\dbg.log` rilanciando 4a e il contenuto di `C:\probe\dbg.log`.
 
@@ -93,11 +93,11 @@ $null | claude --plugin-dir $P2 -p "Use the Agent tool with subagent_type genera
 Get-Content "$env:TEMP\probe-ps1.log"
 
 # Controllo diretto, fuori da Claude: lo script parte con la policy di default?
-powershell -NoProfile -File "$P2\hook.ps1" -Form direct-default
-powershell -NoProfile -ExecutionPolicy Bypass -File "$P2\hook.ps1" -Form direct-bypass
+$null | powershell -NoProfile -File "$P2\hook.ps1" -Form direct-default
+$null | powershell -NoProfile -ExecutionPolicy Bypass -File "$P2\hook.ps1" -Form direct-bypass
 Get-Content "$env:TEMP\probe-ps1.log"
 ```
-Interpretazione: nel log `PS1 form=A` e `PS1 form=B` compaiono solo se lo script e' davvero partito; se la policy lo blocca, manca la riga e l'errore (`running scripts is disabled on this system` / `non e' possibile caricare il file ... l'esecuzione di script e' disabilitata`) compare nell'output del lancio o nel debug. Per il blocco: la skill deve risultare bloccata (forma A) e il subagente pure (forma B).
+Interpretazione: nel log `PS1 evt=... form=A` e `form=B` (con `evt` = evento, `tool` = nome del tool) compaiono solo se lo script e' davvero partito; se la policy lo blocca, manca la riga e l'errore (`running scripts is disabled on this system` / `non e' possibile caricare il file ... l'esecuzione di script e' disabilitata`) compare nell'output del lancio o nel debug. Per il blocco: la skill deve risultare bloccata (forma A) e il subagente pure (forma B).
 
 **Cosa incollare indietro**: `Get-ExecutionPolicy -List`, l'output dei due lanci `claude`, il log `probe-ps1.log` (prima e dopo i controlli diretti), l'esito esatto dei due comandi diretti (errore di policy o no). Se la forma A viene bloccata dalla policy e la B no (o viceversa), dillo esplicitamente.
 
@@ -119,7 +119,7 @@ where.exe claude
 **Cosa incollare indietro**: l'output. Ci serve il `CommandType` (`Application` = .exe, `ExternalScript` = .ps1, ecc.) e l'estensione.
 
 ## 8. `graphify install` e dove mette la skill (solo se scegli di installare uv e graphify)
-Facoltativo: modifica la VM. Fallo dopo lo snapshot del passo 2 e usa solo `winget`.
+Facoltativo: modifica la VM. Fallo dopo lo snapshot S2 e usa solo `winget`.
 ```powershell
 winget install --id astral-sh.uv -e
 # riapri PowerShell
@@ -166,9 +166,20 @@ Dalla cartella di lavoro, installando a livello `local` (solo per `C:\probe\work
 Set-Location C:\probe\work
 claude plugin marketplace list
 claude plugin install superpowers@claude-plugins-official --scope local
+# Senza Git i marketplace GitHub falliranno (come al passo 3): prova prima la forma normale e annota l'errore...
 claude plugin marketplace add DietrichGebert/ponytail
-claude plugin install ponytail@ponytail --scope local
 claude plugin marketplace add JuliusBrussee/caveman
+# ...poi scarica gli ZIP dal browser (branch predefinito; se il nome del branch non e' main, usa quello giusto):
+#   https://github.com/DietrichGebert/ponytail/archive/refs/heads/main.zip   -> C:\probe\ponytail.zip
+#   https://github.com/JuliusBrussee/caveman/archive/refs/heads/main.zip     -> C:\probe\caveman.zip
+Expand-Archive C:\probe\ponytail.zip C:\probe\ponytail -Force
+Expand-Archive C:\probe\caveman.zip C:\probe\caveman -Force
+$PT = (Get-ChildItem C:\probe\ponytail -Directory | Select-Object -First 1).FullName
+$CV = (Get-ChildItem C:\probe\caveman -Directory | Select-Object -First 1).FullName
+claude plugin marketplace add "$PT"
+claude plugin marketplace add "$CV"
+claude plugin marketplace list     # annota i nomi dei marketplace e dei plugin
+claude plugin install ponytail@ponytail --scope local   # usa i nomi mostrati da marketplace list se diversi
 claude plugin install caveman@caveman --scope local
 claude plugin list --json | Select-String '"id"|"enabled"|"scope"'
 # Osserva gli errori all'avvio della sessione: debug su file, un turno.
@@ -181,7 +192,7 @@ Poi apri una sessione interattiva `claude` in `C:\probe\work` e copia **a mano**
 **Cosa incollare indietro**: l'output di ogni `install` e `marketplace add` (con esito), la lista plugin, le righe filtrate del debug e gli errori visti a schermo all'avvio. Distingui: errori per `node` mancante (Ponytail, Caveman) e per `bash` mancante (Superpowers). Annota se le skill dei plugin comunque compaiono (`/help` o `/skills`).
 
 ## 11. Passata opzionale: Claude Code installato via npm
-Richiede Node: **e' una passata separata e opzionale**, da fare per ultima. Ripristina lo snapshot del passo 2 (senza installer nativo e senza i plugin del passo 10) per non avere due `claude` in conflitto; se non puoi, disinstalla il nativo e annotalo.
+Richiede Node: **e' una passata separata e opzionale**, da fare per ultima. Ripristina lo snapshot **S0** (VM pulita, senza installer nativo, senza i plugin del passo 10) per non avere due `claude` in conflitto; poi rifai **solo il passo 2** (repo in `C:\probe\repo`, `$R`). Se non puoi usare S0, disinstalla il nativo e annotalo.
 ```powershell
 winget install --id OpenJS.NodeJS.LTS -e
 # riapri PowerShell

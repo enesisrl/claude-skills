@@ -7,7 +7,7 @@
           {
             "type": "command",
             "shell": "powershell",
-            "command": "$d=$env:TEMP; if(-not $d){$d=$env:TMPDIR}; if(-not $d){$d='/tmp'}; $l=Join-Path $d 'probe-method.log'; $j=[Console]::In.ReadToEnd(); Add-Content $l (\"SS ED=$($PSVersionTable.PSEdition) V=$($PSVersionTable.PSVersion) PD=$env:CLAUDE_PROJECT_DIR JSON=$j\"); & \"${CLAUDE_PLUGIN_ROOT}/x.ps1\""
+            "command": "$d=$env:TEMP; if(-not $d){$d=$env:TMPDIR}; if(-not $d){$d='/tmp'}; $l=Join-Path $d 'probe-method.log'; $j=[Console]::In.ReadToEnd(); Add-Content $l (\"SS ED=$($PSVersionTable.PSEdition) V=$($PSVersionTable.PSVersion) PD=$env:CLAUDE_PROJECT_DIR JSON=$j\"); Add-Content $l \"ROOT=$(Test-Path \"${CLAUDE_PLUGIN_ROOT}/x.ps1\")\"; & \"${CLAUDE_PLUGIN_ROOT}/x.ps1\""
           }
         ]
       }
@@ -19,7 +19,7 @@
           {
             "type": "command",
             "shell": "powershell",
-            "command": "$d=$env:TEMP; if(-not $d){$d=$env:TMPDIR}; if(-not $d){$d='/tmp'}; $l=Join-Path $d 'probe-method.log'; $j=[Console]::In.ReadToEnd(); Add-Content $l (\"PTU ED=$($PSVersionTable.PSEdition) V=$($PSVersionTable.PSVersion) PD=$env:CLAUDE_PROJECT_DIR JSON=$j\"); & \"${CLAUDE_PLUGIN_ROOT}/x.ps1\"; [Console]::Error.WriteLine(\"PROBE BLOCCO PreToolUse\"); exit 2"
+            "command": "$d=$env:TEMP; if(-not $d){$d=$env:TMPDIR}; if(-not $d){$d='/tmp'}; $l=Join-Path $d 'probe-method.log'; $j=[Console]::In.ReadToEnd(); Add-Content $l (\"PTU ED=$($PSVersionTable.PSEdition) V=$($PSVersionTable.PSVersion) PD=$env:CLAUDE_PROJECT_DIR JSON=$j\"); Add-Content $l \"ROOT=$(Test-Path \"${CLAUDE_PLUGIN_ROOT}/x.ps1\")\"; & \"${CLAUDE_PLUGIN_ROOT}/x.ps1\"; [Console]::Error.WriteLine(\"PROBE BLOCCO PreToolUse\"); exit 2"
           }
         ]
       }
@@ -31,7 +31,7 @@
           {
             "type": "command",
             "shell": "powershell",
-            "command": "$d=$env:TEMP; if(-not $d){$d=$env:TMPDIR}; if(-not $d){$d='/tmp'}; $l=Join-Path $d 'probe-method.log'; $j=[Console]::In.ReadToEnd(); Add-Content $l (\"UPE ED=$($PSVersionTable.PSEdition) V=$($PSVersionTable.PSVersion) PD=$env:CLAUDE_PROJECT_DIR JSON=$j\"); & \"${CLAUDE_PLUGIN_ROOT}/x.ps1\"; [Console]::Error.WriteLine(\"PROBE BLOCCO UserPromptExpansion\"); exit 2"
+            "command": "$d=$env:TEMP; if(-not $d){$d=$env:TMPDIR}; if(-not $d){$d='/tmp'}; $l=Join-Path $d 'probe-method.log'; $j=[Console]::In.ReadToEnd(); Add-Content $l (\"UPE ED=$($PSVersionTable.PSEdition) V=$($PSVersionTable.PSVersion) PD=$env:CLAUDE_PROJECT_DIR JSON=$j\"); Add-Content $l \"ROOT=$(Test-Path \"${CLAUDE_PLUGIN_ROOT}/x.ps1\")\"; & \"${CLAUDE_PLUGIN_ROOT}/x.ps1\"; [Console]::Error.WriteLine(\"PROBE BLOCCO UserPromptExpansion\"); exit 2"
           }
         ]
       }
