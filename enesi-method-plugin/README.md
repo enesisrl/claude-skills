@@ -1,6 +1,9 @@
 # enesi-method — Claude Code Plugin
 
-Metodo di lavoro Enesi, fase 1: **verifica dei requisiti dello sviluppatore**. Un controllo deterministico (script PowerShell) dice se la macchina è a norma e Claude Code, non il modello, blocca le skill, i command e i subagenti `enesi-method:*` finché non lo è.
+Metodo di lavoro Enesi, versione 0.2.0:
+
+- fase 1, **verifica dei requisiti dello sviluppatore**: un controllo deterministico (script PowerShell) dice se la macchina è a norma e Claude Code, non il modello, blocca le skill, i command e i subagenti `enesi-method:*` finché non lo è;
+- fase 2a, **onboarding del progetto** (`/enesi-method:onboarding`): rileva il tipo di sito, prepara il contesto per Claude e registra il profilo con i comandi di verifica.
 
 ## Requisiti obbligatori
 
@@ -32,24 +35,79 @@ claude plugin install enesi-method@enesi-claude-skills
 
 Elenca ciò che manca con i comandi di installazione per il tuo OS (non li esegue: li lanci tu) e, in fondo, i plugin **consigliati** (Ponytail, RTK, Caveman, Superpowers). I consigliati compaiono solo qui e non bloccano mai nulla.
 
+## Onboarding del progetto
+
+```
+/enesi-method:onboarding
+```
+
+Da lanciare una volta per progetto, sito esistente o nuovo (anche a voce: "fai l'onboarding del progetto", "nuovo progetto Master"). All'avvio, in un repository git senza profilo, Claude riceve l'avviso `This project is not onboarded: run /enesi-method:onboarding.` (non blocca nulla).
+
+Cosa fa, chiedendo conferma prima di ogni installazione o modifica:
+
+1. **Sito nuovo o esistente.** Su una cartella vuota chiede se è un Master Enesi e propone `master-install` (plugin Master) nella cartella della sessione; senza `.git` propone `git init`.
+2. **Rilevamento** con lo script (`-Mode Detect`, sola lettura): tipo (`master-laravel`, `laravel`, `master-legacy`, `other`), cartella dell'app, versione di Laravel, stato di Boost e comandi di verifica candidati. Lo sviluppatore conferma o corregge.
+3. **Plugin Master** (`master-laravel-enesi-plugin@enesi-master`): requisito **solo nei progetti Master Laravel**. Se manca mostra l'installazione (clone di `enesisrl/master-laravel-claude-plugin` + `install.ps1` / `install.sh`). La skill di onboarding è esente da questo requisito.
+4. **`CLAUDE.md`**: se manca lo crea da un'analisi del sito; se c'è propone solo aggiunte, non lo riscrive.
+5. **Laravel Boost** (siti Laravel, PHP ^8.2, Laravel >= 12.41.1): lo installa; sui Master lo configura per funzionare dalla **root** (`private/config/boost.php` con `guidelines_path`, `mcp_config_path` e `skills_path` = `'../.claude/skills'`, poi `.mcp.json` con `<php> private/artisan boost:mcp`). Se `.mcp.json` contiene percorsi della macchina propone di metterlo in `.gitignore`. Al primo uso Claude Code chiede di approvare il server MCP del progetto. Con Laravel troppo vecchio salta Boost (sui Master propone `master-upgrade`).
+6. **Profilo** `.enesi/progetto.json`, scritto dallo script (`-Mode Profile`) dopo la conferma.
+7. **Claude Code Setup**: lancia `/claude-code-setup:claude-automation-recommender` e riporta le proposte; applicarle è una scelta dello sviluppatore.
+8. **Riepilogo**: cosa è stato fatto, cosa resta, file da committare.
+
+### File creati
+
+| File | Dove | Nel repository |
+|---|---|---|
+| `.enesi/progetto.json` | root del progetto | sì |
+| `CLAUDE.md`, `.claude/skills/` di Boost, `private/config/boost.php` | root / `private/` | sì |
+| `.mcp.json` | root del progetto | no, se contiene percorsi della macchina |
+| `approvati.json` | `~/.claude/enesi-method/` | no |
+| `locale.json` | `~/.claude/enesi-method/` | no |
+
+### Profilo di progetto
+
+Ogni controllo (`test`, `format`, `static`, `build`, `audit`) è un comando come array con la sua cartella di lavoro, oppure `null`:
+
+```json
+"test": { "cmd": ["{php}", "artisan", "test"], "cwd": "private", "required": true }
+```
+
+I segnaposto `{php}`, `{composer}`, `{node}`, `{npm}` si risolvono sulla macchina di ciascuno, così lo stesso profilo funziona su Mac e Windows. Il profilo si scrive solo con lo script, che lo valida.
+
+### `locale.json`
+
+`~/.claude/enesi-method/locale.json` (Windows `%USERPROFILE%\.claude\enesi-method\locale.json`), mai nel repository: percorsi degli eseguibili, globali o per progetto. L'onboarding propone di compilarlo se `php` non è nel PATH o il progetto vuole un PHP specifico (es. Dunebox su Mac).
+
+```json
+{ "tools": { "php": "/Users/x/.dunebox/bin/php" },
+  "projects": { "/Users/x/Web/passaporto-prodotto": { "php": "/path/php8.3" } } }
+```
+
+Risoluzione: progetto, poi globale, poi il nome nudo dal PATH.
+
+### Riconferma del profilo
+
+Il profilo è committato, quindi chiunque faccia push potrebbe cambiarne i comandi. A fine onboarding lo script salva l'impronta SHA-256 del profilo in `~/.claude/enesi-method/approvati.json` (chiave = percorso della root). Prima di eseguire i comandi del profilo (fase 2b, consegna) l'impronta viene ricontrollata: se il profilo è cambiato non si esegue nulla finché lo sviluppatore non lo riconferma. Per riconfermare, rilanciare `/enesi-method:onboarding`.
+
 ## Cosa blocca e cosa no
 
 Tre hook, tutti con `"shell": "powershell"`:
 
 | Evento | Matcher | Modalità | Effetto |
 |---|---|---|---|
-| `SessionStart` | `startup` | `Hook` | Se non a norma, avviso a Claude (mostra i comandi, non eseguirli). Esce sempre 0. |
+| `SessionStart` | `startup` | `Hook` | Se non a norma, avviso a Claude (mostra i comandi, non eseguirli); in un repository git senza `.enesi/progetto.json`, avviso di onboarding. Esce sempre 0. |
 | `PreToolUse` | `Skill\|Agent` | `Gate` | Blocca (exit 2) le skill e i subagenti `enesi-method:*` se non a norma. |
 | `UserPromptExpansion` | `^enesi-method:` | `Gate` | Blocca (exit 2) gli slash command `enesi-method:*` se non a norma. |
 
 - **Blocca**: solo ciò che ha prefisso `enesi-method:`, e solo finché non sei a norma. Se il controllo stesso va in errore su una chiamata del metodo, blocca (fail-closed).
 - **Non blocca**: tutto il resto (altre skill, altri plugin, la sessione), `/enesi-method:check` (esente, altrimenti non vedresti cosa manca) e i plugin consigliati.
+- **Plugin Master**: nei progetti `master-laravel` (dal profilo o, senza profilo, dal rilevamento) diventa requisito con le stesse regole (abilitato, >= 1.4.0), tranne per `enesi-method:onboarding`, che spiega come installarlo.
 - Input dell'hook illeggibile o chiamata non riconosciuta come del metodo: passa, con avviso su stderr (fail-open sul parsing).
 
 ## Costo e permessi
 
 - **Costo del gate**: PowerShell parte a ogni chiamata `Skill`/`Agent` (circa 0,3 s su Mac, 0,8-1 s in una VM Windows; circa 1,2 s su Mac e 1,7 s su Windows per le chiamate del metodo, che eseguono anche il controllo completo).
-- **Windows**: al primo `/enesi-method:check` Claude Code chiede di approvare il comando PowerShell: scegli "always allow" per quel comando.
+- **Windows**: al primo `/enesi-method:check` e al primo lancio dello script durante l'onboarding (`-Mode Detect`, `-Mode Profile`) Claude Code chiede di approvare il comando PowerShell: scegli "always allow" per quel comando.
 
 ## Limiti e modello di minaccia
 
@@ -68,6 +126,7 @@ enesi-method-plugin/
   .claude-plugin/plugin.json
   hooks/hooks.json
   commands/check.md
+  skills/onboarding/SKILL.md
   scripts/check.ps1, lib.ps1
   requirements.json
   tests/run.ps1

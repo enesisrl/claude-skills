@@ -66,7 +66,7 @@ claude plugin update <nome-plugin>
 | [`web-vuln-audit`](#web-vuln-audit) | Command | 1.0.0 | `/vuln-audit`: audit di vulnerabilità dinamico (DAST) di un sito web live, passivo/attivo, con report OWASP |
 | [`security-report`](#security-report) | Command | 1.0.0 | `/security-report`: report di sicurezza unificato che orchestra SAST/DAST/segreti/dipendenze/container, con conferma dei controlli |
 | [`laravel-method`](#laravel-method) | Skill + agente | 1.0.0 | TDD, verifica pre-merge e checklist di sicurezza per progetti Laravel, più un revisore PHP/Laravel in sola lettura |
-| [`enesi-method`](#enesi-method) | Hook + command | 0.1.0 | `/enesi-method:check`: verifica i requisiti dello sviluppatore (EGM, Graphify, claude-code-setup) e blocca il metodo finché non è a norma |
+| [`enesi-method`](#enesi-method) | Hook + command + skill | 0.2.0 | `/enesi-method:check`: verifica i requisiti dello sviluppatore e blocca il metodo finché non è a norma; `/enesi-method:onboarding`: onboarding del progetto (profilo di verifica, `CLAUDE.md`, Laravel Boost) |
 
 ---
 
@@ -224,9 +224,10 @@ Il testo è riscritto da progetti MIT (ECC, agency-agents): licenze in `laravel-
 
 ### enesi-method
 
-Metodo di lavoro Enesi, fase 1: **verifica dei requisiti dello sviluppatore**. Uno script PowerShell (Windows nativo e Mac) controlla che siano presenti **EGM**, **Graphify** e **claude-code-setup**; hook di Claude Code (non il modello) bloccano skill, command e subagenti `enesi-method:*` finché la macchina non è a norma.
+Metodo di lavoro Enesi. Fase 1: **verifica dei requisiti dello sviluppatore**. Uno script PowerShell (Windows nativo e Mac) controlla che siano presenti **EGM**, **Graphify** e **claude-code-setup**; hook di Claude Code (non il modello) bloccano skill, command e subagenti `enesi-method:*` finché la macchina non è a norma.
 
 - **`/enesi-method:check`** — mostra cosa manca con i comandi di installazione per il tuo OS (senza eseguirli) e i plugin consigliati (Ponytail, RTK, Caveman, Superpowers), mai bloccanti.
+- **`/enesi-method:onboarding`** (fase 2a) — onboarding di un progetto, esistente o nuovo: rileva il tipo di sito (Master Laravel, Laravel, Master legacy, altro), crea o integra `CLAUDE.md`, installa Laravel Boost (sui Master configurato per funzionare dalla root), scrive il profilo di verifica `.enesi/progetto.json` e lancia `claude-automation-recommender`. Chiede conferma prima di ogni installazione. Il plugin Master è requisito solo nei progetti Master Laravel. All'avvio, in un repository senza profilo, Claude riceve un avviso (non bloccante).
 - **Prerequisiti**: Windows, Git for Windows (serve già per installare plugin da GitHub); Mac, `pwsh` (`brew install powershell`).
 - **Limite**: se PowerShell non parte l'hook fallisce in modo non bloccante (fail-open). È autocertificazione contro le dimenticanze; la branch protection su `main` è a cura del CTO.
 - **Roadmap**: `laravel-method` verrà rimosso e generalizzato dentro `enesi-method`.
@@ -263,6 +264,7 @@ claude-skills/
 │   ├── .claude-plugin/plugin.json
 │   ├── hooks/hooks.json              ← SessionStart + gate PreToolUse / UserPromptExpansion
 │   ├── commands/check.md             ← command /enesi-method:check
+│   ├── skills/onboarding/SKILL.md    ← skill /enesi-method:onboarding
 │   ├── scripts/check.ps1, lib.ps1
 │   ├── requirements.json
 │   ├── tests/
@@ -317,6 +319,7 @@ Aggiornamenti notevoli dei plugin. La versione corrente di ogni plugin è nella 
 
 ### enesi-method
 
+- **0.2.0** — Onboarding del progetto: skill `/enesi-method:onboarding` (8 passi: sito nuovo o esistente, rilevamento, plugin Master, `CLAUDE.md`, Laravel Boost in root sui Master, profilo, Claude Code Setup, riepilogo), modalità `Detect` e `Profile` dello script, profilo `.enesi/progetto.json` con impronta approvata fuori dal repository, file locale `locale.json` per i percorsi degli eseguibili, avviso di onboarding all'avvio, plugin Master requisito nei soli progetti Master Laravel.
 - **0.1.0** — Release iniziale: verifica dei requisiti (EGM, Graphify, claude-code-setup), hook `SessionStart` (avviso) e gate `PreToolUse` / `UserPromptExpansion` su `enesi-method:*`, command `/enesi-method:check` con plugin consigliati.
 
 ---
