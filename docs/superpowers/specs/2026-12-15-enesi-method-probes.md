@@ -105,6 +105,12 @@ C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInterac
 ; if (-not $?) { if ($LASTEXITCODE -eq 2) { exit 2 } }"
 EP=MachinePolicy:Undefined,UserPolicy:Undefined,Process:Bypass,CurrentUser:Undefined,LocalMachine:Undefined | Effective=Bypass
 ```
+  Fonte: log `%TEMP%\probe-ps1.log`, hook extra aggiunto a `SessionStart` di una copia del plugin `probe-method-ps1` (`ps1b`, con una skill `nothing`), Claude Code 2.1.347, lancio `--plugin-dir ps1b -p ... --model haiku`. Righe reali (prima esecuzione, riga `ENV`, e ripetizione che registra anche la variabile, riga `ENV2`):
+```
+ENV  ... -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "..." | EP=MachinePolicy:Undefined,UserPolicy:Undefined,Process:Bypass,CurrentUser:Undefined,LocalMachine:Undefined | Effective=Bypass
+ENV2 ... | PSExecutionPolicyPreference=[Bypass] | EP=MachinePolicy:Undefined,UserPolicy:Undefined,Process:Bypass,CurrentUser:Undefined,LocalMachine:Undefined
+```
+  Prova che il Bypass non viene dall'ambiente dell'helper: nel processo dell'helper (scheduled task) `$env:PSExecutionPolicyPreference` e' vuoto (`[]`), mentre nel processo dell'hook vale `Bypass`, quindi lo imposta Claude Code (insieme a `-ExecutionPolicy Bypass` sulla riga di comando); l'`Undefined` di tutti gli ambiti persistenti conferma che la macchina non ha policy permissive.
   Cioe' la policy a livello `Process` e' `Bypass` per l'hook, e Claude Code aggiunge in coda un blocco che propaga exit 2 (utile: anche senza `exit $LASTEXITCODE` il 2 di uno script non andrebbe perso).
 - Controlli diretti fuori da Claude (host con policy `Restricted`):
   - `powershell -NoProfile -File hook.ps1` : **bloccato**, `EC=1`, `Impossibile caricare il file ...\hook.ps1. L'esecuzione di script e' disabilitata nel sistema in uso ... UnauthorizedAccess`.
@@ -174,3 +180,11 @@ Non eseguito, nessun punto di ripristino (pass npm richiede Node e una VM pulita
 - Utente "Enesi srl" => percorsi con spazio; funzionano.
 - VM ARM64; `uv`/graphify: vedi P8.
 - Lasciati installati: uv, graphify, plugin `ponytail`, `caveman`, `superpowers` (scope local per `enesi-probe\work`), marketplace `ponytail`, `caveman`, `superpowers-dev` (cartelle locali). Rimosso `C:\ProgramData\enesiprobe\repo.zip`.
+
+### Residui sulla VM
+Lasciati sulla VM, nessuna disinstallazione. I test successivi sulla VM (Task 8) partono da questo stato, non da una VM pulita.
+- `uv` 0.13.15 (winget, aarch64) e `graphify` 0.9.130 (`uv tool install graphifyy --python 3.12`, in `%USERPROFILE%\.local\bin`, con Python 3.12 e cpython 3.15.3 scaricati da uv).
+- Plugin in scope `local` per `%USERPROFILE%\enesi-probe\work`: `ponytail@ponytail`, `caveman@caveman`, `superpowers@superpowers-dev`.
+- Marketplace da cartella locale (in user settings): `ponytail`, `caveman`, `superpowers-dev` (cartelle in `%USERPROFILE%\enesi-probe\{ponytail,caveman,sp}`). `enesi-claude-skills` e' stato rimosso.
+- `%USERPROFILE%\.claude\CLAUDE.md`: **creato** da `graphify install` (CreationTime = LastWriteTime 2026-12-15 14:43:56, 228 byte; non esisteva prima). Contenuto: una sezione `# graphify` che dice che la skill `graphify` (`~/.claude/skills/graphify/SKILL.md`) va usata alla digitazione di `/graphify`. Inoltre `.claude\skills\graphify\` creata dallo stesso comando.
+- Altro: cartelle `%USERPROFILE%\enesi-probe` (repo, `work`, `ps1b`, zip e log di debug, `stderr-test.ps1`), `C:\ProgramData\enesiprobe\out.txt`; user PATH con `.local\bin` (aggiunto dal controller) e alias winget di uv.
