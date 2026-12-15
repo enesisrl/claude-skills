@@ -1,0 +1,92 @@
+$script:Req = Get-Content -Raw (Join-Path $root 'requirements.json') | ConvertFrom-Json
+function New-Home([bool]$graphifySkill = $true, [bool]$cavemanSkill = $false) {
+    $h = Join-Path ([IO.Path]::GetTempPath()) ("enesi h " + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $h -Force | Out-Null
+    if ($graphifySkill) { New-Item -ItemType Directory -Path (Join-Path $h 'skills/graphify') -Force | Out-Null; Set-Content (Join-Path $h 'skills/graphify/SKILL.md') 'x' }
+    if ($cavemanSkill) { New-Item -ItemType Directory -Path (Join-Path $h 'skills/caveman') -Force | Out-Null; Set-Content (Join-Path $h 'skills/caveman/SKILL.md') 'x' }
+    return $h
+}
+$script:GoodList = '[{"id":"egm@egm","version":"0.2.0","scope":"user","enabled":true},{"id":"claude-code-setup@claude-plugins-official","version":"1.0.0","scope":"user","enabled":true}]'
+# Fake runner: behaviour chosen per program through a hashtable captured by closure.
+function New-Runner([string]$list, [bool]$graphify = $true, [bool]$rtk = $true, [string]$gstderr = '', [switch]$timeout) {
+    $cfg = @{ list = $list; g = $graphify; r = $rtk; ge = $gstderr; t = [bool]$timeout }
+    return {
+        param($f, $a, $w, $t)
+        $o = { param($found, $code, $out, $err, $to) [pscustomobject]@{ Found = $found; TimedOut = $to; ExitCode = $code; Stdout = $out; Stderr = $err } }
+        if ("$f" -like '*claude*') {
+            if ($cfg.t) { return & $o $true -1 '' '' $true }
+            return & $o $true 0 $cfg.list '' $false
+        }
+        if ("$f" -eq 'graphify') { if ($cfg.g) { return & $o $true 0 '1.0' $cfg.ge $false } else { return & $o $false -1 '' '' $false } }
+        if ("$f" -eq 'rtk') { if ($cfg.r) { return & $o $true 0 'ok' '' $false } else { return & $o $false -1 '' '' $false } }
+        throw "unexpected program $f"
+    }.GetNewClosure()
+}
+$script:Boom = { throw 'runner must not be called' }
+$script:MethodIn = '{"hook_event_name":"PreToolUse","tool_name":"Skill","tool_input":{"skill":"enesi-method:tdd"}}'
+
+Test-Case 'modes: check compliant exit 0' {
+    $h = New-Home; $r = Invoke-EnesiCheck 'Check' '' 'x' (New-Runner $script:GoodList) $h 'mac'; Remove-Item -Recurse -Force $h
+    Assert-Equal 0 $r.ExitCode 'ExitCode'
+}
+Test-Case 'modes: check missing requirement shows own OS commands only' {
+    $h = New-Home $false; $r = Invoke-EnesiCheck 'Check' '' 'x' (New-Runner $script:GoodList $false) $h 'mac'; Remove-Item -Recurse -Force $h
+    Assert-Equal 1 $r.ExitCode 'ExitCode'
+    Assert-True ($r.Stdout -like '*brew install uv*') 'mac cmd'
+    Assert-True ($r.Stdout -notlike '*winget install astral-sh.uv*') 'no windows cmd'
+    $h = New-Home $false; $r = Invoke-EnesiCheck 'Check' '' 'x' (New-Runner $script:GoodList $false) $h 'windows'; Remove-Item -Recurse -Force $h
+    Assert-True ($r.Stdout -like '*winget install astral-sh.uv*') 'win cmd'; Assert-True ($r.Stdout -notlike '*brew install uv*') 'no mac cmd'
+}
+Test-Case 'modes: check lists missing recommended without changing exit code' {
+    $h = New-Home; $r = Invoke-EnesiCheck 'Check' '' 'x' (New-Runner $script:GoodList $true $false) $h 'windows'; Remove-Item -Recurse -Force $h
+    Assert-Equal 0 $r.ExitCode 'ExitCode'
+    Assert-True ($r.Stdout -like '*Recommended (optional)*') 'section'
+    Assert-True ($r.Stdout -like '*ponytail*' -and $r.Stdout -like '*winget install rtk-ai.rtk*') 'items'
+    Assert-True ($r.Stdout -like '*SessionEnd hook errors*') 'caveman note'; Assert-True ($r.Stdout -like '*Git Bash*') 'superpowers windows note'
+}
+Test-Case 'modes: installed recommended are not listed' {
+    $l = '[{"id":"egm@egm","version":"0.2.0","scope":"user","enabled":true},{"id":"claude-code-setup@claude-plugins-official","version":"1.0.0","scope":"user","enabled":true},{"id":"ponytail@other","version":"1.0.0","scope":"user","enabled":true},{"id":"superpowers@x","version":"1.0.0","scope":"user","enabled":true}]'
+    $h = New-Home $true $true; $r = Invoke-EnesiCheck 'Check' '' 'x' (New-Runner $l) $h 'mac'; Remove-Item -Recurse -Force $h
+    Assert-True ($r.Stdout -notlike '*ponytail*' -and $r.Stdout -notlike '*caveman*' -and $r.Stdout -notlike '*rtk*' -and $r.Stdout -notlike '*superpowers*') "Stdout [$($r.Stdout)]"
+}
+Test-Case 'modes: hook non compliant' {
+    $h = New-Home; $r = Invoke-EnesiCheck 'Hook' '' 'x' (New-Runner '[]') $h 'mac'; Remove-Item -Recurse -Force $h
+    Assert-Equal 0 $r.ExitCode 'ExitCode'
+    Assert-True ($r.Stdout -like '*do not run these commands*') 'text'; Assert-True ($r.Stdout -notlike '*Recommended*') 'no recommended'
+}
+Test-Case 'modes: hook compliant is silent' {
+    $h = New-Home; $r = Invoke-EnesiCheck 'Hook' '' 'x' (New-Runner $script:GoodList $true $false) $h 'mac'; Remove-Item -Recurse -Force $h
+    Assert-Equal 0 $r.ExitCode 'ExitCode'; Assert-Equal '' $r.Stdout 'Stdout'
+}
+Test-Case 'modes: gate ignores non method calls without running anything' {
+    $r = Invoke-EnesiCheck 'Gate' '{"hook_event_name":"PreToolUse","tool_name":"Skill","tool_input":{"skill":"other:x"}}' 'x' $script:Boom 'x' 'mac'
+    Assert-Equal 0 $r.ExitCode 'ExitCode'
+}
+Test-Case 'modes: gate blocks method call when not compliant' {
+    $h = New-Home; $r = Invoke-EnesiCheck 'Gate' $script:MethodIn 'x' (New-Runner '[]') $h 'mac'; Remove-Item -Recurse -Force $h
+    Assert-Equal 2 $r.ExitCode 'ExitCode'; Assert-True ($r.Stderr -like '*not installed*') 'reason'; Assert-True ($r.Stderr -like '*/enesi-method:check*') 'pointer'
+}
+Test-Case 'modes: gate blocks on timeout and on invalid json' {
+    $h = New-Home
+    $r = Invoke-EnesiCheck 'Gate' $script:MethodIn 'x' (New-Runner '' -timeout) $h 'mac'; Assert-Equal 2 $r.ExitCode 'timeout'
+    $r = Invoke-EnesiCheck 'Gate' $script:MethodIn 'x' (New-Runner 'not json') $h 'mac'; Assert-Equal 2 $r.ExitCode 'bad json'
+    Remove-Item -Recurse -Force $h
+}
+Test-Case 'modes: gate lets a drift warning through' {
+    $h = New-Home; $r = Invoke-EnesiCheck 'Gate' $script:MethodIn 'x' (New-Runner $script:GoodList $true $true 'warning: skill is from graphify 0.1') $h 'mac'; Remove-Item -Recurse -Force $h
+    Assert-Equal 0 $r.ExitCode 'ExitCode'
+}
+Test-Case 'modes: gate with unreadable input exits 0 with a warning' {
+    $r = Invoke-EnesiCheck 'Gate' 'not json' 'x' $script:Boom 'x' 'mac'
+    Assert-Equal 0 $r.ExitCode 'ExitCode'; Assert-True ($r.Stderr.Length -gt 0) 'warning'
+}
+Test-Case 'modes: output is ASCII only' {
+    $h = New-Home $false
+    foreach ($m in 'Check', 'Hook', 'Gate') {
+        foreach ($os in 'mac', 'windows') {
+            $r = Invoke-EnesiCheck $m $script:MethodIn 'x' (New-Runner '[]' $false $false) $h $os
+            Assert-True (($r.Stdout + $r.Stderr) -cmatch '^[\x00-\x7F]*$') "$m $os ascii"
+        }
+    }
+    Remove-Item -Recurse -Force $h
+}

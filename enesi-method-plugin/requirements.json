@@ -3,43 +3,98 @@
     {
       "id": "egm@egm",
       "min": "0.2.0",
-      "install": { "all": ["claude plugin marketplace add google/elephant-goldfish-model", "claude plugin install egm@egm"] }
+      "install": {
+        "all": [
+          "claude plugin marketplace add google/elephant-goldfish-model",
+          "claude plugin install egm@egm"
+        ]
+      }
     },
     {
       "id": "claude-code-setup@claude-plugins-official",
       "min": "1.0.0",
-      "install": { "all": ["claude plugin install claude-code-setup@claude-plugins-official"] }
+      "install": {
+        "all": [
+          "claude plugin install claude-code-setup@claude-plugins-official"
+        ]
+      }
     }
   ],
   "graphify": {
     "install": {
-      "windows": ["winget install astral-sh.uv", "uv tool install graphifyy --python 3.12", "graphify install"],
-      "mac": ["brew install uv", "uv tool install graphifyy --python 3.12", "graphify install"]
+      "windows": [
+        "winget install astral-sh.uv",
+        "uv tool install graphifyy --python 3.12",
+        "graphify install"
+      ],
+      "mac": [
+        "brew install uv",
+        "uv tool install graphifyy --python 3.12",
+        "graphify install"
+      ]
     },
     "upgrade": "uv tool upgrade graphifyy"
   },
   "gate": {
-    "prefixes": ["enesi-method:"],
-    "exempt": ["enesi-method:check"]
+    "prefixes": [
+      "enesi-method:"
+    ],
+    "exempt": [
+      "enesi-method:check"
+    ]
   },
   "recommended": [
     {
-      "name": "ponytail", "kind": "plugin", "why": "diff minimi e risposte brevi",
-      "install": { "all": ["claude plugin marketplace add DietrichGebert/ponytail", "claude plugin install ponytail@ponytail"] },
+      "name": "ponytail",
+      "kind": "plugin",
+      "why": "minimal diffs and short answers",
+      "install": {
+        "all": [
+          "claude plugin marketplace add DietrichGebert/ponytail",
+          "claude plugin install ponytail@ponytail"
+        ]
+      },
       "needs": "node"
     },
     {
-      "name": "rtk", "kind": "command", "detect": "rtk gain", "why": "comprime l'output dei comandi",
-      "install": { "windows": ["winget install rtk-ai.rtk", "rtk init -g"], "mac": ["brew install rtk", "rtk init -g"] }
+      "name": "rtk",
+      "kind": "command",
+      "detect": "rtk gain",
+      "why": "compresses command output",
+      "install": {
+        "windows": [
+          "winget install rtk-ai.rtk",
+          "rtk init -g"
+        ],
+        "mac": [
+          "brew install rtk",
+          "rtk init -g"
+        ]
+      }
     },
     {
-      "name": "caveman", "kind": "plugin-or-skill", "why": "risposte telegrafiche a richiesta",
-      "install": { "all": ["claude plugin marketplace add JuliusBrussee/caveman", "claude plugin install caveman@caveman"] },
-      "needs": "node"
+      "name": "caveman",
+      "kind": "plugin-or-skill",
+      "why": "terse answers on demand",
+      "install": {
+        "all": [
+          "claude plugin marketplace add JuliusBrussee/caveman",
+          "claude plugin install caveman@caveman"
+        ]
+      },
+      "needs": "node",
+      "note": "its SessionEnd hook errors under PowerShell without Git Bash, harmless"
     },
     {
-      "name": "superpowers", "kind": "plugin", "why": "processi: brainstorming, piani, TDD, debug",
-      "install": { "all": ["claude plugin install superpowers@claude-plugins-official"] }
+      "name": "superpowers",
+      "kind": "plugin",
+      "why": "process skills: brainstorming, plans, TDD, debugging",
+      "install": {
+        "all": [
+          "claude plugin install superpowers@claude-plugins-official"
+        ]
+      },
+      "windows": "needs Git Bash (installed with Git for Windows, already required to install plugins)"
     }
   ]
 }

@@ -1,4 +1,5 @@
 # Pure logic for enesi-method. PowerShell 5.1 compatible, ASCII only.
+$script:LibDir = $PSScriptRoot
 
 function Get-NumericVersion([string]$v) {
     if ($v -match '^(\d+)\.(\d+)\.(\d+)') { return [version]("{0}.{1}.{2}" -f $Matches[1], $Matches[2], $Matches[3]) }
@@ -126,4 +127,101 @@ function Test-Graphify([string]$claudeHome, [scriptblock]$runner = ${function:In
     $skill = Join-Path (Join-Path (Join-Path $claudeHome 'skills') 'graphify') 'SKILL.md'
     if (-not (Test-Path -LiteralPath $skill -PathType Leaf)) { $problems.Add("graphify skill missing ($skill)") }
     return [pscustomobject]@{ Ok = ($problems.Count -eq 0); Problems = [string[]]$problems.ToArray(); Warnings = [string[]]$warnings.ToArray() }
+}
+
+# ---- Modes ------------------------------------------------------------------
+
+function Get-CurrentOs() {
+    # $IsWindows exists only in PowerShell 6+; without it this is Windows PowerShell 5.1.
+    if (-not (Get-Variable -Name IsWindows -ErrorAction SilentlyContinue)) { return 'windows' }
+    if ($IsWindows) { return 'windows' }
+    return 'mac'
+}
+
+function Get-InstallCommands($install, [string]$os) {
+    if ($null -eq $install) { return @() }
+    return @(@($install.all) + @($install.$os) | Where-Object { $_ })
+}
+
+function Test-RecommendedPresent($item, [object[]]$entries, [string]$claudeHome, [scriptblock]$runner) {
+    if ($item.kind -eq 'command') {
+        $parts = @(([string]$item.detect) -split ' ')
+        $r = & $runner $parts[0] @($parts | Select-Object -Skip 1) '' 10
+        return [bool]($r.Found -and -not $r.TimedOut -and $r.ExitCode -eq 0)
+    }
+    if (@(@($entries) | Where-Object { $_ -and $_.enabled -eq $true -and ([string]$_.id) -like "$($item.name)@*" }).Count) { return $true }
+    if ($item.kind -eq 'plugin-or-skill') {
+        return (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path $claudeHome 'skills') $item.name) 'SKILL.md') -PathType Leaf)
+    }
+    return $false
+}
+
+function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDir,
+        [scriptblock]$runner = ${function:Invoke-External}, [string]$claudeHome = (Get-ClaudeHome), [string]$os = (Get-CurrentOs)) {
+    $res = { param($c, $o, $e) [pscustomobject]@{ ExitCode = $c; Stdout = $o; Stderr = $e } }
+    $req = Get-Content -Raw -LiteralPath (Join-Path (Split-Path -Parent $script:LibDir) 'requirements.json') | ConvertFrom-Json
+    $nl = "`n"
+    $target = $null
+    if ($mode -eq 'Gate') {
+        $target = Get-GateTarget $hookInput @($req.gate.prefixes) @($req.gate.exempt)
+        if ($target.Warning) { return & $res 0 '' "enesi-method gate: $($target.Warning); not blocking.$nl" }
+        if (-not $target.IsMethod) { return & $res 0 '' '' }
+    }
+    try {
+        $problems = New-Object System.Collections.Generic.List[string]
+        $warnings = New-Object System.Collections.Generic.List[string]
+        $cmds = New-Object System.Collections.Generic.List[string]
+        $entries = @()
+        try { $entries = @(Get-PluginEntries $projectDir $runner) }
+        catch { $problems.Add("cannot read the plugin list: $($_.Exception.Message)") }
+        if ($problems.Count -eq 0) {
+            foreach ($p in $req.plugins) {
+                $t = Test-PluginRule $entries $p.id $p.min
+                if (-not $t.Ok) { foreach ($x in $t.Problems) { $problems.Add($x) }; foreach ($c in (Get-InstallCommands $p.install $os)) { $cmds.Add($c) } }
+            }
+        }
+        $g = Test-Graphify $claudeHome $runner
+        if (-not $g.Ok) { foreach ($x in $g.Problems) { $problems.Add($x) }; foreach ($c in (Get-InstallCommands $req.graphify.install $os)) { $cmds.Add($c) } }
+        foreach ($x in $g.Warnings) { $warnings.Add($x) }
+        $ok = ($problems.Count -eq 0)
+
+        $lines = New-Object System.Collections.Generic.List[string]
+        if (-not $ok) {
+            $lines.Add('enesi-method requirements are NOT met:')
+            foreach ($x in $problems) { $lines.Add("  - $x") }
+            if ($cmds.Count) {
+                $lines.Add('Install commands for this system:')
+                foreach ($c in ($cmds | Select-Object -Unique)) { $lines.Add("  $c") }
+                $lines.Add('Show these commands to the user and do not run these commands yourself.')
+            }
+        }
+        if ($mode -eq 'Hook') {
+            $out = ''; if (-not $ok) { $out = ($lines -join $nl) + $nl }
+            return & $res 0 $out ''
+        }
+        if ($mode -eq 'Gate') {
+            if (-not $ok) { return & $res 2 '' ("enesi-method blocked $($target.Name): requirements not met. Run /enesi-method:check for details.$nl" + ($lines -join $nl) + $nl) }
+            $w = ''; if ($warnings.Count) { $w = (@($warnings | ForEach-Object { "enesi-method warning: $_" }) -join $nl) + $nl }
+            return & $res 0 '' $w
+        }
+        # Check
+        if ($ok) { $lines.Add('enesi-method requirements: OK') }
+        foreach ($x in $warnings) { $lines.Add("Warning: $x") }
+        $rec = New-Object System.Collections.Generic.List[string]
+        foreach ($item in $req.recommended) {
+            if (Test-RecommendedPresent $item $entries $claudeHome $runner) { continue }
+            $head = "  - $($item.name): $($item.why)"
+            if ($item.needs) { $head += " (needs $($item.needs))" }
+            $rec.Add($head)
+            if ($item.note) { $rec.Add("      note: $($item.note)") }
+            if ($os -eq 'windows' -and $item.windows -is [string]) { $rec.Add("      note: $($item.windows)") }
+            foreach ($c in (Get-InstallCommands $item.install $os)) { $rec.Add("      $c") }
+        }
+        if ($rec.Count) { $lines.Add(''); $lines.Add('Recommended (optional):'); foreach ($x in $rec) { $lines.Add($x) } }
+        $code = 1; if ($ok) { $code = 0 }
+        return & $res $code (($lines -join $nl) + $nl) ''
+    } catch {
+        if ($mode -eq 'Gate') { return & $res 2 '' "enesi-method blocked $($target.Name): check failed ($($_.Exception.Message)). Run /enesi-method:check.$nl" }
+        return & $res 1 '' "enesi-method check failed: $($_.Exception.Message)$nl"
+    }
 }
