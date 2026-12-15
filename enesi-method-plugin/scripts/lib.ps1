@@ -505,14 +505,17 @@ function Write-EnesiProfile([string]$root, $profile) {
     return $path
 }
 
+function Get-BytesHash([byte[]]$bytes) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    # CR bytes dropped: a CRLF checkout (git autocrlf) keeps the approval
+    $b = [byte[]]@($bytes | Where-Object { $_ -ne 13 })
+    try { return (($sha.ComputeHash($b) | ForEach-Object { $_.ToString('x2') }) -join '') }
+    finally { $sha.Dispose() }
+}
 function Get-ProfileHash([string]$root) {
     $p = Join-Path $root '.enesi/progetto.json'
     if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { return $null }
-    $sha = [Security.Cryptography.SHA256]::Create()
-    # CR bytes dropped: a CRLF checkout (git autocrlf) keeps the approval
-    $b = [byte[]]@([IO.File]::ReadAllBytes($p) | Where-Object { $_ -ne 13 })
-    try { return (($sha.ComputeHash($b) | ForEach-Object { $_.ToString('x2') }) -join '') }
-    finally { $sha.Dispose() }
+    return (Get-BytesHash ([IO.File]::ReadAllBytes($p)))
 }
 
 function Get-RootKey([string]$root) {
@@ -563,9 +566,10 @@ function Save-ProfileApproval([string]$root, [string]$claudeHome) {
     [IO.File]::WriteAllText($path, ((ConvertTo-Json -InputObject $map) + "`n"), (New-Object Text.UTF8Encoding $false))
 }
 
-function Test-ProfileApproved([string]$root, [string]$claudeHome) {
+# $hash: hash of bytes the caller already read (avoids a second read of the file); default reads the file.
+function Test-ProfileApproved([string]$root, [string]$claudeHome, [string]$hash = '') {
     try {
-        $hash = Get-ProfileHash $root
+        if (-not $hash) { $hash = Get-ProfileHash $root }
         if ($null -eq $hash) { return $false }
         $v = Find-RootValue (Read-LocalObject (Join-Path $claudeHome 'enesi-method/approvati.json')) $root
         return ($v -is [string] -and $v -ceq $hash)
@@ -794,17 +798,21 @@ function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir,
     return (& $done)
 }
 
-# One profile check. Profile re-read and approval re-verified on every call. ExitCode: 0 passed/skipped, 1 failed/timeout/unavailable, 3 invalid (nothing run).
-# Tail = last 40 lines of stdout followed by stderr, ASCII only; the command's output is untrusted data.
+# One profile check. ExitCode: 0 passed/skipped, 1 failed/timeout/unavailable, 3 invalid (Status 'invalid': unknown check, bad/unapproved profile, cwd outside root or through a link; nothing run).
+# The profile file is read once: the same bytes are hashed (approval), parsed and validated, so a rewrite in between cannot change what runs.
+# cmd[0] is not resolved against cwd: a relative name is looked up on PATH only (Invoke-External), so 'tools/x.ps1' is 'unavailable'; use {php}/{node}/... or an absolute path.
+# Tail = last 40 lines of stdout then stderr, ASCII only, lines cut at 500 chars, total at 8 KB; the command's output is untrusted data.
 function Invoke-ProfileCheck([string]$root, [string]$check, [scriptblock]$runner, [string]$claudeHome = '') {
     if (-not $runner) { $runner = { param($f, $a, $w, $t) Invoke-External $f $a $w $t } }
     if (-not $claudeHome) { $claudeHome = Get-ClaudeHome }
     $res = { param($st, $req, $code, $sec, $tail) [pscustomobject]@{ Check = $check; Status = $st; Required = [bool]$req; ExitCode = $code; Seconds = $sec; Tail = $tail } }
     if (@('test', 'format', 'static', 'build', 'audit') -cnotcontains $check) { return & $res 'invalid' $false 3 0 "unknown check '$check' (valid: test, format, static, build, audit)" }
-    $pw = New-Object System.Collections.Generic.List[string]
-    $prof = Read-JsonFile (Join-Path $root '.enesi/progetto.json') $pw
-    if ($null -eq $prof -or $pw.Count -gt 0 -or @(Test-EnesiProfile $prof).Count -gt 0) { return & $res 'invalid' $false 3 0 'profile missing or invalid' }
-    if (-not (Test-ProfileApproved $root $claudeHome)) { return & $res 'invalid' $false 3 0 'profile not approved on this machine' }
+    $pp = Join-Path $root '.enesi/progetto.json'
+    $bytes = $null; try { if (Test-Path -LiteralPath $pp -PathType Leaf) { $bytes = [IO.File]::ReadAllBytes($pp) } } catch { }
+    $prof = $null
+    if ($null -ne $bytes) { try { $prof = ([Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xFEFF) | ConvertFrom-Json -ErrorAction Stop) } catch { } }
+    if ($null -eq $prof -or @(Test-EnesiProfile $prof).Count -gt 0) { return & $res 'invalid' $false 3 0 'profile missing or invalid' }
+    if (-not (Test-ProfileApproved $root $claudeHome (Get-BytesHash $bytes))) { return & $res 'invalid' $false 3 0 'profile not approved on this machine' }
     $e = Get-ProfileProp (Get-ProfileProp $prof 'verify') $check
     $cmd = Get-ProfileProp $e 'cmd'
     if ($null -eq $cmd) { return & $res 'skipped' $false 0 0 '' }
@@ -812,12 +820,22 @@ function Invoke-ProfileCheck([string]$root, [string]$check, [scriptblock]$runner
     $file = [string]$cmd[0]
     if ($file -cmatch '^\{(php|composer|node|npm)\}$') { $file = Resolve-ToolPath $Matches[1] $root $claudeHome }
     $cwd = [string](Get-ProfileProp $e 'cwd'); $wd = if ($cwd) { Join-Path $root $cwd } else { $root }
+    # shortcut: links below the root are refused outright (even ones pointing inside it); the root itself may be reached through links.
+    $cur = $root
+    foreach ($seg in @($cwd -split '[\\/]' | Where-Object { $_ -and $_ -ne '.' })) {
+        $cur = Join-Path $cur $seg
+        $it = Get-Item -LiteralPath $cur -Force -ErrorAction SilentlyContinue
+        if ($null -eq $it) { break }   # missing dir: the runner reports it
+        if ($it.LinkType -or ($it.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return & $res 'invalid' $false 3 0 'cwd goes through a symbolic link or junction' }
+    }
     $to = Get-ProfileProp $e 'timeout'; $timeout = if ($null -ne $to) { [int]$to } else { 540 }
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $r = & $runner $file ([string[]]@($cmd | Select-Object -Skip 1)) $wd $timeout
     $sec = [math]::Round($sw.Elapsed.TotalSeconds, 1)
     $text = ([string]$r.Stdout) + $(if ($r.Stderr) { "`n" + [string]$r.Stderr } else { '' })
-    $tail = ((@($text -split "`r?`n" | Where-Object { $_ -ne '' }) | Select-Object -Last 40) -join "`n") -replace '[^\x09\x20-\x7E\n]', '?'
+    $ls = @($text -split "`r?`n" | Where-Object { $_ -ne '' } | Select-Object -Last 40 | ForEach-Object { if ($_.Length -gt 500) { $_.Substring(0, 497) + '...' } else { $_ } })
+    $tail = ($ls -join "`n") -replace '[^\x09\x20-\x7E\n]', '?'
+    if ($tail.Length -gt 8192) { $tail = $tail.Substring($tail.Length - 8192) }
     if (-not $r.Found) { return & $res 'unavailable' $req 1 $sec $tail }
     if ($r.TimedOut) { return & $res 'timeout' $req 1 $sec $tail }
     if ($r.ExitCode -ne 0) { return & $res 'failed' $req 1 $sec $tail }

@@ -36,7 +36,7 @@ Test-Case 'external2: timeout returns partial output and kills the grandchild' {
         Set-Content -LiteralPath (Join-Path $d 'grand.ps1') -Value 'Set-Content -LiteralPath $args[0] -Value $PID; Start-Sleep 60'
         $grand = Join-Path $d 'grand.ps1'
         $f = New-FakeChild $d 'tree' @('echo partial', "`"$script:PsExe`" -NoProfile -ExecutionPolicy Bypass -File `"$grand`" `"$pidFile`" &", 'wait') @('@echo off', 'echo partial', "`"$script:PsExe`" -NoProfile -ExecutionPolicy Bypass -File `"$grand`" `"$pidFile`"")
-        $r = Invoke-External $f @() '' 6
+        $r = Invoke-External $f @() '' 20   # a cold PowerShell grandchild can take >6 s to start on a slow VM
         Assert-True $r.TimedOut 'TimedOut'; Assert-True ($r.Stdout -like '*partial*') "partial [$($r.Stdout)]"
         Assert-True (Test-Path -LiteralPath $pidFile) 'grandchild never started (slow machine?)'
         $gp = [int]([IO.File]::ReadAllText($pidFile).Trim())

@@ -104,3 +104,41 @@ Test-Case 'check.ps1 Verify: real process exiting 0 -> passed; unapproved -> exi
     $e2 = New-VerifyEnv ([pscustomobject]@{ test = (New-Chk @($ps, '-NoProfile', '-Command', 'exit 0')) }) $false
     Assert-Equal 3 (Invoke-VerifyChild 'test' $e2).ExitCode 'unapproved'
 }
+
+Test-Case 'verify: profile rewritten while the runner is called -> the executed cmd comes from the approved bytes' {
+    $e = New-VerifyEnv ([pscustomobject]@{ test = (New-Chk @('{php}', 'artisan', 'test')) })
+    $pp = Join-Path $e.Root '.enesi/progetto.json'; $orig = [IO.File]::ReadAllText($pp)
+    $calls = New-Object System.Collections.ArrayList; $script:VfCalls = $calls
+    $run = { param($f, $a, $w, $t) $null = $calls.Add($f + '|' + ($a -join ' ')); [pscustomobject]@{ Found = $true; TimedOut = $false; ExitCode = 0; Stdout = ''; Stderr = '' } }.GetNewClosure()
+    $r = Invoke-ProfileCheck $e.Root 'test' $run $e.Home
+    [IO.File]::WriteAllText($pp, $orig.Replace('artisan', 'evil'))
+    Assert-Equal 'php|artisan test' $calls[0] 'executed cmd'
+    # and the hash helper agrees with the file hash
+    Assert-Equal (Get-ProfileHash $e.Root) (Get-BytesHash ([IO.File]::ReadAllBytes($pp))) 'bytes hash'
+    Assert-True (-not (Test-ProfileApproved $e.Root $e.Home)) 'edited file no longer approved'
+    Assert-True (Test-ProfileApproved $e.Root $e.Home (Get-BytesHash ([Text.Encoding]::UTF8.GetBytes($orig)))) 'explicit hash'
+}
+Test-Case 'verify: cwd through a symbolic link -> invalid exit 3, nothing run' {
+    $e = New-VerifyEnv ([pscustomobject]@{ test = (New-Chk @('{php}', 'artisan', 'test') 'lnk') })
+    $outside = Join-Path $e.B 'outside'; New-Item -ItemType Directory -Path $outside | Out-Null
+    $ok = $true; try { New-Item -ItemType SymbolicLink -Path (Join-Path $e.Root 'lnk') -Target $outside -ErrorAction Stop | Out-Null } catch { $ok = $false }
+    if (-not $ok) { Write-Host 'SKIP symlink not creatable'; return }
+    $run = New-FakeRunner (New-RunResult $true $false 0 '' '')
+    $r = Invoke-ProfileCheck $e.Root 'test' $run $e.Home
+    Assert-Equal 3 $r.ExitCode 'exit'; Assert-Equal 'invalid' $r.Status 'status'; Assert-Equal 0 $script:VfCalls.Count 'calls'
+}
+Test-Case 'verify: tail lines cut at 500 chars, total at 8 KB' {
+    $e = New-VerifyEnv ([pscustomobject]@{ test = (New-Chk @('{php}', 'artisan', 'test')) })
+    $r = Invoke-ProfileCheck $e.Root 'test' (New-FakeRunner (New-RunResult $true $false 1 ('x' * 2000) '')) $e.Home
+    Assert-Equal 500 $r.Tail.Length 'line cap'; Assert-True ($r.Tail.EndsWith('...')) 'ellipsis'
+    $out = ((1..40 | ForEach-Object { 'y' * 400 }) -join "`n")
+    $r = Invoke-ProfileCheck $e.Root 'test' (New-FakeRunner (New-RunResult $true $false 1 $out '')) $e.Home
+    Assert-Equal 8192 $r.Tail.Length 'total cap'
+}
+Test-Case 'verify: relative cmd[0] is not resolved against cwd (unavailable with the real runner)' {
+    $e = New-VerifyEnv ([pscustomobject]@{ test = (New-Chk @('tools/x.ps1') '.') })
+    New-Item -ItemType Directory -Path (Join-Path $e.Root 'tools') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $e.Root 'tools/x.ps1'), 'exit 0')
+    $r = Invoke-ProfileCheck $e.Root 'test' $null $e.Home
+    Assert-Equal 'unavailable' $r.Status 'status'; Assert-Equal 1 $r.ExitCode 'exit'
+}
