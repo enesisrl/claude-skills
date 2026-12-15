@@ -78,7 +78,7 @@ Se `HasGit` è `false`, proponi `git init` (senza `.git` non c'è l'avviso all'a
 
 Mostra il risultato in forma leggibile: tipo, `root_app`, versione di Laravel, stato di Boost, comandi candidati con la loro cartella, avvisi. Fallo confermare o correggere (tipo, `root_app`, comandi da togliere o aggiungere, `required`).
 
-**PHP e `locale.json`.** I comandi usano i segnaposto `{php}`, `{composer}`, `{node}`, `{npm}`, risolti per ogni sviluppatore da `~/.claude/enesi-method/locale.json` (Windows: `%USERPROFILE%\.claude\enesi-method\locale.json`; mai nel repository), altrimenti dal PATH. Controlla `php -v`. Proponi di compilare il file se `php` non è nel PATH, se la sua versione non va bene per il progetto (`require.php` in `composer.json` dell'app) o se trovi un percorso specifico (es. il php di Dunebox nel `command` di un `.mcp.json` esistente). Forma:
+**PHP e `locale.json`.** I comandi usano i segnaposto `{php}`, `{composer}`, `{node}`, `{npm}`, risolti per ogni sviluppatore da `~/.claude/enesi-method/locale.json` (Windows: `%USERPROFILE%\.claude\enesi-method\locale.json`; mai nel repository), altrimenti dal PATH. Controlla `php -v`. Proponi di compilare il file se `php` non è nel PATH, se la sua versione non va bene per il progetto (`require.php` in `composer.json` dell'app) o se trovi un percorso specifico (es. il php di Dunebox nel `command` di un `.mcp.json` esistente). Forma: Se `locale.json` contiene una chiave `deck` (lasciata da una versione precedente), non mostrarne il contenuto: chiedi allo sviluppatore di lanciare `-Mode Secret` (passo 7), che la sposta in `secrets.json`.
 
 ```json
 { "tools": { "php": "/percorso/php" },
@@ -181,9 +181,10 @@ Chiedi se il progetto è tracciato su Jira, Trello, GitHub Issues/Projects o Nex
   . $env:LIB
   $root = $env:CLAUDE_PROJECT_DIR; if (-not $root) { $root = (Get-Location).Path }   # same root as check.ps1
   $s = Get-LocalSecret $root (Get-ClaudeHome) 'deck'
-  if (-not $s) { Write-Output "secret not found for ${root}: run -Mode Secret from the project root"; return }
-  $h = @{ Authorization = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($s.user + ':' + $s.app_password)); 'OCS-APIRequest' = 'true'; Accept = 'application/json' }
-  Invoke-RestMethod -Uri '<ref>/index.php/apps/deck/api/v1.0/boards' -Headers $h | Select-Object id, title
+  if ($s) {
+    $h = @{ Authorization = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($s.user + ':' + $s.app_password)); 'OCS-APIRequest' = 'true'; Accept = 'application/json' }
+    Invoke-RestMethod -Uri '<ref>/index.php/apps/deck/api/v1.0/boards' -Headers $h | Select-Object id, title
+  } else { Write-Output "secret not found for ${root}: run -Mode Secret from the project root"; exit 1 }
   ```
   Verifica = elenco delle board (`GET /boards`); dopo la scelta, `GET /boards/<id>/stacks` (`Select-Object id, title`) per le colonne. `curl` va bene solo se legge le credenziali senza scriverle nel comando.
 
