@@ -1,6 +1,6 @@
 function New-ApprovalEnv {
     $b = Join-Path ([IO.Path]::GetTempPath()) ("enesi ap " + [guid]::NewGuid().ToString('N'))
-    $root = Join-Path $b 'sito è prova'
+    $root = Join-Path $b ('sito ' + [char]0xE8 + ' prova')
     New-Item -ItemType Directory -Path $root | Out-Null
     Write-EnesiProfile $root ([pscustomobject]@{ schema = 1; stack = 'master-laravel'; root_app = '.'; verify = [pscustomobject]@{}; onboarded_with = 'enesi-method 0.2.0' }) | Out-Null
     [pscustomobject]@{ Root = $root; Home = (Join-Path $b 'home') }
@@ -42,6 +42,7 @@ Test-Case 'approval: other roots kept, corrupt file is empty' {
     Assert-True (-not (Test-ProfileApproved $e.Root $e.Home)) 'corrupt'
     Save-ProfileApproval $e.Root $e.Home
     Assert-True (Test-ProfileApproved $e.Root $e.Home) 'rewritten'
+    Assert-True (Test-Path -LiteralPath (Join-Path $e.Home 'enesi-method/approvati.json.bak')) 'backup'
 }
 Test-Case 'approval: windows matches case-insensitively' {
     if ((Get-CurrentOs) -ne 'windows') { return }

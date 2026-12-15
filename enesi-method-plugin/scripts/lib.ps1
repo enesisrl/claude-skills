@@ -399,7 +399,8 @@ function Get-RootKey([string]$root) {
 function Read-LocalObject([string]$path) {
     try {
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $null }
-        $o = (Get-Content -LiteralPath $path -Raw -ErrorAction Stop).TrimStart([char]0xFEFF) | ConvertFrom-Json -ErrorAction Stop
+        # ReadAllText decodes UTF-8 by default; Get-Content in 5.1 would read BOM-less UTF-8 as ANSI and garble non-ASCII paths.
+        $o = [IO.File]::ReadAllText($path).TrimStart([char]0xFEFF) | ConvertFrom-Json -ErrorAction Stop
         if ($o -is [pscustomobject]) { return $o }
     } catch { }
     return $null
@@ -425,6 +426,7 @@ function Save-ProfileApproval([string]$root, [string]$claudeHome) {
     $cmp = if ((Get-CurrentOs) -eq 'windows') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
     $map = [ordered]@{}
     $old = Read-LocalObject $path
+    if ($null -eq $old -and (Test-Path -LiteralPath $path -PathType Leaf)) { Copy-Item -LiteralPath $path -Destination ($path + '.bak') -Force }
     if ($null -ne $old) {
         foreach ($p in $old.PSObject.Properties) {
             if (-not [string]::Equals((Get-RootKey $p.Name), $key, $cmp)) { $map[$p.Name] = [string]$p.Value }
