@@ -68,13 +68,19 @@ function Stop-ProcessTree($p) {
                 foreach ($k in @(& pgrep -P $queue.Dequeue() 2>$null)) { if ($k) { $all.Add([string]$k); $queue.Enqueue([string]$k) } }
             }
             foreach ($k in $all) { $null = & kill -TERM $k 2>$null }
+            for ($i = 0; $i -lt 10; $i++) {   # up to 1 s for TERM, then KILL whatever ignored it
+                $left = @($all | Where-Object { Get-Process -Id ([int]$_) -ErrorAction SilentlyContinue }); if ($left.Count -eq 0) { break }
+                Start-Sleep -Milliseconds 100
+            }
+            foreach ($k in $left) { $null = & kill -KILL $k 2>$null }
         }
     } catch { }
     try { $p.Kill() } catch { }
 }
 
 # The only place that launches external programs. No 2>&1: it throws under 'Stop' in PS 5.1.
-function Invoke-External([string]$file, [string[]]$arguments, [string]$workingDir, [int]$timeoutSec) {
+# $envVars: extra variables for the child only (ProcessStartInfo.EnvironmentVariables exists on 5.1 and 7).
+function Invoke-External([string]$file, [string[]]$arguments, [string]$workingDir, [int]$timeoutSec, [hashtable]$envVars = $null) {
     $res = { param($f, $t, $c, $o, $e) [pscustomobject]@{ Found = $f; TimedOut = $t; ExitCode = $c; Stdout = $o; Stderr = $e } }
     $cmd = Get-Command $file -CommandType Application, ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1
     $path = ''
@@ -93,23 +99,23 @@ function Invoke-External([string]$file, [string[]]$arguments, [string]$workingDi
     $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
     $utf8 = New-Object Text.UTF8Encoding $false; $psi.StandardOutputEncoding = $utf8; $psi.StandardErrorEncoding = $utf8   # 5.1 would use the OEM code page: garbles git's UTF-8 names
     if ($workingDir) { $psi.WorkingDirectory = $workingDir }
+    if ($envVars) { foreach ($k in $envVars.Keys) { $psi.EnvironmentVariables[[string]$k] = [string]$envVars[$k] } }
     $p = New-Object System.Diagnostics.Process
     $p.StartInfo = $psi
     try { $null = $p.Start() } catch { return & $res $false $false -1 '' $_.Exception.Message }
     try { $p.StandardInput.Close() } catch { }   # the child must never wait for input
     $so = $p.StandardOutput.ReadToEndAsync(); $se = $p.StandardError.ReadToEndAsync()
+    $text = { param($t) if ($t.Status -eq 'RanToCompletion') { $t.Result } else { '' } }   # a faulted read never throws out of here
+    # WaitAll throws only once every task has ended (one faulted): that is not a timeout.
+    $drained = { try { [Threading.Tasks.Task]::WaitAll(@($so, $se), 2000) } catch { $true } }
     if (-not $p.WaitForExit($timeoutSec * 1000)) {
         Stop-ProcessTree $p
-        $null = [Threading.Tasks.Task]::WaitAll(@($so, $se), 2000)
-        $o = ''; $e = ''; if ($so.IsCompleted -and -not $so.IsFaulted) { $o = $so.Result }; if ($se.IsCompleted -and -not $se.IsFaulted) { $e = $se.Result }
-        return & $res $true $true -1 $o $e
+        $null = & $drained
+        return & $res $true $true -1 (& $text $so) (& $text $se)
     }
     # A grandchild may keep the pipes open after the child exits: bound the wait for EOF.
-    if (-not [Threading.Tasks.Task]::WaitAll(@($so, $se), 2000)) {
-        $o = ''; $e = ''; if ($so.IsCompleted) { $o = $so.Result }; if ($se.IsCompleted) { $e = $se.Result }
-        return & $res $true $true $p.ExitCode $o $e
-    }
-    return & $res $true $false $p.ExitCode $so.Result $se.Result
+    $ok = & $drained
+    return & $res $true (-not $ok) $p.ExitCode (& $text $so) (& $text $se)
 }
 
 function Get-ClaudeHome() {
@@ -420,6 +426,7 @@ function Test-EnesiProfile($profile) {
         if (@('test', 'format', 'static', 'build', 'audit') -cnotcontains $k) { $pr.Add("verify.$k : unknown check"); continue }
         $e = Get-ProfileProp $verify $k
         if ($null -eq $e) { continue }
+        if (Test-ProfileObject $e) { Add-UnknownKeys $e @('cmd', 'cwd', 'required', 'timeout') "verify.$k." $pr }
         $cmd = Get-ProfileProp $e 'cmd'
         $req = Get-ProfileProp $e 'required'
         if ($req -isnot [bool]) { $pr.Add("verify.$k : required must be true or false") }
@@ -686,7 +693,7 @@ function Get-TicketKeys($tracker, [object[]]$commits) {
 # Skipped (Path, Reason: files listed in Files but without a .diff), Diffs (Path, File: name inside DiffDir),
 # DiffDir (outside the repo) and Base (sha the diffs start from). Any unexpected git failure throws.
 function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir, [string]$base = '', [string]$claudeHome = '') {
-    if (-not $runner) { $runner = { param($f, $a, $w, $t) Invoke-External $f $a $w $t } }
+    if (-not $runner) { $runner = { param($f, $a, $w, $t, $v) Invoke-External $f $a $w $t $v } }
     if (-not $claudeHome) { $claudeHome = Get-ClaudeHome }
     $problems = New-Object System.Collections.Generic.List[string]
     $warnings = New-Object System.Collections.Generic.List[string]
@@ -695,7 +702,8 @@ function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir,
         [pscustomobject]@{ Ok = ($problems.Count -eq 0); Problems = [string[]]$problems.ToArray(); Warnings = [string[]]$warnings.ToArray()
             Tickets = [string[]]@($tickets); Commits = [object[]]@($commits); Files = [string[]]@($files); Skipped = [object[]]@($skipped); Diffs = [object[]]@($diffs); DiffDir = $diffDir; Base = $baseSha }
     }
-    $git = { param([string[]]$a, [int]$t = 60) & $runner 'git' (@('--no-optional-locks', '-c', 'core.quotepath=off') + $a) $root $t }
+    $git = { param([string[]]$a, [int]$t = 60, [hashtable]$v = $null) & $runner 'git' (@('--no-optional-locks', '-c', 'core.quotepath=off') + $a) $root $t $v }
+    $firstErr = { param($r) ((([string]$r.Stderr) -split "`r?`n" | Where-Object { $_ } | Select-Object -First 1) -replace '[^\x20-\x7E]', '?') }
     # A failed or timed-out call never counts as empty output.
     $must = { param($r, [string]$what) if (-not $r.Found -or $r.TimedOut -or $r.ExitCode -ne 0) { throw "git $what failed: $($r.Stderr)" }; $r }
     $lines = { param($r) @(([string]$r.Stdout) -split "`r?`n" | Where-Object { $_ }) }
@@ -706,28 +714,29 @@ function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir,
     if (-not (Test-ProfileApproved $root $claudeHome)) { $problems.Add('profile not approved on this machine'); return (& $done) }
 
     # --show-cdup is empty exactly at the top level (and symlink-safe, unlike comparing --show-toplevel).
-    $r = & $git @('rev-parse', '--show-cdup')
+    $r = & $git @('rev-parse', '--show-cdup') 60 @{ LC_ALL = 'C' }   # untranslated message to match below
     if (-not $r.Found) { $problems.Add('git not found'); return (& $done) }
     if ($r.TimedOut) { throw 'git rev-parse timed out' }
+    if ($r.ExitCode -ne 0 -and [string]$r.Stderr -notmatch 'not a git repository') { throw "git rev-parse failed: $(& $firstErr $r)" }   # e.g. dubious ownership
     if ($r.ExitCode -ne 0 -or ([string]$r.Stdout).Trim()) { $problems.Add('not a git repository root'); return (& $done) }
     $gd = ([string](& $must (& $git @('rev-parse', '--absolute-git-dir')) 'rev-parse').Stdout).Trim()
     $r = & $git @('symbolic-ref', '-q', 'HEAD')
-    if (-not $r.Found -or $r.TimedOut) { throw 'git symbolic-ref failed' }
-    if ($r.ExitCode -ne 0) { $problems.Add('detached HEAD') }
+    if (-not $r.Found -or $r.TimedOut -or ($r.ExitCode -ne 0 -and $r.ExitCode -ne 1)) { throw "git symbolic-ref failed: $(& $firstErr $r)" }
+    if ($r.ExitCode -eq 1) { $problems.Add('detached HEAD') }
     if (@('rebase-merge', 'rebase-apply', 'MERGE_HEAD', 'CHERRY_PICK_HEAD') | Where-Object { Test-Path -LiteralPath (Join-Path $gd $_) }) { $problems.Add('rebase or merge in progress') }
-    if (([string](& $must (& $git @('status', '--porcelain')) 'status').Stdout).Trim()) { $problems.Add('working tree not clean') }
+    if (([string](& $must (& $git @('status', '--porcelain') 180) 'status').Stdout).Trim()) { $problems.Add('working tree not clean') }
     if ($problems.Count -gt 0) { return (& $done) }
 
     if ((& $lines (& $must (& $git @('remote')) 'remote')).Count -gt 0) {
-        $f = & $git @('-c', 'credential.interactive=never', 'fetch', '--no-recurse-submodules') 120
+        $f = & $git @('-c', 'credential.interactive=never', 'fetch', '--no-recurse-submodules') 120 @{ GIT_TERMINAL_PROMPT = '0'; GIT_SSH_COMMAND = 'ssh -o BatchMode=yes' }
         if ($f.TimedOut -or $f.ExitCode -ne 0) { $warnings.Add('git fetch failed: working with local state') }
     }
     # rev-list HEAD --not --remotes returns the whole history when no remote ref exists: detect that first.
     $remoteRefs = @(& $lines (& $must (& $git @('for-each-ref', '--format=%(refname)', 'refs/remotes')) 'for-each-ref'))
     if (-not $base -and $remoteRefs.Count -eq 0) { $problems.Add('no remote: base required'); return (& $done) }
     $r = & $git @('rev-parse', '--verify', '-q', 'HEAD')
-    if (-not $r.Found -or $r.TimedOut) { throw 'git rev-parse failed' }
-    if ($r.ExitCode -ne 0) { $problems.Add('nothing to deliver'); return (& $done) }
+    if (-not $r.Found -or $r.TimedOut -or ($r.ExitCode -ne 0 -and $r.ExitCode -ne 1)) { throw "git rev-parse HEAD failed: $(& $firstErr $r)" }
+    if ($r.ExitCode -eq 1) { $problems.Add('nothing to deliver'); return (& $done) }   # unborn branch
 
     if ($base) {   # resolved to a commit sha: later calls never see user text
         if ($base.StartsWith('-')) { throw "invalid base: $base" }
@@ -791,6 +800,7 @@ function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir,
             $df.Add([pscustomobject]@{ Path = $path; File = $name })
         }
         $files = $fl.ToArray(); $skipped = $sk.ToArray(); $diffs = $df.ToArray()
+        if ($files.Count -eq 0) { $warnings.Add('no net changes') }
     } catch {
         if ($created) { Remove-Item -LiteralPath $outDir -Recurse -Force -ErrorAction SilentlyContinue }
         throw
@@ -798,7 +808,7 @@ function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir,
     return (& $done)
 }
 
-# Files for the reviewer, written into DiffDir (UTF-8 no BOM): commits.txt, files.txt, skipped.txt, mappa.txt (path TAB diff file), stato.json (full state).
+# Files for the reviewer, written into DiffDir (UTF-8 no BOM): commits.txt, files.txt, skipped.txt, mappa.txt (path TAB diff file).
 # Returns the written names. Commit text is untrusted data; author names are left out on purpose.
 function Write-DeliveryFiles($st) {
     $enc = New-Object Text.UTF8Encoding $false
@@ -810,7 +820,6 @@ function Write-DeliveryFiles($st) {
     $out = [ordered]@{
         'commits.txt' = $(if ($c) { $c + $nl } else { $none }); 'files.txt' = $(if ($fl) { $fl + $nl } else { $none })
         'skipped.txt' = $(if ($sk) { $sk + $nl } else { $none }); 'mappa.txt' = $(if ($mp) { $mp + $nl } else { $none })
-        'stato.json' = ((ConvertTo-Json -InputObject $st -Depth 8) + $nl)
     }
     foreach ($k in $out.Keys) { [IO.File]::WriteAllText((Join-Path $st.DiffDir $k), [string]$out[$k], $enc) }
     return [string[]]@($out.Keys)
@@ -909,7 +918,9 @@ function Invoke-DeckAction([string]$root, [string]$claudeHome, [string]$card, [s
 
 # One profile check. ExitCode: 0 passed/skipped, 1 failed/timeout/unavailable, 3 invalid (Status 'invalid': unknown check, bad/unapproved profile, cwd outside root or through a link; nothing run).
 # The profile file is read once: the same bytes are hashed (approval), parsed and validated, so a rewrite in between cannot change what runs.
-# cmd[0] is not resolved against cwd: a relative name is looked up on PATH only (Invoke-External), so 'tools/x.ps1' is 'unavailable'; use {php}/{node}/... or an absolute path.
+# cmd[0] is never resolved against the check's cwd. A bare name is looked up on PATH; a relative path ('tools/x.ps1') goes through
+# Get-Command, which resolves it against PowerShell's current location (the project root when launched as documented), so it can
+# run a project file: accepted, the profile is approved. Prefer {php}/{node}/... or an absolute path.
 # Tail = last 40 lines of stdout then stderr, ASCII only, lines cut at 500 chars, total at 8 KB; the command's output is untrusted data.
 function Invoke-ProfileCheck([string]$root, [string]$check, [scriptblock]$runner, [string]$claudeHome = '') {
     if (-not $runner) { $runner = { param($f, $a, $w, $t) Invoke-External $f $a $w $t } }

@@ -76,6 +76,8 @@ Test-Case 'profile: unknown keys rejected at every level' {
     Assert-True (@(Test-EnesiProfile $p) -contains 'tracker.token : unknown key') 'tracker'
     $p = New-Profile; $p | Add-Member -NotePropertyName tracker -NotePropertyValue ([pscustomobject]@{ type = 'jira'; ref = 'P'; states = [pscustomobject]@{ start = 'a'; review = 'b' } })
     Assert-True (@(Test-EnesiProfile $p) -contains 'tracker.states.review : unknown key') 'states'
+    $e = [pscustomobject]@{ cmd = @('{php}', 'a'); cwd = '.'; required = $false; timout = 60 }
+    Assert-True (@(Test-EnesiProfile (New-Profile @{ verify = [pscustomobject]@{ test = $e } })) -contains 'verify.test.timout : unknown key') 'verify entry'
 }
 Test-Case 'profile: verify required as an object, onboarded_with a string' {
     $p = New-Profile; $p.PSObject.Properties.Remove('verify')

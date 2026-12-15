@@ -83,6 +83,40 @@ Test-Case 'delivery: a failing git call throws instead of reading as clean' {
     $t = $false; try { $null = Get-DeliveryState $e.Repo $bad $e.Out '' $e.Home } catch { $t = $true }
     Assert-True $t 'throws'
 }
+Test-Case 'delivery: fetch runs with a no-prompt environment, other calls without' {
+    $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' 'f1'
+    $seen = New-Object System.Collections.Generic.List[object]
+    $cap = { param($f, $a, $w, $t, $v) $seen.Add([pscustomobject]@{ A = ($a -join ' '); V = $v }); Invoke-External $f $a $w $t $v }.GetNewClosure()
+    $s = Get-DeliveryState $e.Repo $cap $e.Out '' $e.Home
+    Assert-True $s.Ok 'ok'
+    $fe = @($seen | Where-Object { $_.A -like '* fetch *' })
+    Assert-Equal 1 $fe.Count 'one fetch'
+    Assert-Equal '0' $fe[0].V['GIT_TERMINAL_PROMPT'] 'prompt off'; Assert-Equal 'ssh -o BatchMode=yes' $fe[0].V['GIT_SSH_COMMAND'] 'ssh batch'
+    Assert-Equal 0 @($seen | Where-Object { $_.A -notlike '* fetch *' -and $_.V -and $_.V.ContainsKey('GIT_SSH_COMMAND') }).Count 'others'
+}
+Test-Case 'delivery: git errors other than "not a repository" throw with the git message' {
+    $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' 'f1'
+    foreach ($c in @(@('--show-cdup', 'detected dubious ownership'), @('symbolic-ref', 'symref boom'), @('HEAD', 'head boom'))) {
+        $key = $c[0]; $msg = $c[1]
+        $bad = { param($f, $a, $w, $t, $v) if ($a -contains $key -and ($key -ne 'HEAD' -or $a -contains '--verify')) { return [pscustomobject]@{ Found = $true; TimedOut = $false; ExitCode = 128; Stdout = ''; Stderr = "fatal: $msg`nsecond line" } }; Invoke-External $f $a $w $t $v }.GetNewClosure()
+        $m = ''; try { $null = Get-DeliveryState $e.Repo $bad $e.Out '' $e.Home } catch { $m = $_.Exception.Message }
+        Assert-True ($m -like "*$msg*" -and $m -notlike '*second line*') "$key [$m]"
+    }
+}
+Test-Case 'delivery: a plain folder is not a git repository root' {
+    $b = Join-Path ([IO.Path]::GetTempPath()) ("enesi dr " + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $b | Out-Null
+    $script:DlTemp += $b; $h = Join-Path $b 'home'
+    Write-EnesiProfile $b ([pscustomobject]@{ schema = 1; stack = 'laravel'; root_app = '.'; verify = [pscustomobject]@{}; onboarded_with = 'x' }) | Out-Null
+    Save-ProfileApproval $b $h
+    Assert-Equal 'not a git repository root' ((Get-DeliveryState $b $null '' '' $h).Problems -join '|') 'plain folder'
+}
+Test-Case 'delivery: commits with no net change give a warning' {
+    $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' 'add'
+    Invoke-G $e.Repo @('rm', '-q', 'f1.txt'); Invoke-G $e.Repo @('commit', '-q', '-m', 'remove')
+    $s = Get-DS $e
+    Assert-True $s.Ok 'ok'; Assert-Equal 2 @($s.Commits).Count 'commits'; Assert-Equal 0 @($s.Files).Count 'files'
+    Assert-Equal 'no net changes' ($s.Warnings -join '|') 'warning'
+}
 Test-Case 'delivery: nothing to deliver' {
     $e = New-DeliveryEnv; $s = Get-DS $e
     Assert-True (-not $s.Ok) 'not ok'; Assert-Equal 'nothing to deliver' ($s.Problems -join '|') 'problem'

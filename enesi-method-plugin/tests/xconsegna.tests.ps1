@@ -6,14 +6,14 @@ Test-Case 'consegna: Delivery writes reviewer files in DiffDir and prints a comp
     Add-Commit $e.Repo 'f1.txt' 'one' "first`n`nbody secret-ish line"; Add-Commit $e.Repo 'composer.lock' '{}' 'lock'
     $s = Get-DS $e; $w = Write-DeliveryFiles $s; $c = Get-DeliveryCompact $s $w
     $json = ConvertTo-Json -InputObject $c -Depth 4
-    $names = 'commits.txt,files.txt,skipped.txt,mappa.txt,stato.json'
+    $names = 'commits.txt,files.txt,skipped.txt,mappa.txt'
     Assert-Equal $names ($w -join ',') 'names'
     foreach ($n in $w) { Assert-True (Test-Path (Join-Path $e.Out $n)) "file $n" }
     $bytes = [IO.File]::ReadAllBytes((Join-Path $e.Out 'commits.txt')); Assert-True ($bytes[0] -ne 0xEF) 'no BOM'
     Assert-True ([IO.File]::ReadAllText((Join-Path $e.Out 'commits.txt')) -like '*body secret-ish line*') 'body in file'
     Assert-True ([IO.File]::ReadAllText((Join-Path $e.Out 'skipped.txt')) -like "composer.lock`tlock file*") 'skipped'
     Assert-True ([IO.File]::ReadAllText((Join-Path $e.Out 'mappa.txt')) -match "f1\.txt`t0001-f1\.txt\.diff") 'map'
-    Assert-Equal 'f1.txt' (([IO.File]::ReadAllText((Join-Path $e.Out 'stato.json')) | ConvertFrom-Json).Files | Where-Object { $_ -eq 'f1.txt' }) 'state'
+    Assert-True (-not (Test-Path (Join-Path $e.Out 'stato.json'))) 'no state file'
     Assert-True ($json -notlike '*secret-ish*' -and $json -notmatch '"Files":\s*\[' -and $json -notlike '*"Body"*' -and $json -notlike '*"Author"*') 'compact'
     Assert-Equal 2 $c.Counts.Commits 'count'; Assert-Equal 1 $c.Counts.Skipped 'skipped count'
     Assert-True ($json -match '"Subjects":\s*\[') 'subjects array'

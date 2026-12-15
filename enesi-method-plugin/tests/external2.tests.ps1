@@ -47,6 +47,33 @@ Test-Case 'external2: timeout returns partial output and kills the grandchild' {
     } finally { Remove-Item -Recurse -Force $d -ErrorAction SilentlyContinue }
 }
 
+Test-Case 'external2: extra environment variables reach the child' {
+    $d = New-TempDir
+    try {
+        $f = New-FakeChild $d 'env' @('echo "v=$ENESI_PROBE_VAR"') @('@echo off', 'echo v=%ENESI_PROBE_VAR%')
+        $r = Invoke-External $f @() '' 10 @{ ENESI_PROBE_VAR = 'x y' }
+        $r0 = Invoke-External $f @() '' 10
+    } finally { Remove-Item -Recurse -Force $d }
+    Assert-True ($r.Stdout -like '*v=x y*') "with [$($r.Stdout)]"; Assert-True ($r0.Stdout -notlike '*x y*') "without [$($r0.Stdout)]"
+}
+
+if ((Get-CurrentOs) -ne 'windows') {
+Test-Case 'external2: timeout kills a grandchild that ignores TERM' {
+    $d = New-TempDir
+    try {
+        $pidFile = Join-Path $d 'pid.txt'
+        $f = New-FakeChild $d 'stubborn' @("sh -c 'trap `"`" TERM; echo `$`$ > `"$pidFile`"; while :; do sleep 1; done' &", 'wait') @()
+        $r = Invoke-External $f @() '' 3
+        Assert-True $r.TimedOut 'TimedOut'; Assert-True (Test-Path -LiteralPath $pidFile) 'grandchild never started'
+        $gp = [int]([IO.File]::ReadAllText($pidFile).Trim())
+        $alive = $true
+        for ($i = 0; $i -lt 10 -and $alive; $i++) { $alive = [bool](Get-Process -Id $gp -ErrorAction SilentlyContinue); if ($alive) { Start-Sleep -Milliseconds 200 } }
+        if ($alive) { Stop-Process -Id $gp -Force -ErrorAction SilentlyContinue }
+        Assert-True (-not $alive) 'grandchild still alive'
+    } finally { Remove-Item -Recurse -Force $d -ErrorAction SilentlyContinue }
+}
+}
+
 function Test-Timeout($t) {
     $e = [pscustomobject]@{ cmd = @('{php}', 'a'); cwd = '.'; required = $false; timeout = $t }
     @(Test-EnesiProfile (New-Profile @{ verify = [pscustomobject]@{ test = $e } }))
