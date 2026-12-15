@@ -500,6 +500,7 @@ function Get-RootKey([string]$root) {
 function Read-LocalObject([string]$path) {
     try {
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $null }
+        if ([IO.File]::ReadAllText($path).Trim().Length -eq 0) { return [pscustomobject]@{} }   # 0-byte file after an interrupted write
         # ReadAllText decodes UTF-8 by default; Get-Content in 5.1 would read BOM-less UTF-8 as ANSI and garble non-ASCII paths.
         $o = [IO.File]::ReadAllText($path).TrimStart([char]0xFEFF) | ConvertFrom-Json -ErrorAction Stop
         if ($o -is [pscustomobject]) { return $o }
@@ -560,19 +561,44 @@ function Resolve-ToolPath([string]$tool, [string]$root, [string]$claudeHome) {
     return $tool
 }
 
-# Per-developer secrets in locale.json, projects["<root>"].<name>; never in the repository.
-function Save-LocalSecret([string]$root, [string]$claudeHome, [string]$name, $value) {
-    $dir = Join-Path $claudeHome 'enesi-method'
-    New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    $path = Join-Path $dir 'locale.json'
+# Per-developer secrets in secrets.json (never locale.json, which Claude reads), projects["<root>"].<name>; never in the repository.
+function Get-LocalFileObject([string]$path) {
     $o = Read-LocalObject $path
     if ($null -eq $o) {
-        if (Test-Path -LiteralPath $path -PathType Leaf) { throw "cannot read $path : fix it first" }   # never drop the tool paths
+        if (Test-Path -LiteralPath $path -PathType Leaf) { throw "cannot read $path : fix it first" }   # never drop existing data
         $o = [pscustomobject]@{}
     }
+    return $o
+}
+function Get-ProjectsObject($o, [string]$path) {
     $projects = Get-ProfileProp $o 'projects'
     if ($null -eq $projects) { $projects = [pscustomobject]@{}; $o | Add-Member -NotePropertyName projects -NotePropertyValue $projects -Force }
     elseif ($projects -isnot [System.Management.Automation.PSCustomObject]) { throw "$path : projects is not an object" }
+    return $projects
+}
+function Write-LocalJson([string]$path, $o) {
+    [IO.File]::WriteAllText($path, ((ConvertTo-Json -InputObject $o -Depth 8) + "`n"), (New-Object Text.UTF8Encoding $false))
+}
+function Save-LocalSecret([string]$root, [string]$claudeHome, [string]$name, $value) {
+    $dir = Join-Path $claudeHome 'enesi-method'
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $path = Join-Path $dir 'secrets.json'
+    $locPath = Join-Path $dir 'locale.json'
+    $o = Get-LocalFileObject $path
+    $projects = Get-ProjectsObject $o $path
+    $loc = $null; $moved = $false
+    if (Test-Path -LiteralPath $locPath -PathType Leaf) {   # legacy: a deck entry in locale.json moves here
+        $loc = Get-LocalFileObject $locPath
+        $lp = Get-ProfileProp $loc 'projects'
+        if ($lp -is [System.Management.Automation.PSCustomObject]) {
+            foreach ($p in @($lp.PSObject.Properties)) {
+                if ($p.Value -is [System.Management.Automation.PSCustomObject] -and $p.Value.PSObject.Properties['deck']) {
+                    if ($null -eq (Find-RootValue $projects $p.Name)) { $projects | Add-Member -NotePropertyName (Get-RootKey $p.Name) -NotePropertyValue ([pscustomobject]@{ deck = $p.Value.deck }) -Force }
+                    $p.Value.PSObject.Properties.Remove('deck'); $moved = $true
+                }
+            }
+        }
+    }
     $proj = Find-RootValue $projects $root
     if ($null -eq $proj) { $proj = [pscustomobject]@{}; $projects | Add-Member -NotePropertyName (Get-RootKey $root) -NotePropertyValue $proj -Force }
     elseif ($proj -isnot [System.Management.Automation.PSCustomObject]) { throw "$path : the entry for this root is not an object" }
@@ -582,10 +608,11 @@ function Save-LocalSecret([string]$root, [string]$claudeHome, [string]$name, $va
         $r = Invoke-External 'chmod' @('600', $path) '' 10
         if ($r.ExitCode -ne 0) { throw "cannot set mode 600 on $path" }
     }
-    [IO.File]::WriteAllText($path, ((ConvertTo-Json -InputObject $o -Depth 8) + "`n"), (New-Object Text.UTF8Encoding $false))
+    Write-LocalJson $path $o
+    if ($moved) { Write-LocalJson $locPath $loc }   # only after secrets.json is safely written
 }
 
 function Get-LocalSecret([string]$root, [string]$claudeHome, [string]$name) {
-    try { return (Get-ProfileProp (Find-RootValue (Get-ProfileProp (Read-LocalObject (Join-Path $claudeHome 'enesi-method/locale.json')) 'projects') $root) $name) }
+    try { return (Get-ProfileProp (Find-RootValue (Get-ProfileProp (Read-LocalObject (Join-Path $claudeHome 'enesi-method/secrets.json')) 'projects') $root) $name) }
     catch { return $null }
 }

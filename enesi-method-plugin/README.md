@@ -68,7 +68,8 @@ Cosa fa, chiedendo conferma prima di ogni installazione o modifica:
 | `CLAUDE.md`, `.claude/skills/` di Boost, `private/config/boost.php` | root / `private/` | sì |
 | `.mcp.json` | root del progetto | no, se contiene percorsi della macchina |
 | `approvati.json` | `~/.claude/enesi-method/` | no |
-| `locale.json` (anche le credenziali Deck) | `~/.claude/enesi-method/` | no |
+| `locale.json` (percorsi degli eseguibili) | `~/.claude/enesi-method/` | no |
+| `secrets.json` (credenziali Deck, modalità 600 su Mac/Linux) | `~/.claude/enesi-method/` | no |
 
 ### Profilo di progetto
 
@@ -91,6 +92,10 @@ I segnaposto `{php}`, `{composer}`, `{node}`, `{npm}` si risolvono sulla macchin
 
 Risoluzione: progetto, poi globale, poi il nome nudo dal PATH.
 
+### `secrets.json`
+
+`~/.claude/enesi-method/secrets.json`, mai nel repository, in modalità 600 su Mac/Linux: `{ "projects": { "<root>": { "deck": { "user": "...", "app_password": "..." } } } }`. Lo scrive solo lo sviluppatore, nel suo terminale, con `check.ps1 -Mode Secret` lanciato dalla root del progetto (JSON da stdin, mai stampato); Claude non lo legge, non lo modifica e non lancia mai quel comando. Una password incollata in chat è esposta: va rigenerata in Nextcloud. Un eventuale `deck` rimasto in `locale.json` viene spostato da `-Mode Secret`.
+
 ### Riconferma del profilo
 
 Il profilo è committato, quindi chiunque faccia push potrebbe cambiarne i comandi. A fine onboarding lo script salva l'impronta SHA-256 del profilo in `~/.claude/enesi-method/approvati.json` (chiave = percorso della root); l'impronta ignora i caratteri CR, così un checkout con fine riga CRLF (git su Windows) non revoca l'approvazione, e un profilo con lo stesso contenuto non viene riscritto. All'avvio, se il profilo non è approvato su questa macchina, Claude riceve l'avviso. Prima di eseguire i comandi del profilo (fase 2b, consegna) l'impronta viene ricontrollata: se il profilo è cambiato non si esegue nulla finché lo sviluppatore non lo riconferma. Per riconfermare, rilanciare `/enesi-method:onboarding`.
@@ -99,7 +104,7 @@ Il profilo è committato, quindi chiunque faccia push potrebbe cambiarne i coman
 
 ## Strumento di tracciamento
 
-Facoltativo, chiesto durante l'onboarding (dopo il profilo). Supportati **Jira**, **Trello**, **GitHub Issues/Projects** e **Nextcloud Deck**. Prima di collegare si verifica l'accesso: Jira con la CLI **TWG** consigliata (risparmio di token; se manca, Claude mostra l'installazione ufficiale e il login, che lancia lo sviluppatore) oppure, a scelta dello sviluppatore, con il connettore MCP Atlassian, Trello con il connettore Trello di Claude, GitHub con `gh` (il remote `origin` suggerisce il repository), Deck con l'API REST ufficiale di Deck (consigliata: `<ref>/index.php/apps/deck/api/v1.0`, header `OCS-APIRequest: true`, utente e **password per le app** di Nextcloud) oppure, a scelta dello sviluppatore, il server MCP della community `nextcloud-mcp-server` (via `uvx`). Progetto e board si scelgono sempre da elenchi reali letti dallo strumento (progetti e board Jira, board Trello, Project GitHub, board Deck con le loro colonne), mai a caso. Se la verifica fallisce non si collega nulla. Il profilo salva la chiave opzionale `tracker` (`type` = `jira`, `trello`, `github` o `deck`; `ref`, per Deck l'URL base `https://` di Nextcloud; `board` opzionale; `url`; `states.start`, `states.delivered`; mai credenziali), condivisa col team; ogni sviluppatore usa le proprie credenziali, e sul clone la strada "configura questa macchina" ne verifica l'accesso. Le credenziali Deck stanno solo nel `locale.json` dello sviluppatore (`projects["<root>"].deck = { user, app_password }`), salvate con `-Mode Secret` (stdin, mai stampate; su Mac file in modalità 600). Per ora il tracker è solo collegato: commenti e cambi di stato sui ticket arriveranno nella fase 2b.
+Facoltativo, chiesto durante l'onboarding (dopo il profilo). Supportati **Jira**, **Trello**, **GitHub Issues/Projects** e **Nextcloud Deck**. Prima di collegare si verifica l'accesso: Jira con la CLI **TWG** consigliata (risparmio di token; se manca, Claude mostra l'installazione ufficiale e il login, che lancia lo sviluppatore) oppure, a scelta dello sviluppatore, con il connettore MCP Atlassian, Trello con il connettore Trello di Claude, GitHub con `gh` (il remote `origin` suggerisce il repository), Deck con l'API REST ufficiale di Deck (consigliata: `<ref>/index.php/apps/deck/api/v1.0`, header `OCS-APIRequest: true`, utente e **password per le app** di Nextcloud) oppure, a scelta dello sviluppatore, il server MCP della community `nextcloud-mcp-server` (via `uvx`). Progetto e board si scelgono sempre da elenchi reali letti dallo strumento (progetti e board Jira, board Trello, Project GitHub, board Deck con le loro colonne), mai a caso. Se la verifica fallisce non si collega nulla. Il profilo salva la chiave opzionale `tracker` (`type` = `jira`, `trello`, `github` o `deck`; `ref`, per Deck l'URL base `https://` di Nextcloud; `board` opzionale; `url`; `states.start`, `states.delivered`; mai credenziali), condivisa col team; ogni sviluppatore usa le proprie credenziali, e sul clone la strada "configura questa macchina" ne verifica l'accesso. Le credenziali Deck stanno solo nel `secrets.json` dello sviluppatore (`projects["<root>"].deck = { user, app_password }`), salvate da lui con `-Mode Secret` nel suo terminale (stdin, mai stampate; su Mac/Linux file in modalità 600); Claude non lo legge mai. Per ora il tracker è solo collegato: commenti e cambi di stato sui ticket arriveranno nella fase 2b.
 
 ## Cosa blocca e cosa no
 
@@ -119,7 +124,7 @@ Tre hook, tutti con `"shell": "powershell"`:
 ## Costo e permessi
 
 - **Costo del gate**: PowerShell parte a ogni chiamata `Skill`/`Agent` (circa 0,3 s su Mac, 0,8-1 s in una VM Windows; circa 1,2 s su Mac e 1,7 s su Windows per le chiamate del metodo, che eseguono anche il controllo completo).
-- **Windows**: al primo `/enesi-method:check` e al primo lancio dello script durante l'onboarding (`-Mode Detect`, `-Mode Profile`, `-Mode Secret`) Claude Code chiede di approvare il comando PowerShell: scegli "always allow" per quel comando.
+- **Windows**: al primo `/enesi-method:check` e al primo lancio dello script durante l'onboarding (`-Mode Detect`, `-Mode Profile`) Claude Code chiede di approvare il comando PowerShell: scegli "always allow" per quel comando.
 
 ## Limiti e modello di minaccia
 
