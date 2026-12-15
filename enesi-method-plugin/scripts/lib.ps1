@@ -728,7 +728,10 @@ function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir,
     if ($problems.Count -gt 0) { return (& $done) }
 
     if ((& $lines (& $must (& $git @('remote')) 'remote')).Count -gt 0) {
-        $f = & $git @('-c', 'credential.interactive=never', 'fetch', '--no-recurse-submodules') 120 @{ GIT_TERMINAL_PROMPT = '0'; GIT_SSH_COMMAND = 'ssh -o BatchMode=yes' }
+        $fenv = @{ GIT_TERMINAL_PROMPT = '0' }
+        # BatchMode only when the developer has no ssh setup of their own (it would override core.sshCommand/GIT_SSH).
+        if (-not $env:GIT_SSH_COMMAND -and -not $env:GIT_SSH -and (& $git @('config', '--get', 'core.sshCommand')).ExitCode -eq 1) { $fenv['GIT_SSH_COMMAND'] = 'ssh -o BatchMode=yes' }
+        $f = & $git @('-c', 'credential.interactive=never', 'fetch', '--no-recurse-submodules') 120 $fenv
         if ($f.TimedOut -or $f.ExitCode -ne 0) { $warnings.Add('git fetch failed: working with local state') }
     }
     # rev-list HEAD --not --remotes returns the whole history when no remote ref exists: detect that first.

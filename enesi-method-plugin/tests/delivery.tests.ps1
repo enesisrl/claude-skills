@@ -83,6 +83,15 @@ Test-Case 'delivery: a failing git call throws instead of reading as clean' {
     $t = $false; try { $null = Get-DeliveryState $e.Repo $bad $e.Out '' $e.Home } catch { $t = $true }
     Assert-True $t 'throws'
 }
+Test-Case 'delivery: fetch keeps the developer ssh command' {
+    $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' 'f1'
+    Invoke-G $e.Repo @('config', 'core.sshCommand', 'ssh -i /dev/null')
+    $seen = New-Object System.Collections.Generic.List[object]
+    $cap = { param($f, $a, $w, $t, $v) $seen.Add([pscustomobject]@{ A = ($a -join ' '); V = $v }); Invoke-External $f $a $w $t $v }.GetNewClosure()
+    $null = Get-DeliveryState $e.Repo $cap $e.Out '' $e.Home
+    $fe = @($seen | Where-Object { $_.A -like '* fetch *' })
+    Assert-Equal '0' $fe[0].V['GIT_TERMINAL_PROMPT'] 'prompt off'; Assert-True (-not $fe[0].V.ContainsKey('GIT_SSH_COMMAND')) 'no override'
+}
 Test-Case 'delivery: fetch runs with a no-prompt environment, other calls without' {
     $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' 'f1'
     $seen = New-Object System.Collections.Generic.List[object]
