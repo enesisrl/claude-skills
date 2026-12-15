@@ -299,3 +299,71 @@ function Get-SiteInfo([string]$root) {
         Candidates = [pscustomobject]$cand; Warnings = [string[]]$warn.ToArray()
     }
 }
+
+function Get-ProfileProp($o, [string]$name) {
+    $v = $null
+    if ($o -is [System.Collections.IDictionary]) { if ($o.Contains($name)) { $v = $o[$name] } }
+    elseif ($null -ne $o -and $o.PSObject.Properties[$name]) { $v = $o.PSObject.Properties[$name].Value }
+    if ($v -is [array]) { return ,$v }   # keep empty/one-element arrays from unrolling
+    return $v
+}
+function Get-ProfileKeys($o) {
+    if ($o -is [System.Collections.IDictionary]) { return @($o.Keys) }
+    if ($null -ne $o) { return @($o.PSObject.Properties | ForEach-Object { $_.Name }) }
+    return @()
+}
+
+# Relative, inside the root: no '..' segment, no absolute/drive/UNC/home path.
+function Test-RelativeInside($p) {
+    if ($p -isnot [string] -or $p.Length -eq 0) { return $false }
+    if ($p -match '^[\\/~]' -or $p -match '^[A-Za-z]:') { return $false }
+    return (@($p -split '[\\/]') -cnotcontains '..')
+}
+
+function Test-EnesiProfile($profile) {
+    $pr = New-Object System.Collections.Generic.List[string]
+    if ($null -eq $profile) { return [string[]]@('profile is empty') }
+    if ((Get-ProfileProp $profile 'schema') -ne 1) { $pr.Add('schema must be 1') }
+    if (@('master-laravel', 'laravel', 'master-legacy', 'other') -cnotcontains (Get-ProfileProp $profile 'stack')) { $pr.Add('stack must be one of master-laravel, laravel, master-legacy, other') }
+    if (-not (Test-RelativeInside (Get-ProfileProp $profile 'root_app'))) { $pr.Add('root_app must be a relative path inside the project root (no .. segments)') }
+    $verify = Get-ProfileProp $profile 'verify'
+    foreach ($k in (Get-ProfileKeys $verify)) {
+        if (@('test', 'format', 'static', 'build', 'audit') -cnotcontains $k) { $pr.Add("verify.$k : unknown check"); continue }
+        $e = Get-ProfileProp $verify $k
+        if ($null -eq $e) { continue }
+        $cmd = Get-ProfileProp $e 'cmd'
+        $req = Get-ProfileProp $e 'required'
+        if ($req -isnot [bool]) { $pr.Add("verify.$k : required must be true or false") }
+        if ($null -eq $cmd) { if ($req -eq $true) { $pr.Add("verify.$k : required but has no command") }; continue }
+        if ($cmd -isnot [array] -or $cmd.Count -eq 0) { $pr.Add("verify.$k : cmd must be a non-empty array of strings"); continue }
+        for ($i = 0; $i -lt $cmd.Count; $i++) {
+            $a = $cmd[$i]
+            if ($a -isnot [string] -or $a.Length -eq 0) { $pr.Add("verify.$k : cmd[$i] must be a non-empty string"); continue }
+            if ($i -eq 0 -and $a -cmatch '^\{(php|composer|node|npm)\}$') { continue }
+            if ($a -match '\{[^{}]*\}') { $pr.Add("verify.$k : cmd[$i] has a placeholder token; only {php}, {composer}, {node}, {npm} are allowed, as the first element") }
+        }
+        if (-not (Test-RelativeInside (Get-ProfileProp $e 'cwd'))) { $pr.Add("verify.$k : cwd must be a relative path inside the project root (no .. segments)") }
+    }
+    return [string[]]$pr.ToArray()
+}
+
+function Write-EnesiProfile([string]$root, $profile) {
+    $problems = @(Test-EnesiProfile $profile)
+    if ($problems.Count -gt 0) { throw ("invalid profile: " + ($problems -join '; ')) }
+    $v = [ordered]@{}
+    foreach ($k in 'test', 'format', 'static', 'build', 'audit') {
+        $e = Get-ProfileProp (Get-ProfileProp $profile 'verify') $k
+        if ($null -eq $e) { $v[$k] = $null; continue }
+        $c = Get-ProfileProp $e 'cmd'
+        $v[$k] = if ($null -eq $c) { $null } else { [ordered]@{ cmd = [string[]]@($c); cwd = [string](Get-ProfileProp $e 'cwd'); required = [bool](Get-ProfileProp $e 'required') } }
+    }
+    $out = [ordered]@{
+        schema = 1; stack = [string](Get-ProfileProp $profile 'stack'); root_app = [string](Get-ProfileProp $profile 'root_app')
+        verify = $v; onboarded_with = [string](Get-ProfileProp $profile 'onboarded_with')
+    }
+    $dir = Join-Path $root '.enesi'
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $path = Join-Path $dir 'progetto.json'
+    [IO.File]::WriteAllText($path, ((ConvertTo-Json -InputObject $out -Depth 8) + "`n"), (New-Object Text.UTF8Encoding $false))
+    return $path
+}
