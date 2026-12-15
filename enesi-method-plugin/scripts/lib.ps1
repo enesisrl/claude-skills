@@ -25,3 +25,20 @@ function Test-PluginRule([object[]]$entries, [string]$id, [string]$min) {
     }
     return [pscustomobject]@{ Ok = ($problems.Count -eq 0); Problems = [string[]]$problems.ToArray() }
 }
+
+function Get-GateTarget([string]$hookInputJson, [string[]]$prefixes, [string[]]$exempt) {
+    $res = { param($m, $n, $w) [pscustomobject]@{ IsMethod = $m; Name = $n; Warning = $w } }
+    try { $d = $hookInputJson | ConvertFrom-Json -ErrorAction Stop } catch { return & $res $false '' "hook input is not valid JSON: $($_.Exception.Message)" }
+    if ($null -eq $d) { return & $res $false '' 'hook input is empty' }
+    $name = ''
+    if ($d.hook_event_name -ceq 'PreToolUse' -and $d.tool_input) {
+        if ($d.tool_name -ceq 'Skill') { $name = [string]$d.tool_input.skill }
+        elseif ($d.tool_name -ceq 'Agent') { $name = [string]$d.tool_input.subagent_type }
+    } elseif ($d.hook_event_name -ceq 'UserPromptExpansion') { $name = [string]$d.command_name }
+    $isMethod = $false
+    if ($name) {
+        foreach ($p in $prefixes) { if ($p -and $name.StartsWith($p, [System.StringComparison]::Ordinal)) { $isMethod = $true } }
+        if ($exempt -ccontains $name) { $isMethod = $false }
+    }
+    return & $res $isMethod $name ''
+}
