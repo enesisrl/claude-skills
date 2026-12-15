@@ -42,3 +42,84 @@ function Get-GateTarget([string]$hookInputJson, [string[]]$prefixes, [string[]]$
     }
     return & $res $isMethod $name ''
 }
+
+# ---- Facts collection -------------------------------------------------------
+
+function ConvertTo-ArgString([string[]]$a) {
+    $out = foreach ($x in @($a)) {
+        if ($x -ne '' -and $x -notmatch '[\s"]') { $x; continue }
+        # double the backslashes before a quote or at the end, then escape the quotes
+        '"' + (($x -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
+    }
+    return ($out -join ' ')
+}
+
+# The only place that launches external programs. No 2>&1: it throws under 'Stop' in PS 5.1.
+function Invoke-External([string]$file, [string[]]$arguments, [string]$workingDir, [int]$timeoutSec) {
+    $res = { param($f, $t, $c, $o, $e) [pscustomobject]@{ Found = $f; TimedOut = $t; ExitCode = $c; Stdout = $o; Stderr = $e } }
+    $cmd = Get-Command $file -CommandType Application, ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1
+    $path = ''
+    if ($cmd) { $path = [string]$cmd.Source } elseif (Test-Path -LiteralPath $file -PathType Leaf) { $path = (Resolve-Path -LiteralPath $file).Path }
+    if (-not $path) { return & $res $false $false -1 '' '' }
+    $argStr = ConvertTo-ArgString $arguments
+    if ($path -like '*.ps1') {
+        $exe = (Get-Process -Id $PID).Path
+        $argStr = (ConvertTo-ArgString @('-NoProfile', '-File', $path)) + ' ' + $argStr
+    } elseif ($path -match '\.(cmd|bat)$') {   # untested: needs Windows
+        $exe = 'cmd.exe'; $argStr = '/c "' + (ConvertTo-ArgString @($path)) + ' ' + $argStr + '"'
+    } else { $exe = $path }
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $exe; $psi.Arguments = $argStr
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    if ($workingDir) { $psi.WorkingDirectory = $workingDir }
+    $p = New-Object System.Diagnostics.Process
+    $p.StartInfo = $psi
+    try { $null = $p.Start() } catch { return & $res $false $false -1 '' $_.Exception.Message }
+    $so = $p.StandardOutput.ReadToEndAsync(); $se = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit($timeoutSec * 1000)) {
+        try { $p.Kill() } catch { }
+        return & $res $true $true -1 '' ''
+    }
+    $p.WaitForExit()   # flush the async readers
+    return & $res $true $false $p.ExitCode $so.Result $se.Result
+}
+
+function Get-ClaudeHome() {
+    if ($env:CLAUDE_CONFIG_DIR) { return $env:CLAUDE_CONFIG_DIR }
+    $h = $env:USERPROFILE; if (-not $h) { $h = $HOME }
+    return (Join-Path $h '.claude')
+}
+
+# The native installer puts claude in ~/.local/bin without touching PATH.
+function Resolve-ClaudeExe([string]$homeDir, [string]$name = 'claude') {
+    if (Get-Command $name -CommandType Application, ExternalScript -ErrorAction SilentlyContinue) { return $name }
+    foreach ($n in @("$name.exe", $name)) {
+        $f = Join-Path (Join-Path (Join-Path $homeDir '.local') 'bin') $n
+        if (Test-Path -LiteralPath $f -PathType Leaf) { return $f }
+    }
+    return $name
+}
+
+function Get-PluginEntries([string]$projectDir, [scriptblock]$runner = ${function:Invoke-External}) {
+    $h = $env:USERPROFILE; if (-not $h) { $h = $HOME }
+    $r = & $runner (Resolve-ClaudeExe $h) @('plugin', 'list', '--json') $projectDir 20
+    if (-not $r.Found) { throw 'claude not found' }
+    if ($r.TimedOut) { throw 'claude plugin list timed out' }
+    if ($r.ExitCode -ne 0) { throw "claude plugin list failed (exit $($r.ExitCode)): $($r.Stderr)" }
+    try { $j = $r.Stdout | ConvertFrom-Json -ErrorAction Stop } catch { throw "claude plugin list returned invalid JSON: $($_.Exception.Message)" }
+    return @($j | ForEach-Object { $_ })   # callers wrap in @(): the pipeline unrolls the array
+}
+
+function Test-Graphify([string]$claudeHome, [scriptblock]$runner = ${function:Invoke-External}) {
+    $problems = New-Object System.Collections.Generic.List[string]
+    $warnings = New-Object System.Collections.Generic.List[string]
+    $r = & $runner 'graphify' @('--version') '' 10
+    if (-not $r.Found) { $problems.Add('graphify not found') }
+    elseif ($r.TimedOut) { $problems.Add('graphify --version timed out') }
+    elseif ($r.ExitCode -ne 0) { $problems.Add("graphify --version failed (exit $($r.ExitCode))") }
+    elseif ($r.Stderr -match 'warning: skill is from graphify') { $warnings.Add('graphify skill is out of date: run uv tool upgrade graphifyy') }
+    $skill = Join-Path (Join-Path (Join-Path $claudeHome 'skills') 'graphify') 'SKILL.md'
+    if (-not (Test-Path -LiteralPath $skill -PathType Leaf)) { $problems.Add("graphify skill missing ($skill)") }
+    return [pscustomobject]@{ Ok = ($problems.Count -eq 0); Problems = [string[]]$problems.ToArray(); Warnings = [string[]]$warnings.ToArray() }
+}
