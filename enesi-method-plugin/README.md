@@ -91,6 +91,10 @@ Il profilo è committato, quindi chiunque faccia push potrebbe cambiarne i coman
 
 **Clone di un progetto già onboardato.** Se il profilo c'è già, l'onboarding propone tre strade: *configura questa macchina e riconferma il profilo* (controlla PHP e `locale.json`, il plugin Master, ricrea la voce `laravel-boost` di `.mcp.json` se manca, perché sui Master è in `.gitignore`, e riconferma il profilo committato **invariato**, così le modifiche del team restano), *rifai l'onboarding* o *lascia stare*.
 
+## Strumento di tracciamento
+
+Facoltativo, chiesto durante l'onboarding (dopo il profilo). Supportati **Jira**, **Trello** e **GitHub Issues/Projects**. Prima di collegare si verifica l'accesso: Jira con la CLI **TWG** consigliata (risparmio di token; se manca, Claude mostra l'installazione ufficiale e il login, che lancia lo sviluppatore) oppure, a scelta dello sviluppatore, con il connettore MCP Atlassian, Trello con il connettore Trello di Claude, GitHub con `gh` (il remote `origin` suggerisce il repository). Se la verifica fallisce non si collega nulla. Il profilo salva la chiave opzionale `tracker` (`type`, `ref`, `url`, `states.start`, `states.delivered`; mai credenziali), condivisa col team; ogni sviluppatore usa le proprie credenziali, e sul clone la strada "configura questa macchina" ne verifica l'accesso. Per ora il tracker è solo collegato: commenti e cambi di stato sui ticket arriveranno nella fase 2b.
+
 ## Cosa blocca e cosa no
 
 Tre hook, tutti con `"shell": "powershell"`:

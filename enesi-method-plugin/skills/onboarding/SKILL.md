@@ -3,7 +3,7 @@ name: onboarding
 description: >
   Onboarding di un progetto nel metodo Enesi, sito esistente o nuovo: rileva il tipo di sito con
   lo script, verifica il plugin Master sui Master Laravel, crea o integra CLAUDE.md, installa o
-  porta in root Laravel Boost, scrive il profilo di verifica .enesi/progetto.json e lancia
+  porta in root Laravel Boost, scrive il profilo di verifica .enesi/progetto.json (con l'eventuale strumento di tracciamento Jira, Trello o GitHub) e lancia
   claude-automation-recommender. Usala quando lo sviluppatore chiede l'"onboarding del progetto",
   di "preparare il progetto", di partire da un "nuovo sito" o da un "nuovo progetto Master", o
   quando l'avvio segnala "This project is not onboarded".
@@ -34,14 +34,14 @@ Mac:
 pwsh -NoProfile -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Detect
 ```
 
-`-Mode Detect` è in sola lettura e stampa un JSON: `Stack` (`master-laravel`, `laravel`, `master-legacy`, `other`), `RootApp`, `IsNew`, `HasGit`, `HasProfile`, `LaravelVersion`, `Boost.Installed`, `Boost.RootConfigured`, `Candidates` (`test`, `format`, `static`, `build`, `audit`: ognuno `{cmd, cwd, required}` oppure `null`) e `Warnings`.
+`-Mode Detect` è in sola lettura e stampa un JSON: `Stack` (`master-laravel`, `laravel`, `master-legacy`, `other`), `RootApp`, `IsNew`, `HasGit`, `HasProfile`, `LaravelVersion`, `Boost.Installed`, `Boost.RootConfigured`, `TrackerHint` (`{type,ref}` da `origin` su GitHub, o `null`), `Candidates` (`test`, `format`, `static`, `build`, `audit`: ognuno `{cmd, cwd, required}` oppure `null`) e `Warnings`.
 
 ## Passi
 
 ### 1. Sito nuovo o esistente
 
 Lancia `-Mode Detect`. Se `HasProfile` è `true`, il progetto è già onboardato (tipico di un clone di un collega). Proponi tre strade:
-- **configura questa macchina e riconferma il profilo** (di solito la giusta su un clone): controlla PHP e `locale.json` (passo 2), il plugin Master (passo 3), la voce `laravel-boost` di `.mcp.json` (passo 5, ultimo paragrafo), poi mostra `.enesi/progetto.json` così com'è e, solo dopo un sì esplicito, passalo **invariato** a `-Mode Profile` (passo 6): lo script lo rivalida e registra l'approvazione per questo sviluppatore. Non ricostruirlo dai candidati: perderesti le modifiche del team. Poi riepilogo (passo 8);
+- **configura questa macchina e riconferma il profilo** (di solito la giusta su un clone): controlla PHP e `locale.json` (passo 2), il plugin Master (passo 3), la voce `laravel-boost` di `.mcp.json` (passo 5, ultimo paragrafo), l'accesso al `tracker` già presente nel profilo, se c'è (verifica del passo 7, senza modificare il profilo; se fallisce, spiega cosa manca), poi mostra `.enesi/progetto.json` così com'è e, solo dopo un sì esplicito, passalo **invariato** a `-Mode Profile` (passo 6): lo script lo rivalida e registra l'approvazione per questo sviluppatore. Non ricostruirlo dai candidati: perderesti le modifiche del team. Poi riepilogo (passo 9);
 - **rifai l'onboarding**: tutti i passi; il nuovo profilo sostituirà il vecchio;
 - **lascia stare**: fermati.
 
@@ -148,13 +148,29 @@ Windows (tool PowerShell):
 
 Lo script valida il profilo, scrive `.enesi/progetto.json` e registra l'approvazione per questo sviluppatore (fuori dal repository). Se risponde `invalid profile: ...`, correggi e riprova; non scrivere il file a mano.
 
-### 7. Claude Code Setup
+### 7. Strumento di tracciamento
+
+Chiedi se il progetto è tracciato su Jira, Trello o GitHub Issues/Projects e se lo sviluppatore vuole collegarlo (facoltativo: se no, passa al passo 8). Se c'è un `TrackerHint` in `-Mode Detect` (remote `origin` su GitHub), proponi GitHub con quel `owner/repo`. **Verifica sempre l'accesso prima di collegare**; se la verifica fallisce non si collega nulla: spiega cosa manca e prosegui. Non scrivere mai credenziali nel profilo.
+
+- **Jira**: consigliata la CLI **TWG** (risparmio di token); in alternativa, a scelta dello sviluppatore, il connettore MCP Atlassian (in tal caso verifica leggendo il progetto indicato con il connettore e prosegui). Con TWG leggi la skill `twg-setup` e segui la sua regola: **non lanciare tu** installazione, setup o login, mostra i comandi ufficiali (Mac e Windows) e lascia che li esegua lo sviluppatore (gli installer ufficiali TWG sono un'eccezione approvata dal CTO alla regola "mai `curl | bash`"). Se `twg` manca, mostra l'installazione; poi `TWG_AGENT_DEFAULTS=1 twg doctor` e la lettura del progetto indicato (chiave progetto, es. `PROJ`; vedi la skill `twg-jira`) per elencare gli stati dei workitem.
+- **Trello**: con il connettore Trello di Claude (tool `mcp__claude_ai_Trello__*`, es. `trelloReadBoard`): leggi la board indicata (`ref` = id della board). Gli stati sono le sue liste.
+- **GitHub**: `gh auth status`, poi `gh repo view <owner/repo>` (`ref` = `owner/repo`). Stati: `open`/`closed`, oppure i valori del campo Status di un Project (`gh project list --owner <owner>`) se lo si usa.
+
+Dagli stati realmente letti lo sviluppatore sceglie `start` (lavorazione) e `delivered` (consegna), entrambi facoltativi. Componi `tracker`, mostralo e, dopo la conferma, rilancia `-Mode Profile` col profilo del passo 6 più la chiave:
+
+```json
+"tracker": { "type": "jira", "ref": "PROJ", "url": "https://...", "states": { "start": "In Progress", "delivered": "Done" } }
+```
+
+`url` e `states` sono opzionali. Qui si collega e basta: commenti e cambi di stato sui ticket arriveranno in una fase successiva.
+
+### 8. Claude Code Setup
 
 Esegui `/claude-code-setup:claude-automation-recommender` sul progetto e riporta le automazioni proposte. Applicarle è una scelta dello sviluppatore, una per una, con conferma.
 
-### 8. Riepilogo
+### 9. Riepilogo
 
 Elenca:
-- cosa è stato fatto (tipo di sito, `CLAUDE.md`, Boost, profilo, `locale.json`);
+- cosa è stato fatto (tipo di sito, `CLAUDE.md`, Boost, profilo, tracker, `locale.json`);
 - cosa resta (es. Boost saltato e perché, plugin Master da installare, `master-upgrade` consigliato, automazioni non applicate);
 - i file da committare: `.enesi/progetto.json`, `CLAUDE.md`, `.gitignore`, `private/composer.json` e `composer.lock`, `private/config/boost.php`, `.claude/skills/` di Boost. Non `.mcp.json` se contiene percorsi della macchina, mai `locale.json`.

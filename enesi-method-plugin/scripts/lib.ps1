@@ -271,7 +271,7 @@ function Get-SiteInfo([string]$root) {
         $warn.Add("root not found: $root")
         return [pscustomobject]@{ Stack = 'other'; RootApp = '.'; IsNew = $false; HasGit = $false; HasProfile = $false; LaravelVersion = $null
             Boost = [pscustomobject]@{ Installed = $false; RootConfigured = $false }
-            Candidates = [pscustomobject]@{ test = $null; format = $null; static = $null; build = $null; audit = $null }; Warnings = [string[]]$warn.ToArray() }
+            Candidates = [pscustomobject]@{ test = $null; format = $null; static = $null; build = $null; audit = $null }; TrackerHint = $null; Warnings = [string[]]$warn.ToArray() }
     }
     $has = { param($rel) Test-Path -LiteralPath (Join-Path $root $rel) }
     $stack = 'other'; $app = '.'
@@ -319,7 +319,17 @@ function Get-SiteInfo([string]$root) {
             if ($f.Name -like '*.php' -or @('package.json', 'composer.json', 'artisan') -ccontains $f.Name) { $isNew = $false }
         }
     }
+    # origin on github.com (https or ssh) suggests a GitHub tracker; null otherwise
+    $hint = $null
+    $gc = Join-Path $root '.git/config'
+    if (Test-Path -LiteralPath $gc -PathType Leaf) {
+        $m = [regex]::Match([IO.File]::ReadAllText($gc), '(?ms)^\[remote "origin"\][^\[]*?^\s*url\s*=\s*(\S+)')
+        if ($m.Success -and $m.Groups[1].Value -match '^(?:https?://|ssh://git@|git@)github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$') {
+            $hint = [pscustomobject]@{ type = 'github'; ref = $Matches[1] }
+        }
+    }
     return [pscustomobject]@{
+        TrackerHint = $hint
         Stack = $stack; RootApp = $app; IsNew = $isNew
         HasGit = (& $has '.git'); HasProfile = (& $has '.enesi/progetto.json')
         LaravelVersion = (Get-LaravelVersion $appDir); Boost = $boost
@@ -371,6 +381,19 @@ function Test-EnesiProfile($profile) {
         }
         if (-not (Test-RelativeInside (Get-ProfileProp $e 'cwd'))) { $pr.Add("verify.$k : cwd must be a relative path inside the project root (no .. segments)") }
     }
+    $tr = Get-ProfileProp $profile 'tracker'
+    if ($null -ne $tr) {
+        if (@('jira', 'trello', 'github') -cnotcontains (Get-ProfileProp $tr 'type')) { $pr.Add('tracker.type must be one of jira, trello, github') }
+        $ref = Get-ProfileProp $tr 'ref'
+        if ($ref -isnot [string] -or $ref.Length -eq 0) { $pr.Add('tracker.ref must be a non-empty string') }
+        $url = Get-ProfileProp $tr 'url'
+        if ($null -ne $url -and $url -isnot [string]) { $pr.Add('tracker.url must be a string') }
+        $st = Get-ProfileProp $tr 'states'
+        foreach ($k in 'start', 'delivered') {
+            $sv = Get-ProfileProp $st $k
+            if ($null -ne $sv -and $sv -isnot [string]) { $pr.Add("tracker.states.$k must be a string") }
+        }
+    }
     return [string[]]$pr.ToArray()
 }
 
@@ -386,8 +409,21 @@ function Write-EnesiProfile([string]$root, $profile) {
     }
     $out = [ordered]@{
         schema = 1; stack = [string](Get-ProfileProp $profile 'stack'); root_app = [string](Get-ProfileProp $profile 'root_app')
-        verify = $v; onboarded_with = [string](Get-ProfileProp $profile 'onboarded_with')
+        verify = $v
     }
+    $tr = Get-ProfileProp $profile 'tracker'
+    if ($null -ne $tr) {
+        $t = [ordered]@{ type = [string](Get-ProfileProp $tr 'type'); ref = [string](Get-ProfileProp $tr 'ref') }
+        $u = Get-ProfileProp $tr 'url'; if ($null -ne $u) { $t['url'] = [string]$u }
+        $st = Get-ProfileProp $tr 'states'
+        if ($null -ne $st) {
+            $s2 = [ordered]@{}
+            foreach ($k in 'start', 'delivered') { $sv = Get-ProfileProp $st $k; if ($null -ne $sv) { $s2[$k] = [string]$sv } }
+            $t['states'] = $s2
+        }
+        $out['tracker'] = $t
+    }
+    $out['onboarded_with'] = [string](Get-ProfileProp $profile 'onboarded_with')
     $dir = Join-Path $root '.enesi'
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $path = Join-Path $dir 'progetto.json'
