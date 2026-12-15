@@ -43,6 +43,22 @@
       "enesi-method:check"
     ]
   },
+  "conditional": [
+    {
+      "id": "master-laravel-enesi-plugin@enesi-master",
+      "min": "1.4.0",
+      "when_stack": "master-laravel",
+      "not_for": [
+        "enesi-method:onboarding"
+      ],
+      "install": {
+        "all": [
+          "git clone https://github.com/enesisrl/master-laravel-claude-plugin",
+          "then run install.ps1 (Windows) or install.sh (Mac) from that folder"
+        ]
+      }
+    }
+  ],
   "recommended": [
     {
       "name": "ponytail",

@@ -160,7 +160,7 @@ function Test-RecommendedPresent($item, [object[]]$entries, [string]$claudeHome,
 function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDir,
         [scriptblock]$runner = ${function:Invoke-External}, [string]$claudeHome = (Get-ClaudeHome), [string]$os = (Get-CurrentOs)) {
     $res = { param($c, $o, $e) [pscustomobject]@{ ExitCode = $c; Stdout = $o; Stderr = $e } }
-    $req = Get-Content -Raw -LiteralPath (Join-Path (Split-Path -Parent $script:LibDir) 'requirements.json') | ConvertFrom-Json
+    $req = [IO.File]::ReadAllText((Join-Path (Split-Path -Parent $script:LibDir) 'requirements.json')).TrimStart([char]0xFEFF) | ConvertFrom-Json
     $nl = "`n"
     $target = $null
     if ($mode -eq 'Gate') {
@@ -181,6 +181,19 @@ function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDi
                 if (-not $t.Ok) { foreach ($x in $t.Problems) { $problems.Add($x) }; foreach ($c in (Get-InstallCommands $p.install $os)) { $cmds.Add($c) } }
             }
         }
+        # Conditional rules: stack from the approved-shape profile if valid, else from detection.
+        $site = Get-SiteInfo $projectDir
+        $stack = $site.Stack
+        $pf = Read-JsonFile (Join-Path $projectDir '.enesi/progetto.json') (New-Object System.Collections.Generic.List[string])
+        if ($pf -and @(Test-EnesiProfile $pf).Count -eq 0) { $stack = [string]$pf.stack }
+        if ($problems.Count -eq 0) {
+            foreach ($c in @($req.conditional)) {
+                if (-not $c -or $c.when_stack -cne $stack) { continue }
+                if ($target -and @($c.not_for) -ccontains $target.Name) { continue }
+                $t = Test-PluginRule $entries $c.id $c.min
+                if (-not $t.Ok) { foreach ($x in $t.Problems) { $problems.Add($x) }; foreach ($x in (Get-InstallCommands $c.install $os)) { $cmds.Add($x) } }
+            }
+        }
         $g = Test-Graphify $claudeHome $runner
         if (-not $g.Ok) { foreach ($x in $g.Problems) { $problems.Add($x) }; foreach ($c in (Get-InstallCommands $req.graphify.install $os)) { $cmds.Add($c) } }
         foreach ($x in $g.Warnings) { $warnings.Add($x) }
@@ -199,6 +212,7 @@ function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDi
         if ($mode -eq 'Hook') {
             if ($listFailed) { $lines.Add('Run /enesi-method:check for details.') }
             $out = ''; if (-not $ok) { $out = ($lines -join $nl) + $nl }
+            if ($site.HasGit -and -not $site.HasProfile) { $out += 'This project is not onboarded: run /enesi-method:onboarding.' + $nl }
             return & $res 0 $out ''
         }
         if ($mode -eq 'Gate') {
@@ -235,7 +249,7 @@ function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDi
 # Returns the parsed JSON, or $null (with a warning added) when missing/invalid. BOM tolerated.
 function Read-JsonFile([string]$path, $warnings) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $null }
-    try { return ((Get-Content -LiteralPath $path -Raw -ErrorAction Stop).TrimStart([char]0xFEFF) | ConvertFrom-Json -ErrorAction Stop) }
+    try { return ([IO.File]::ReadAllText($path).TrimStart([char]0xFEFF) | ConvertFrom-Json -ErrorAction Stop) }
     catch { $warnings.Add("cannot read $path : $($_.Exception.Message)"); return $null }
 }
 
@@ -243,7 +257,7 @@ function Read-JsonFile([string]$path, $warnings) {
 function Read-LockText([string]$appDir) {
     $p = Join-Path $appDir 'composer.lock'
     if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { return '' }
-    try { return (Get-Content -LiteralPath $p -Raw -ErrorAction Stop) } catch { return '' }
+    try { return [IO.File]::ReadAllText($p) } catch { return '' }
 }
 
 function Get-LaravelVersion([string]$appDir) {
@@ -293,7 +307,7 @@ function Get-SiteInfo([string]$root) {
     $boost.Installed = ((Read-LockText $appDir) -match '"name":\s*"laravel/boost"')
     $bp = Join-Path $appDir 'config/boost.php'
     if (Test-Path -LiteralPath $bp -PathType Leaf) {
-        $txt = Get-Content -LiteralPath $bp -Raw
+        $txt = [IO.File]::ReadAllText($bp)
         # Boost appends skills_path to private/, so only the relative '../.claude/skills' is right
         $boost.RootConfigured = (([regex]::Matches($txt, 'dirname\(base_path\(\)\)').Count -ge 2) -and ($txt -match "skills_path'\s*=>\s*['""]\.\./\.claude/skills"))
     }
