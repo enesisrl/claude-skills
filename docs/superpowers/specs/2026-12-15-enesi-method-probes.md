@@ -217,3 +217,80 @@ Latenza (gate, campioni; `powershell.exe -NoProfile` / `pwsh`, misurata direttam
 - Rumore preesistente sulla VM (non del plugin): hook SessionEnd bash di `caveman` eseguito da PowerShell -> ParserError su `||` su stderr (gia' in "Residui sulla VM").
 - Matcher `^enesi-method:` di `UserPromptExpansion`: verificato funzionante, nessun debug log necessario.
 - Pulizia: copie scratch rimosse (Mac e `%USERPROFILE%\e2e`), zip e script messi in `C:\ProgramData\enesiprobe\` rimossi.
+
+## Sonde fase 2a
+
+Data 2026-12-15. Mac: copia di `~/Web/passaporto-prodotto` (senza `.git`, `node_modules`, `.mcp.json`, `.claude`, `CLAUDE.md`, `AGENTS.md`; `private/vendor` tenuto) nello scratchpad, poi rimossa. Il progetto originale non e' stato toccato. PHP: `$HOME/dunebox/system/bin/php` (8.5). Il `php` in PATH e' quello Homebrew 8.3.36, non adatto (il `vendor` richiede PHP >= 8.5).
+
+### Step 1 - Boost in root (Mac)
+
+La copia non aveva `private/config/boost.php` (solo `private/boost.json` con `guidelines`, `mcp`, `skills`). Creato partendo da quello di campo-dei-fiori, con in `agents.claude_code`:
+
+- `guidelines_path` = `dirname(base_path()).'/CLAUDE.md'`
+- `mcp_config_path` = `dirname(base_path()).'/.mcp.json'`
+- `skills_path` = `'../.claude/skills'`
+
+Comando: `cd private && ~/dunebox/system/bin/php artisan boost:install -n --guidelines --skills --mcp < /dev/null` (0,5 s, exit 0, tutti e tre i passi "Claude Code.. ✓").
+
+- **Interattivita':** con `-n`/`--no-interaction` non chiede nulla. Opzioni di `boost:install`: `--guidelines`, `--skills`, `--mcp`, piu' le globali di Artisan (`-n`, `--silent`, `-q`, `--env`). Nessuna opzione per scegliere l'agente: usa `private/boost.json` e quelli rilevati.
+- **Dove finiscono i file:** `<root>/CLAUDE.md` (inizia con `<laravel-boost-guidelines>`, 7 linee guida), `<root>/.mcp.json`, `<root>/.claude/skills/{infer-conventions,laravel-best-practices,tailwindcss-development,testing-best-practices}`. Niente in `private/.claude`, `private/.ai`.
+- **`skills_path` assoluto NON funziona:** con `dirname(base_path()).'/.claude/skills'` Boost lo concatena alla base Laravel e ha creato `private/private/tmp/claude-501/.../2a-probe/.claude/skills/...`. Il percorso va dato RELATIVO a `private/` (`'../.claude/skills'`): cosi' finisce in `<root>/.claude/skills`. (Gli altri due percorsi sono assoluti e funzionano.)
+- **`.mcp.json` generato (default):**
+
+```json
+{
+    "mcpServers": {
+        "laravel-boost": {
+            "command": "php",
+            "args": [
+                "artisan",
+                "boost:mcp"
+            ]
+        }
+    }
+}
+```
+
+- **Non funziona cosi' com'e':** `claude -p "..." --model haiku --max-turns 3 < /dev/null` dalla root: `claude mcp list` mostra `laravel-boost: php artisan boost:mcp - ⏸ Pending approval (run `claude` to approve)`; con `--settings '{"enableAllProjectMcpServers":true}'` (solo per la prova) il server risulta `CONNECTION_CLOSED`. Cause osservate: (1) `artisan` e' in `private/`, dalla root `php artisan boost:mcp` da' `Could not open input file: artisan`; (2) il `php` in PATH e' 8.3 e `private/vendor/composer/platform_check.php` rifiuta (`Your Composer dependencies require a PHP version ">= 8.5.0". You are running 8.3.36.`). Anche con il `cd private` ma `php` nudo: `CONNECTION_CLOSED`.
+- **Funziona con `.mcp.json` riscritto** (stessa forma di passaporto-prodotto, php redatto):
+
+```json
+{
+    "mcpServers": {
+        "laravel-boost": {
+            "command": "sh",
+            "args": ["-c", "cd \"${CLAUDE_PROJECT_DIR:-$PWD}/private\" && exec \"<php>\" artisan boost:mcp"]
+        }
+    }
+}
+```
+
+  Con questo, `claude -p ... --settings '{"enableAllProjectMcpServers":true}'` dalla root: "laravel-boost risulta connesso", tool esposti: `browser-logs`, `database-connections`, `database-query`, `database-schema`, `get-absolute-url`, `last-error`, `read-log-entries`, `record-rule`, `search-docs`.
+- **Conclusione per il plugin:** Boost in root funziona (guidelines e skills nel posto giusto), MA il plugin deve riscrivere la voce `laravel-boost` di `.mcp.json` con `cd private` e il php risolto (percorso della macchina); il default di Boost non parte. In `-p` un server di progetto richiede approvazione (`Pending approval`): in uso normale l'utente la da' una volta.
+
+### Step 2 - Pint con `Invoke-External` (Mac, pwsh)
+
+`Invoke-External '$HOME/dunebox/system/bin/php' @('vendor/bin/pint','--test') '<copia>/private' 120` (percorsi rooted): `Found=True TimedOut=False ExitCode=0`, circa 10,8 s (10764 ms, un campione, primo avvio). Stdout: `{"tool":"pint","result":"passed"}` (il pacchetto `pao` rende JSON), stderr vuoto. `vendor/bin/pint` e' un proxy PHP di Composer con shebang `#!/usr/bin/env php`: lanciandolo con `{php}` si usa il php giusto, non quello del PATH.
+
+### Step 3 - VM Windows (utente "Enesi srl", senza Git/Node/PHP)
+
+Stato prima: `claude.exe` in `C:\Users\Enesi srl\.local\bin\claude.exe`; `git`, `node`, `npm`, `php` assenti (`Get-Command` non li trova). Zip del repo master (`git archive HEAD`, 200 KB) copiato con `utmctl file push` ed espanso in `%USERPROFILE%\mp2a`.
+
+`powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1`:
+
+- Passo 1, marketplace: `Successfully added marketplace: enesi-master (declared in user settings)`. Funziona SENZA Git (sorgente cartella locale).
+- Passo 2, plugin: `Successfully installed plugin: master-laravel-enesi-plugin@enesi-master (scope: user)`.
+- Passo 3, skill esterne: **FALLISCE** alla prima `npx skills add ...`: `npx : Termine 'npx' non riconosciuto come nome di cmdlet, funzione, programma eseguibile o file script.` (`install.ps1:74`); lo script ha `$ErrorActionPreference = "Stop"` quindi si ferma li' (EXIT=1) e non arriva ai passi seguenti (tra cui `npm i -g agent-browser`).
+- Id in `claude plugin list`: `master-laravel-enesi-plugin@enesi-master`, Version 1.4.0, `Read from: C:\Users\Enesi srl\mp2a`, Scope user, `Status: enabled` (installPath `...\.claude\plugins\cache\enesi-master\master-laravel-enesi-plugin\1.4.0`).
+
+Avvio di Pint con l'helper (`lib.ps1` copiato sulla VM, `Invoke-External`, cwd `...\private`, file finti in `vendor\bin`):
+
+- `...\vendor\bin\pint` (file senza estensione, rooted): `Found=False`, `Err=[Eccezione durante la chiamata di "Start" ... "L'eseguibile specificato non è un'applicazione valida per questo sistema operativo."]`. Non lanciabile direttamente.
+- `...\vendor\bin\pint.bat` (rooted): `Found=True Exit=0 Out=[bat-ran --test]` (ramo `cmd.exe /c`, ora provato su Windows).
+- `php` e `php.exe`: `Found=False` (PHP non installato sulla VM, non installato). `Get-Command php` = False.
+- Quindi su Windows: `{php}` + `vendor\bin\pint` come argomento (come sul Mac) oppure `vendor\bin\pint.bat`; mai il file senza estensione da solo. Un PHP assente da' `Found=False` senza errore.
+
+Nota strumenti: `vmexec.sh` restituisce output vuoto se il testo contiene caratteri accentati (messaggi in italiano); aggirato leggendo il file in base64.
+
+### Pulizia
+Mac: copia scratch e zip rimossi. VM: `claude plugin uninstall master-laravel-enesi-plugin@enesi-master`, `claude plugin marketplace remove enesi-master`, rimossi `%USERPROFILE%\mp2a`, `pintprobe`, `mp.zip`, `lib.ps1`, `t3.ps1`, `t3out.txt` (restano i file di fase 1 in `C:\ProgramData\enesiprobe`).
