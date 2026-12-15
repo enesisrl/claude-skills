@@ -387,9 +387,18 @@ Plugin e copia di `devscope` (senza `.git`) copiati con `utmctl file push` in `C
 
 Sonde eseguite su Mac (Darwin, pwsh, git 2.56.1, Claude Code 2.1.327) in cartelle usa-e-getta dello scratchpad. Nessun server Deck chiamato; nessun file del plugin modificato.
 
-### Step 1 Windows: da fare
+### Step 1 (Windows): stdin e kill dell'albero
 
-Da eseguire sulla VM: `.cmd` finto che legge stdin e `.cmd` che avvia un figlio che dorme 60 s; chiusura di stdin (`RedirectStandardInput` + `StandardInput.Close()`) e `taskkill /T /F /PID`.
+VM Win11 ARM64, PowerShell 5.1.26100, eseguito come SYSTEM tramite guest agent (l'utente non era loggato; la prova non dipende dall'utente). `stdin.cmd` (`echo started`, `set /p X=`, `echo got`) e `tree.cmd` (`echo started`, `ping -n 61 127.0.0.1 >nul`, `echo done`), lanciati con `Invoke-External` attuale (ramo `cmd.exe /c`, timeout 5 s) e con una variante con stdin chiuso + `taskkill`.
+
+| Prova | Esito |
+|---|---|
+| A: `Invoke-External` attuale, `stdin.cmd` | non resta appeso (`started got`, 0 s): qui lo stdin ereditato dal guest agent è già chiuso. Sotto Claude Code lo stdin può essere una pipe aperta (sul Mac resta appeso): la chiusura esplicita resta necessaria |
+| B: `Invoke-External` attuale, `tree.cmd` | timeout dopo 5 s, `Stdout` vuoto (output parziale perso), **`PING` resta vivo** dopo `$p.Kill()` |
+| C: stdin chiuso (`RedirectStandardInput` + `StandardInput.Close()` dopo `Start()`), `stdin.cmd` | esce subito, `started got` |
+| D: stdin chiuso + `taskkill.exe /T /F /PID <pid>` al timeout, `tree.cmd` | `taskkill` termina `cmd.exe`, `PING` e il conhost; EOF delle pipe entro 2 s; output parziale `started` recuperato; **nessun `PING` vivo** |
+
+Implicazioni per il Task 2: su Windows `taskkill /T /F /PID` (messaggi localizzati: non analizzarne il testo, solo l'esito), poi attesa limitata dell'EOF e restituzione dell'output già letto; il ramo `cmd.exe /c` funziona (rimuovere il commento "untested").
 
 ### Step 2 (Mac): stdin e kill dell'albero
 
