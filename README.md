@@ -16,6 +16,7 @@ Questo repository raccoglie un insieme di plugin (skill e command) pensati per a
   - [web-vuln-audit](#web-vuln-audit)
   - [security-report](#security-report)
   - [laravel-method](#laravel-method)
+  - [enesi-method](#enesi-method)
 - [Struttura del repository](#struttura-del-repository)
 - [Changelog](#changelog)
 - [Sviluppo e contributi](#sviluppo-e-contributi)
@@ -45,6 +46,7 @@ claude plugin install perf-audit
 claude plugin install web-vuln-audit
 claude plugin install security-report
 claude plugin install laravel-method
+claude plugin install enesi-method
 ```
 
 Per aggiornare un plugin già installato:
@@ -64,6 +66,7 @@ claude plugin update <nome-plugin>
 | [`web-vuln-audit`](#web-vuln-audit) | Command | 1.0.0 | `/vuln-audit`: audit di vulnerabilità dinamico (DAST) di un sito web live, passivo/attivo, con report OWASP |
 | [`security-report`](#security-report) | Command | 1.0.0 | `/security-report`: report di sicurezza unificato che orchestra SAST/DAST/segreti/dipendenze/container, con conferma dei controlli |
 | [`laravel-method`](#laravel-method) | Skill + agente | 1.0.0 | TDD, verifica pre-merge e checklist di sicurezza per progetti Laravel, più un revisore PHP/Laravel in sola lettura |
+| [`enesi-method`](#enesi-method) | Hook + command | 0.1.0 | `/enesi-method:check`: verifica i requisiti dello sviluppatore (EGM, Graphify, claude-code-setup) e blocca il metodo finché non è a norma |
 
 ---
 
@@ -219,6 +222,19 @@ Il testo è riscritto da progetti MIT (ECC, agency-agents): licenze in `laravel-
 
 ---
 
+### enesi-method
+
+Metodo di lavoro Enesi, fase 1: **verifica dei requisiti dello sviluppatore**. Uno script PowerShell (Windows nativo e Mac) controlla che siano presenti **EGM**, **Graphify** e **claude-code-setup**; hook di Claude Code (non il modello) bloccano skill, command e subagenti `enesi-method:*` finché la macchina non è a norma.
+
+- **`/enesi-method:check`** — mostra cosa manca con i comandi di installazione per il tuo OS (senza eseguirli) e i plugin consigliati (Ponytail, RTK, Caveman, Superpowers), mai bloccanti.
+- **Prerequisiti**: Windows, Git for Windows (serve già per installare plugin da GitHub); Mac, `pwsh` (`brew install powershell`).
+- **Limite**: se PowerShell non parte l'hook fallisce in modo non bloccante (fail-open). È autocertificazione contro le dimenticanze; la branch protection su `main` è a cura del CTO.
+- **Roadmap**: `laravel-method` verrà rimosso e generalizzato dentro `enesi-method`.
+
+Dettagli in [`enesi-method-plugin/README.md`](enesi-method-plugin/README.md).
+
+---
+
 ## Struttura del repository
 
 ```
@@ -242,6 +258,14 @@ claude-skills/
 ├── security-report-plugin/
 │   ├── .claude-plugin/plugin.json
 │   ├── commands/security-report.md
+│   └── README.md
+├── enesi-method-plugin/
+│   ├── .claude-plugin/plugin.json
+│   ├── hooks/hooks.json              ← SessionStart + gate PreToolUse / UserPromptExpansion
+│   ├── commands/check.md             ← command /enesi-method:check
+│   ├── scripts/check.ps1, lib.ps1
+│   ├── requirements.json
+│   ├── tests/
 │   └── README.md
 ├── laravel-method-plugin/
 │   ├── .claude-plugin/plugin.json
@@ -290,6 +314,10 @@ Aggiornamenti notevoli dei plugin. La versione corrente di ogni plugin è nella 
 ### laravel-method
 
 - **1.0.0** — Release iniziale: skill `laravel-method-tdd`, `laravel-method-verify`, `laravel-method-security` e agente `laravel-method-reviewer` (solo Read, Grep, Glob; modello opus). Generico per Laravel, senza hook né soglie di coverage; testo riscritto da fonti MIT con `THIRD_PARTY_NOTICES.md`.
+
+### enesi-method
+
+- **0.1.0** — Release iniziale: verifica dei requisiti (EGM, Graphify, claude-code-setup), hook `SessionStart` (avviso) e gate `PreToolUse` / `UserPromptExpansion` su `enesi-method:*`, command `/enesi-method:check` con plugin consigliati.
 
 ---
 
