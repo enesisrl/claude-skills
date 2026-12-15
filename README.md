@@ -2,7 +2,7 @@
 
 Marketplace di **plugin per [Claude Code](https://claude.com/claude-code)** sviluppato da **Enesi srl**.
 
-Questo repository raccoglie un insieme di plugin (skill e command) pensati per automatizzare attività ricorrenti del flusso di lavoro: analisi del codice, redazione di piani di sviluppo, lavorazione dei ticket Jira, audit SEO/GEO/AEO di siti web, audit di performance di siti Master Laravel Enesi e investigazione del codice dal punto di vista di un senior engineer. Tutti i plugin sono dichiarati in un unico marketplace e possono essere installati singolarmente.
+Questo repository raccoglie un insieme di plugin (skill e command) pensati per automatizzare attività ricorrenti del flusso di lavoro: audit SEO/GEO/AEO di siti web, audit di performance di siti Master Laravel Enesi, audit di sicurezza e metodo di lavoro per progetti Laravel. Tutti i plugin sono dichiarati in un unico marketplace e possono essere installati singolarmente.
 
 ---
 
@@ -11,16 +11,10 @@ Questo repository raccoglie un insieme di plugin (skill e command) pensati per a
 - [Cos'è un marketplace Claude Code](#cosè-un-marketplace-claude-code)
 - [Installazione del marketplace](#installazione-del-marketplace)
 - [Plugin disponibili](#plugin-disponibili)
-  - [code-analysis](#code-analysis)
-  - [dev-plan](#dev-plan)
-  - [jira-worker](#jira-worker)
   - [seo-geo-aeo](#seo-geo-aeo)
   - [perf-audit](#perf-audit)
-  - [senior-engineer](#senior-engineer)
-  - [master-docs](#master-docs)
   - [web-vuln-audit](#web-vuln-audit)
   - [security-report](#security-report)
-  - [dev-pipeline](#dev-pipeline)
   - [laravel-method](#laravel-method)
 - [Struttura del repository](#struttura-del-repository)
 - [Changelog](#changelog)
@@ -35,7 +29,7 @@ Un *marketplace* è un repository che raccoglie più plugin Claude Code descritt
 Ogni plugin di questo repository è di uno di questi tipi:
 
 - **Skill**: si attiva automaticamente in base a quello che chiedi a Claude in linguaggio naturale (nessun comando da digitare).
-- **Command**: si invoca esplicitamente con uno slash command (es. `/jira-worker`).
+- **Command**: si invoca esplicitamente con uno slash command (es. `/seo-report`).
 
 ---
 
@@ -46,16 +40,10 @@ Ogni plugin di questo repository è di uno di questi tipi:
 claude plugin marketplace add https://github.com/enesisrl/claude-skills
 
 # 2. Installa i plugin che ti servono
-claude plugin install code-analysis
-claude plugin install dev-plan
-claude plugin install jira-worker
 claude plugin install seo-geo-aeo
 claude plugin install perf-audit
-claude plugin install senior-engineer
-claude plugin install master-docs
 claude plugin install web-vuln-audit
 claude plugin install security-report
-claude plugin install dev-pipeline
 claude plugin install laravel-method
 ```
 
@@ -71,87 +59,11 @@ claude plugin update <nome-plugin>
 
 | Plugin | Tipo | Versione | Descrizione breve |
 |--------|------|----------|-------------------|
-| [`code-analysis`](#code-analysis) | Skill | 1.0.0 | Report Markdown strutturati di analisi del codice |
-| [`dev-plan`](#dev-plan) | Skill | 1.0.0 | Piani di sviluppo strutturati per feature, refactor, bug fix e migrazioni |
-| [`jira-worker`](#jira-worker) | Command | 1.0.0 | Lavora i ticket di uno spazio Jira (In Corso → implementazione → commento → Testing) |
 | [`seo-geo-aeo`](#seo-geo-aeo) | Command | 3.0.0 | `/seo-report`: report SEO / GEO / AEO orchestrato su `claude-seo`, in italiano con design system Enesi (PDF) |
 | [`perf-audit`](#perf-audit) | Command | 1.0.0 | Audit di performance a imbuto per siti Master Laravel Enesi, con report prioritizzato |
-| [`senior-engineer`](#senior-engineer) | Command | 2.0.0 | Tre command di valutazione del codice dal punto di vista di un senior engineer |
-| [`master-docs`](#master-docs) | Command | 1.6.0 | Flusso `graphify` + docs (knowledge graph + documentazione moduli) per progetti Master Laravel e app Ionic |
 | [`web-vuln-audit`](#web-vuln-audit) | Command | 1.0.0 | `/vuln-audit`: audit di vulnerabilità dinamico (DAST) di un sito web live, passivo/attivo, con report OWASP |
 | [`security-report`](#security-report) | Command | 1.0.0 | `/security-report`: report di sicurezza unificato che orchestra SAST/DAST/segreti/dipendenze/container, con conferma dei controlli |
-| [`dev-pipeline`](#dev-pipeline) | Command | 1.0.0 | `/pipeline`: lavora un task end-to-end in 5 fasi con subagenti configurabili per fase (modello Claude o agente esterno) |
 | [`laravel-method`](#laravel-method) | Skill + agente | 1.0.0 | TDD, verifica pre-merge e checklist di sicurezza per progetti Laravel, più un revisore PHP/Laravel in sola lettura |
-
----
-
-### code-analysis
-
-Skill che produce automaticamente **report di analisi del codice** in Markdown.
-
-Quando chiedi a Claude di analizzare il codice di una cartella o di un file, la skill:
-
-- salva il report in `.claude/analysis/<nome-descrittivo>.md` all'interno del progetto (default);
-- segue una struttura coerente: Overview, Architecture, Key Components, Dependencies, Code Quality, Summary;
-- rispetta un percorso di output personalizzato se lo indichi (es. *"salvalo in docs/review.md"*).
-
-**Esempi d'uso** (nessun comando, la skill si attiva da sola):
-
-> - "Analizza il codice in `src/`"
-> - "Analyze the auth module and focus on security"
-> - "Analyze `src/utils/` and save it to `docs/review.md`"
-
----
-
-### dev-plan
-
-Skill che redige **piani di sviluppo strutturati** in Markdown per feature, refactor, bug fix, migrazioni e nuovi progetti.
-
-Quando chiedi un piano di sviluppo, la skill:
-
-- salva il piano in `.claude/dev_plans/<nome-descrittivo>.md` (default);
-- segue una struttura coerente: obiettivo e contesto, scope, requisiti, stato attuale, approccio proposto, piano implementativo (fasi e task), rischi, testing, domande aperte, riferimenti;
-- pone domande di chiarimento mirate quando lo scope è ambiguo, prima di scrivere;
-- rispetta un percorso di output personalizzato se lo indichi.
-
-**Esempi d'uso:**
-
-> - "Fammi un piano di sviluppo per la nuova area pagamenti"
-> - "Draft an implementation plan for migrating to Postgres 15"
-> - "Piano per rifare il modulo di reportistica, salvalo in `docs/reporting-plan.md`"
-
----
-
-### jira-worker
-
-Command `/jira-worker` che lavora **automaticamente i ticket di uno spazio Jira**.
-
-Per ogni ticket selezionato:
-
-1. lo sposta in stato **In Corso**;
-2. lo implementa nel codice del progetto corrente con Claude Code;
-3. aggiunge un **commento** al ticket con il riepilogo (file toccati, scelte fatte, note per il test);
-4. se tutto va a buon fine lo sposta in **Testing**; in caso di problemi lo lascia In Corso con un commento esplicativo.
-
-Al termine presenta un riepilogo complessivo. **Non esegue mai commit**: le modifiche restano nel working tree.
-
-**Utilizzo:**
-
-```
-/jira-worker <spazio-jira> [note aggiuntive]
-```
-
-- `<spazio-jira>`: project key (es. `PROJ`) o nome del progetto Jira. Se omesso, viene chiesto.
-- `[note aggiuntive]` (opzionali, chieste interattivamente se non fornite):
-  - **Filtro ticket**: etichette, priorità, assegnatario o JQL custom;
-  - **Vincoli tecnici**: istruzioni implementative valide per tutti i ticket.
-
-Prima di iniziare mostra la lista dei ticket trovati e chiede quali lavorare; da lì procede in autonomia.
-
-**Requisiti:**
-
-- Connettore MCP **Atlassian** attivo nella sessione (claude.ai Atlassian), con permessi su Jira.
-- Workflow Jira con stati raggiungibili equivalenti a "In Corso" e "Testing" (le transizioni sono cercate per nome in modo tollerante).
 
 ---
 
@@ -226,82 +138,6 @@ Produce un report `private/storage/perf-audit/report-<TS>.md` con finding priori
 
 ---
 
-### senior-engineer
-
-Tre command che simulano il punto di vista di un ruolo senior specifico. Tutti pensati per essere usati **prima di toccare il codice**: capire, valutare e decidere prima di scrivere o cambiare.
-
-| Command | Ruolo simulato | Quando usarlo |
-|---------|---------------|---------------|
-| `/senior-engineer:audit` | Senior engineer appena arrivato | Primo approccio a un codebase, identifica problemi architetturali prioritizzati per gravità |
-| `/senior-engineer:refactor` | Senior software architect | Refactoring clean architecture: proposta → conferma → esecuzione, un cambiamento alla volta |
-| `/senior-engineer:techlead` | Senior technical lead | Valutazione decisioni tecniche con tradeoff espliciti, prima di scrivere codice |
-
-I comandi si integrano tra loro: `/audit` alimenta `/refactor`, `/techlead` porta a `/dev-plan`.
-
-> **Debug e sicurezza non sono più qui.** Dalla 2.0.0 `/debug` e `/security` sono stati rimossi perché duplicavano strumenti già disponibili: per il debug si attiva da sola la skill **`systematic-debugging`** (stessa legge ferrea, stesse 4 fasi), per la sicurezza ci sono `/security-review`, `/security-report` e `/vuln-audit`.
-
-**Installazione:**
-
-```bash
-claude plugin install senior-engineer
-```
-
-**Utilizzo:**
-
-```
-/senior-engineer:audit src/
-/senior-engineer:refactor app/Http/Controllers/
-/senior-engineer:techlead "usare Redis per le sessioni invece del DB"
-```
-
----
-
-### master-docs
-
-Sette command per il flusso **`graphify` + docs**: costruzione del **knowledge graph** del progetto, refresh automatico a ogni commit e **documentazione dei moduli** (deep-dive LLM o vault Obsidian). Copre due famiglie di progetti.
-
-**Famiglia MASTER** (progetti Master Laravel Enesi, app in `private/`):
-
-| Command | Cosa fa |
-|---------|---------|
-| `/master-docs:master-setup` | Setup one-shot idempotente: grafo (scope `private/`) + autosync post-commit + bootstrap `docs/moduli/` se i deep-dive mancano |
-| `/master-docs:master-graph` | Crea/aggiorna il knowledge graph `graphify`, autosync `post-commit` opzionale, community nominate gratis via claude-cli |
-| `/master-docs:master-docs-sync` | Rigenera **solo** i deep-dive dei moduli cambiati (stale o mancanti) — on-demand, mai automatico ai commit |
-| `/master-docs:documenta-moduli` | Genera da zero i deep-dive dei moduli — un `.md` per modulo + indice + registro dubbi, via workflow multi-agente |
-
-**Famiglia IONIC** (app Ionic + Capacitor / Angular, app in `src/`):
-
-| Command | Cosa fa |
-|---------|---------|
-| `/master-docs:ionic-setup` | Setup one-shot idempotente: grafo (scope `src/`) + autosync post-commit + vault Obsidian della documentazione |
-| `/master-docs:ionic-graph` | Crea/aggiorna il knowledge graph `graphify` con scope `src/`, autosync `post-commit` opzionale |
-| `/master-docs:ionic-vault` | Rende la documentazione scritta a mano (`.claude/features` + `.claude/analysis`) un vault Obsidian navigabile (MOC + wikilink), locale e gratis, senza riscrivere le schede |
-
-**Idea di fondo — grafo gratis, docs on-demand.** Il grafo si costruisce con AST (nessun LLM): aggiornarlo a ogni commit costa secondi, quindi resta sempre fresco via git hook `post-commit`. La documentazione deep-dive costa chiamate LLM: per questo `master-docs-sync` rigenera **solo** i moduli cambiati e non viene **mai** agganciata al commit.
-
-**Installazione e utilizzo:**
-
-```bash
-claude plugin install master-docs
-```
-
-```
-# progetto Master, tutto in un colpo:
-/master-docs:master-setup
-
-# uso quotidiano:
-graphify query|explain|path
-/master-docs:master-graph --update    # refresh incrementale del grafo (gratis)
-/master-docs:master-docs-sync         # rinfresca i deep-dive dei soli moduli cambiati
-
-# app Ionic:
-/master-docs:ionic-setup
-```
-
-**Requisiti:** `graphify` (installato in automatico se assente), `claude-cli` (per la nomina gratuita delle community del grafo), git inizializzato (per l'autosync `post-commit`).
-
----
-
 ### web-vuln-audit
 
 Command `/vuln-audit` per un **audit di vulnerabilità dinamico (DAST)** su un **sito web in esecuzione**: sonda il sito dall'esterno (black-box) e produce un report prioritizzato con mappatura OWASP. È il complemento *runtime* di `/security-review` (che invece analizza il **codice sorgente**, white-box).
@@ -364,38 +200,6 @@ claude plugin install security-report
 
 ---
 
-### dev-pipeline
-
-Command `/pipeline` che lavora **un task di sviluppo** end-to-end in cinque fasi, con tre subagenti a contesto isolato.
-
-| # | Fase | Dove gira | Produce |
-|---|------|-----------|---------|
-| 1 | **CHIARISCI** | nel main loop, con l'utente | `REQUIREMENT.md` + `.ai/DECISIONS.md` |
-| 2 | **PIANIFICA** | agente `planner` | `PLAN.md` |
-| 3 | **IMPLEMENTA** | agente `implementer` (`implement`) | codice + `IMPLEMENTATION.md` |
-| 4 | **REVISIONA** | agente `reviewer` | `CODE_REVIEW.md` |
-| 5 | **CORREGGI** | agente `implementer` (`fix`) | `FIX_REPORT.<N>.md` |
-
-**Ogni fase è configurabile** in `.ai/pipeline.json`: `claude:opus|sonnet|haiku` per un subagente Claude, oppure il nome di un provider esterno dichiarato in `providers` (Codex, Gemini, altro CLI). La disponibilità di un provider si verifica con uno **smoke test**, non con `command -v`: un CLI che richiede un'approvazione interattiva è installato e inutilizzabile. Se lo smoke test fallisce la fase ripiega su Claude e viene marcata `DEGRADED`.
-
-**Tre livelli di indipendenza della review**, sempre dichiarati nel report: **A** provider esterno (modello diverso, punti ciechi diversi) · **B** altro modello Claude · **C** stesso modello, con contesto fresco, solo il diff e ruolo avversariale.
-
-**Consumo di token.** Il contesto principale non apre mai un artefatto: ogni subagente chiude con un riassunto a forma fissa, e gli artefatti passano fra agenti per path. Il revisore riceve un diff precalcolato, mai il repository; il secondo giro vede solo il diff del fix. I ruoli dichiarano un tetto di righe.
-
-**Limiti**: non committa, lavora un task per volta (non progetti interi), non elimina il test umano finale — lo sposta all'inizio, dove costa una domanda invece di un giro completo. Massimo 2 cicli di fix, poi si ferma.
-
-**Rapporto con `dev-plan`**: `/dev-plan` produce un documento per un umano da leggere e approvare; `/pipeline` produce un piano per la macchina successiva della catena. Decidere *se* fare un lavoro → `dev-plan`. Farlo fare → `pipeline`.
-
-**Utilizzo:**
-
-```
-/pipeline "aggiungi il filtro per stato all'elenco ordini"
-/pipeline "fix race condition nel job di sync" --task-id fix-sync-race
-/pipeline --resume --task-id fix-sync-race
-```
-
----
-
 ### laravel-method
 
 Metodo di lavoro **generico** per progetti Laravel: tre skill e un agente revisore in sola lettura. Non contiene convenzioni di un progetto specifico (restano nel suo `CLAUDE.md`, che ha sempre la precedenza). Nessun hook, nessuna soglia di coverage.
@@ -421,18 +225,6 @@ Il testo è riscritto da progetti MIT (ECC, agency-agents): licenze in `laravel-
 claude-skills/
 ├── .claude-plugin/
 │   └── marketplace.json          ← dichiarazione del marketplace e dei plugin
-├── code-analysis-plugin/
-│   ├── .claude-plugin/plugin.json
-│   ├── skills/code-analysis/SKILL.md
-│   └── README.md
-├── dev-plan-plugin/
-│   ├── .claude-plugin/plugin.json
-│   ├── skills/dev-plan/SKILL.md
-│   └── README.md
-├── jira-worker-plugin/
-│   ├── .claude-plugin/plugin.json
-│   ├── commands/jira-worker.md
-│   └── README.md
 ├── seo-plugin/
 │   ├── .claude-plugin/plugin.json
 │   ├── assets/report-template.html   ← template report Enesi (design)
@@ -442,24 +234,6 @@ claude-skills/
 ├── perf-audit-plugin/
 │   ├── .claude-plugin/plugin.json
 │   ├── commands/perf-audit.md
-│   └── README.md
-├── senior-engineer-plugin/
-│   ├── .claude-plugin/plugin.json
-│   ├── commands/
-│   │   ├── audit.md
-│   │   ├── refactor.md
-│   │   └── techlead.md
-│   └── README.md
-├── master-docs-plugin/
-│   ├── .claude-plugin/plugin.json
-│   ├── commands/
-│   │   ├── master-setup.md
-│   │   ├── master-graph.md
-│   │   ├── master-docs-sync.md
-│   │   ├── documenta-moduli.md
-│   │   ├── ionic-setup.md
-│   │   ├── ionic-graph.md
-│   │   └── ionic-vault.md
 │   └── README.md
 ├── web-vuln-audit-plugin/
 │   ├── .claude-plugin/plugin.json
@@ -478,18 +252,6 @@ claude-skills/
 │   ├── agents/laravel-method-reviewer.md
 │   ├── THIRD_PARTY_NOTICES.md
 │   └── README.md
-├── dev-pipeline-plugin/
-│   ├── .claude-plugin/plugin.json
-│   ├── commands/pipeline.md
-│   ├── agents/
-│   │   ├── planner.md
-│   │   ├── implementer.md
-│   │   └── reviewer.md
-│   ├── roles/                    ← ruoli neutri, eseguibili da Claude o da un CLI esterno
-│   │   ├── planner.md
-│   │   └── reviewer.md
-│   ├── pipeline.default.json     ← configurazione per fase
-│   └── README.md
 └── README.md                     ← questo file
 ```
 
@@ -505,18 +267,6 @@ Ogni plugin ha:
 
 Aggiornamenti notevoli dei plugin. La versione corrente di ogni plugin è nella colonna *Versione* della tabella [Plugin disponibili](#plugin-disponibili).
 
-### code-analysis
-
-- **1.0.0** — Release iniziale: skill di analisi del codice che produce report Markdown strutturati (Overview, Architecture, Key Components, Dependencies, Code Quality, Summary), salvati per default sotto `.claude/analysis/`.
-
-### dev-plan
-
-- **1.0.0** — Release iniziale: skill che redige piani di sviluppo strutturati (obiettivo, scope, requisiti, stato attuale, approccio, fasi e task, rischi, testing, domande aperte), salvati per default sotto `.claude/dev_plans/`.
-
-### jira-worker
-
-- **1.0.0** — Release iniziale: command `/jira-worker` che lavora i ticket di uno spazio Jira (In Corso → implementazione → commento → Testing), senza eseguire commit. Richiede il connettore MCP Atlassian.
-
 ### seo-geo-aeo
 
 - **3.0.0** — Da skill auto-attivante a **slash command esplicito `/seo-report`**, per evitare conflitti di routing con le skill di `claude-seo`. Ingestione dell'envelope completo di `claude-seo` (severità complete, SXO, business intelligence), campionamento della lingua del cliente, verifica HTTP degli header reali, **controllo credenziali Google/backlink con avviso** all'utente. Template Enesi con pagina SXO opzionale, paginazione robusta (pagine ad altezza fissa, numero pagina nell'header, footer con indirizzo legale solo in cover) e criticità paginate.
@@ -527,15 +277,6 @@ Aggiornamenti notevoli dei plugin. La versione corrente di ogni plugin è nella 
 
 - **1.0.0** — Release iniziale: command `/perf-audit` per l'audit di performance a imbuto (misura → isola → scava) su siti Master Laravel Enesi (TTFB, carico/concorrenza, profiling N+1, database, cache, chiamate esterne, frontend), con report finale prioritizzato.
 
-### senior-engineer
-
-- **2.0.0** — **Breaking**: rimossi i command `/debug` e `/security` perché duplicavano strumenti già disponibili — `/debug` riproponeva la metodologia della skill nativa `systematic-debugging` (che si auto-attiva su qualsiasi bug), `/security` si sovrapponeva a `/security-review` e all'orchestratore `/security-report`. Restano i tre command senza equivalenti: `audit`, `refactor`, `techlead`.
-- **1.0.0** — Release iniziale: cinque command (`audit`, `debug`, `refactor`, `security`, `techlead`) che simulano i ruoli di un senior engineer, pensati per capire e valutare il codice prima di modificarlo.
-
-### master-docs
-
-- **1.6.0** — Integrazione nel marketplace Enesi del plugin per il flusso `graphify` + docs (in origine `devtoff`). Sette command su due famiglie: MASTER (`master-setup`, `master-graph`, `master-docs-sync`, `documenta-moduli`) e IONIC (`ionic-setup`, `ionic-graph`, `ionic-vault`). Knowledge graph con autosync `post-commit` (gratis, AST) e documentazione dei moduli on-demand (deep-dive LLM o vault Obsidian). Installa `graphify` in automatico se assente.
-
 ### web-vuln-audit
 
 - **1.0.0** — Release iniziale: command `/vuln-audit` per l'audit di vulnerabilità dinamico (DAST) a imbuto (ricognizione → superficie → profondità) su un sito web live. Due modalità (passiva su qualsiasi dominio, attiva solo su domini autorizzati con `nmap`/`nikto`/ZAP/`nuclei`/`sqlmap`), regola zero di autorizzazione con doppia conferma, fan-out su subagenti read-only e report finale prioritizzato con mappatura OWASP Top 10 e separazione quick-win vs interventi strutturali.
@@ -543,12 +284,6 @@ Aggiornamenti notevoli dei plugin. La versione corrente di ogni plugin è nella 
 ### security-report
 
 - **1.0.0** — Release iniziale: command `/security-report`, orchestratore che produce un report di sicurezza unificato coordinando i migliori strumenti disponibili (SAST con `semgrep`, DAST con `/vuln-audit`, segreti con `gitleaks`, dipendenze con `osv-scanner`/`composer audit`/`npm audit`, container con `trivy`), con fallback su `/security-review`. Conferma interattiva dei controlli da eseguire, detect delle capacità con fallback dichiarati, esecuzione su subagenti paralleli read-only, dedup tra fonti e report unico con gravità normalizzata, mappatura OWASP Top 10 e tabella di copertura.
-
----
-
-### dev-pipeline
-
-- **1.0.0** — Release iniziale: command `/pipeline` che lavora un task di sviluppo end-to-end in cinque fasi (chiarisci, pianifica, implementa, revisiona, correggi) con tre subagenti a contesto isolato. Ogni fase configurabile via `.ai/pipeline.json` con un modello Claude (`claude:opus|sonnet|haiku`) o un agente esterno dichiarato in `providers` (Codex, Gemini, altro CLI), con smoke test di disponibilità, fallback marcato `DEGRADED` e tre livelli dichiarati di indipendenza della review. Disciplina sui token: il contesto principale non apre mai un artefatto, gli artefatti passano per path fra subagenti, il revisore riceve un diff precalcolato e i ruoli hanno un tetto di righe. Massimo 2 giri di fix, poi escalation. `.ai/DECISIONS.md` persiste a livello di progetto.
 
 ---
 
