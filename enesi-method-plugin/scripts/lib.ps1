@@ -380,3 +380,79 @@ function Write-EnesiProfile([string]$root, $profile) {
     [IO.File]::WriteAllText($path, ((ConvertTo-Json -InputObject $out -Depth 8) + "`n"), (New-Object Text.UTF8Encoding $false))
     return $path
 }
+
+function Get-ProfileHash([string]$root) {
+    $p = Join-Path $root '.enesi/progetto.json'
+    if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { return $null }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return (($sha.ComputeHash([IO.File]::ReadAllBytes($p)) | ForEach-Object { $_.ToString('x2') }) -join '') }
+    finally { $sha.Dispose() }
+}
+
+function Get-RootKey([string]$root) {
+    $k = [IO.Path]::GetFullPath($root)
+    if ($k.Length -gt 1) { $k = $k.TrimEnd('\', '/') }
+    return $k
+}
+
+# Properties of a JSON file's object whose key is a root path; empty on missing or corrupt file.
+function Read-LocalObject([string]$path) {
+    try {
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $null }
+        $o = (Get-Content -LiteralPath $path -Raw -ErrorAction Stop).TrimStart([char]0xFEFF) | ConvertFrom-Json -ErrorAction Stop
+        if ($o -is [pscustomobject]) { return $o }
+    } catch { }
+    return $null
+}
+
+function Find-RootValue($obj, [string]$root) {
+    if ($null -eq $obj) { return $null }
+    $key = Get-RootKey $root
+    $cmp = if ((Get-CurrentOs) -eq 'windows') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+    foreach ($p in $obj.PSObject.Properties) {
+        try { if ([string]::Equals((Get-RootKey $p.Name), $key, $cmp)) { return $p.Value } } catch { }
+    }
+    return $null
+}
+
+function Save-ProfileApproval([string]$root, [string]$claudeHome) {
+    $hash = Get-ProfileHash $root
+    if ($null -eq $hash) { throw "no profile in $root" }
+    $dir = Join-Path $claudeHome 'enesi-method'
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $path = Join-Path $dir 'approvati.json'
+    $key = Get-RootKey $root
+    $cmp = if ((Get-CurrentOs) -eq 'windows') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+    $map = [ordered]@{}
+    $old = Read-LocalObject $path
+    if ($null -ne $old) {
+        foreach ($p in $old.PSObject.Properties) {
+            if (-not [string]::Equals((Get-RootKey $p.Name), $key, $cmp)) { $map[$p.Name] = [string]$p.Value }
+        }
+    }
+    $map[$key] = $hash
+    [IO.File]::WriteAllText($path, ((ConvertTo-Json -InputObject $map) + "`n"), (New-Object Text.UTF8Encoding $false))
+}
+
+function Test-ProfileApproved([string]$root, [string]$claudeHome) {
+    try {
+        $hash = Get-ProfileHash $root
+        if ($null -eq $hash) { return $false }
+        $v = Find-RootValue (Read-LocalObject (Join-Path $claudeHome 'enesi-method/approvati.json')) $root
+        return ($v -is [string] -and $v -ceq $hash)
+    } catch { return $false }
+}
+
+function Resolve-ToolPath([string]$tool, [string]$root, [string]$claudeHome) {
+    try {
+        $o = Read-LocalObject (Join-Path $claudeHome 'enesi-method/locale.json')
+        if ($null -ne $o) {
+            $proj = Find-RootValue (Get-ProfileProp $o 'projects') $root
+            $v = Get-ProfileProp $proj $tool
+            if ($v -is [string] -and $v) { return $v }
+            $v = Get-ProfileProp (Get-ProfileProp $o 'tools') $tool
+            if ($v -is [string] -and $v) { return $v }
+        }
+    } catch { }
+    return $tool
+}
