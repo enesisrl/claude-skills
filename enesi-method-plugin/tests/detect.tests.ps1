@@ -82,3 +82,15 @@ Test-Case 'detect: invalid composer.json warns without throwing' {
     $s = Get-SiteInfo $d; Remove-Item -Recurse -Force $d
     Assert-True (@($s.Warnings | Where-Object { $_ -match 'composer.json' }).Count -ge 1) 'warnings'
 }
+Test-Case 'detect: IsNew ignores README, .gitignore, .enesi; code markers make it not new' {
+    $d = New-Site @{ 'README.md' = 'x'; '.gitignore' = 'x'; '.enesi/note.txt' = 'x' }; $s = Get-SiteInfo $d; Remove-Item -Recurse -Force $d
+    Assert-True $s.IsNew 'readme only'
+    $d = New-Site @{ 'private/artisan' = 'x' }; $s = Get-SiteInfo $d; Remove-Item -Recurse -Force $d
+    Assert-True (-not $s.IsNew) 'private/artisan'
+    $d = New-Site @{ 'private/index.php' = 'x' }; $s = Get-SiteInfo $d; Remove-Item -Recurse -Force $d
+    Assert-True (-not $s.IsNew) 'private/index.php'
+}
+Test-Case 'detect: nonexistent root does not throw' {
+    $s = Get-SiteInfo (Join-Path ([IO.Path]::GetTempPath()) 'enesi-no-such-root')
+    Assert-Equal 'other' $s.Stack 'Stack'; Assert-True (@($s.Warnings | Where-Object { $_ -match 'root not found' }).Count -eq 1) 'warning'
+}

@@ -253,6 +253,12 @@ function Get-LaravelVersion([string]$appDir) {
 
 function Get-SiteInfo([string]$root) {
     $warn = New-Object System.Collections.Generic.List[string]
+    if (-not (Test-Path -LiteralPath $root -PathType Container)) {
+        $warn.Add("root not found: $root")
+        return [pscustomobject]@{ Stack = 'other'; RootApp = '.'; IsNew = $false; HasGit = $false; HasProfile = $false; LaravelVersion = $null
+            Boost = [pscustomobject]@{ Installed = $false; RootConfigured = $false }
+            Candidates = [pscustomobject]@{ test = $null; format = $null; static = $null; build = $null; audit = $null }; Warnings = [string[]]$warn.ToArray() }
+    }
     $has = { param($rel) Test-Path -LiteralPath (Join-Path $root $rel) }
     $stack = 'other'; $app = '.'
     if (& $has 'private/artisan') {
@@ -291,7 +297,14 @@ function Get-SiteInfo([string]$root) {
         # Boost appends skills_path to private/, so only the relative '../.claude/skills' is right
         $boost.RootConfigured = (([regex]::Matches($txt, 'dirname\(base_path\(\)\)').Count -ge 2) -and ($txt -match "skills_path'\s*=>\s*['""]\.\./\.claude/skills"))
     }
-    $isNew = (@(Get-ChildItem -LiteralPath $root -Force | Where-Object { $_.Name -ne '.git' }).Count -eq 0)
+    # new = no code markers in the root nor in private/
+    $isNew = $true
+    foreach ($dir in @($root, (Join-Path $root 'private'))) {
+        if (-not (Test-Path -LiteralPath $dir -PathType Container)) { continue }
+        foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -Force)) {
+            if ($f.Name -like '*.php' -or @('package.json', 'composer.json', 'artisan') -ccontains $f.Name) { $isNew = $false }
+        }
+    }
     return [pscustomobject]@{
         Stack = $stack; RootApp = $app; IsNew = $isNew
         HasGit = (& $has '.git'); HasProfile = (& $has '.enesi/progetto.json')
