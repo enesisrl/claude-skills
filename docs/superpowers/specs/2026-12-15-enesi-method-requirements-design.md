@@ -57,6 +57,24 @@ Quindi tre hook, tutti `-Mode Gate` tranne il primo:
 - Mac: `pwsh -NoProfile -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Check`
 - `${CLAUDE_PLUGIN_ROOT}` va scritto inline nel corpo del command (viene sostituito lì, non è una variabile del tool shell), come fa `seo-plugin`.
 
+## Consigliati (non bloccanti, scelti dal CTO)
+Ponytail, RTK, Caveman, Superpowers: risparmio token e qualità del lavoro.
+- Lista `recommended` in `requirements.json`, separata dai requisiti: per ognuno controllo di presenza, motivo in una riga, comando di installazione per OS.
+- **Mai bloccanti**: il gate li ignora.
+- Compaiono **solo in `/enesi-method:check`** (`-Mode Check`), non nell'avviso di `SessionStart`, per non diventare rumore.
+- Ogni voce va verificata su Windows prima di consigliarla (sulla VM); una voce senza supporto Windows si mostra solo su Mac.
+- Si suggeriscono solo installazioni via plugin manager, `winget` o `brew`: **mai** `curl | bash` o `irm | iex`.
+- Il plugin si cerca per **nome**, con qualsiasi marketplace (`<nome>@*`), perché lo stesso plugin può arrivare da marketplace diversi.
+
+| Voce | Fonte | Windows nativo (da fonte, non provato) | Installazione | Rilevamento |
+|---|---|---|---|---|
+| Ponytail | github.com/DietrichGebert/ponytail | Sì; gli hook sono script Node: senza `node` nel PATH le skill vanno ma ogni hook stampa un errore | `claude plugin marketplace add DietrichGebert/ponytail` + `claude plugin install ponytail@ponytail` | `ponytail@*` abilitato; avviso se manca `node` |
+| RTK | github.com/rtk-ai/rtk | Sì ("works fully on native Windows", release `windows-msvc`) | Win `winget install rtk-ai.rtk`, Mac `brew install rtk`; poi `rtk init -g` e riavvio di Claude Code | `rtk gain` esce 0 (`rtk --version` non basta: esiste un altro `rtk` su crates.io) |
+| Caveman | github.com/JuliusBrussee/caveman | Sì (dichiarato), richiede Node 22.13+ | `claude plugin marketplace add JuliusBrussee/caveman` + `claude plugin install caveman@caveman` | `caveman@*` abilitato **oppure** `<home>/.claude/skills/caveman/SKILL.md` (installazione come skill, come sul Mac del CTO) |
+| Superpowers | github.com/obra/superpowers | Dubbio: l'hook `SessionStart` passa da un wrapper `run-hook.cmd` cmd/bash, probabilmente serve Git Bash | `claude plugin install superpowers@claude-plugins-official` (id del marketplace da confermare: sul Mac è `superpowers@anthropic-plugin-directory`) | `superpowers@*` abilitato |
+
+Da verificare sulla VM: Superpowers senza Git Bash, Ponytail e Caveman senza Node, id del marketplace di Superpowers.
+
 ## Non-goals / anti-goals
 - Niente installazione automatica (si mostrano i comandi).
 - Niente `managed-settings.json` / distribuzione IT (strada C, dopo).
