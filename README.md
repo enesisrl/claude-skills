@@ -66,7 +66,7 @@ claude plugin update <nome-plugin>
 | [`web-vuln-audit`](#web-vuln-audit) | Command | 1.0.0 | `/vuln-audit`: audit di vulnerabilità dinamico (DAST) di un sito web live, passivo/attivo, con report OWASP |
 | [`security-report`](#security-report) | Command | 1.0.0 | `/security-report`: report di sicurezza unificato che orchestra SAST/DAST/segreti/dipendenze/container, con conferma dei controlli |
 | [`laravel-method`](#laravel-method) | Skill + agente | 1.0.0 | TDD, verifica pre-merge e checklist di sicurezza per progetti Laravel, più un revisore PHP/Laravel in sola lettura |
-| [`enesi-method`](#enesi-method) | Hook + command + skill | 0.2.0 | `/enesi-method:check`: verifica i requisiti dello sviluppatore e blocca il metodo finché non è a norma; `/enesi-method:onboarding`: onboarding del progetto (profilo di verifica, `CLAUDE.md`, Laravel Boost) |
+| [`enesi-method`](#enesi-method) | Hook + command + skill | 0.3.0 | `/enesi-method:check`: verifica i requisiti dello sviluppatore e blocca il metodo finché non è a norma; `/enesi-method:onboarding`: onboarding del progetto (profilo di verifica, `CLAUDE.md`, Laravel Boost); `/enesi-method:consegna`: verifica, revisione e commento sul ticket prima del push |
 
 ---
 
@@ -232,6 +232,8 @@ Metodo di lavoro Enesi. Fase 1: **verifica dei requisiti dello sviluppatore**. U
 - **Limite**: se PowerShell non parte l'hook fallisce in modo non bloccante (fail-open). È autocertificazione contro le dimenticanze; la branch protection su `main` è a cura del CTO.
 - **Roadmap**: `laravel-method` verrà rimosso e generalizzato dentro `enesi-method`.
 
+- **`/enesi-method:consegna`** (fase 2b) — prima del push: verifica con i comandi del profilo, revisione del codice a contesto pulito (agente `revisore`), commento e cambio di stato sul ticket con conferma, riepilogo "puoi fare il push". Nessun attestato, nessun hook git; il push resta allo sviluppatore.
+
 Dettagli in [`enesi-method-plugin/README.md`](enesi-method-plugin/README.md).
 
 ---
@@ -264,6 +266,8 @@ claude-skills/
 │   ├── .claude-plugin/plugin.json
 │   ├── hooks/hooks.json              ← SessionStart + gate PreToolUse / UserPromptExpansion
 │   ├── commands/check.md             ← command /enesi-method:check
+│   ├── commands/consegna.md          ← command /enesi-method:consegna
+│   ├── agents/revisore.md            ← revisore della consegna
 │   ├── skills/onboarding/SKILL.md    ← skill /enesi-method:onboarding
 │   ├── scripts/check.ps1, lib.ps1
 │   ├── requirements.json
@@ -319,6 +323,7 @@ Aggiornamenti notevoli dei plugin. La versione corrente di ogni plugin è nella 
 
 ### enesi-method
 
+- **0.3.0** — Consegna: command `/enesi-method:consegna` (controlli iniziali, verifica per controllo, revisione con l'agente `revisore` e allegati per stack, forzatura confermata, commento e stato sul ticket con conferma, riepilogo), modalità `Delivery` e `Verify` dello script, `timeout` per controllo nel profilo.
 - **0.2.0** — Onboarding del progetto: skill `/enesi-method:onboarding` (8 passi: sito nuovo o esistente, rilevamento, plugin Master, `CLAUDE.md`, Laravel Boost in root sui Master, profilo, Claude Code Setup, riepilogo), modalità `Detect` e `Profile` dello script, profilo `.enesi/progetto.json` con impronta approvata fuori dal repository, file locale `locale.json` per i percorsi degli eseguibili, avviso di onboarding all'avvio, plugin Master requisito nei soli progetti Master Laravel.
 - **0.1.0** — Release iniziale: verifica dei requisiti (EGM, Graphify, claude-code-setup), hook `SessionStart` (avviso) e gate `PreToolUse` / `UserPromptExpansion` su `enesi-method:*`, command `/enesi-method:check` con plugin consigliati.
 

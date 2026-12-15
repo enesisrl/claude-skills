@@ -3,7 +3,7 @@
 ## Intento
 Prima di lavorare su un sito, esistente o nuovo, lo sviluppatore deve "onboardare" il progetto: capire che sito è, dare a Claude il contesto giusto (`CLAUDE.md`, Laravel Boost dove serve) e registrare in un **profilo di progetto** i comandi con cui il lavoro verrà verificato alla consegna (fase 2b). È la prima parte del metodo d'uso quotidiano, dopo la fase 1 (requisiti dell'ambiente). Decide il CTO.
 
-Fase 2 divisa in quattro design, in quest'ordine: **2a onboarding** (questo), 2b consegna (verifica, revisore, attestato, avviso al push), 2c skill `tdd` e `progetta` con gli allegati per stack ricavati da `laravel-method`, 2d modifiche al plugin Master (rilasciate insieme all'eliminazione di `laravel-method`).
+Fase 2 divisa in quattro design, in quest'ordine: **2a onboarding** (questo), 2b consegna con `/enesi-method:consegna`, senza attestato (verifica, revisore, commento sul ticket), 2c skill `tdd` e `progetta` con gli allegati per stack ricavati da `laravel-method`, 2d modifiche al plugin Master (rilasciate insieme all'eliminazione di `laravel-method`).
 
 ## Decisioni del CTO
 - Approccio **A**: tutto nel plugin `enesi-method`, conoscenze per stack come allegati, riuso di EGM e del plugin Master.
@@ -95,7 +95,7 @@ Durante l'onboarding (nuovo passo tra profilo e Claude Code Setup) chiedere se i
 - **Scelta da elenchi reali, mai a caso**: progetti e board Jira (TWG o connettore MCP), board dei workspace Trello, Project GitHub (`gh project list --owner <owner>`), board Deck; lo sviluppatore sceglie dall'elenco mostrato.
 - **Salvataggio nel profilo** (committato, condiviso col team; mai credenziali): nuova chiave opzionale `tracker`, `null` oppure `{ "type": "jira"|"trello"|"github"|"deck", "ref": "<chiave progetto Jira | id board Trello | owner/repo | URL base https:// di Nextcloud>", "board": "<opzionale: board Jira, numero del Project GitHub, id della board Deck>", "url": "<link opzionale>", "states": { "start": "<stato di lavorazione>", "delivered": "<stato alla consegna>" } }`. Gli stati si scelgono tra quelli realmente disponibili letti durante la verifica (per Deck le colonne della board); facoltativi.
 - **Credenziali Deck**: utente e password per le app solo in `<home>/.claude/enesi-method/secrets.json` (file separato da `locale.json`, che Claude legge e modifica), sotto `projects["<root>"].deck = { "user", "app_password" }`; mai nel repository, mai stampate nell'output o nei log. Le scrive solo `-Mode Secret` (JSON da stdin `{"deck":{"user":"...","app_password":"..."}}`), lanciato dallo **sviluppatore nel suo terminale**: Claude non lo lancia, non legge, non modifica e non stampa mai `secrets.json`. Su Mac/Linux il file è in modalità 600 prima della scrittura (su Windows sta nel profilo utente). Un `deck` trovato in `locale.json` viene spostato da `-Mode Secret`. Se la password finisce in chat è esposta: va rigenerata in Nextcloud. `Get-LocalSecret` rilegge `secrets.json` nello stesso processo che fa le chiamate; un file di 0 byte vale `{}`.
-- **Uso (fasi successive, non qui):** collegare il lavoro al ticket (riferimento nel task/branch/commit e nell'attestato), commento sul ticket alla consegna con l'esito di verifica e revisione, cambio di stato all'inizio e alla consegna. Lo definisce la fase 2b.
+- **Uso (fasi successive, non qui):** collegare il lavoro al ticket (chiave del ticket nel messaggio di commit), commento sul ticket alla consegna con l'esito di verifica e revisione, cambio di stato all'inizio e alla consegna. Lo definisce la fase 2b.
 - Ogni sviluppatore che clona usa le proprie credenziali: la terza opzione dell'onboarding ("configura questa macchina") verifica anche l'accesso al tracker del profilo.
 
 ## Avviso all'avvio (estensione della fase 1)
@@ -116,7 +116,7 @@ Se il profilo dice `stack: master-laravel` (o, senza profilo, `Detect` dice cos�
 
 ## Goals / non-goals / anti-goals
 - Goals: skill di onboarding, `Detect`, `Profile`, impronta approvata, file locale, avviso all'avvio, requisito condizionale Master, test su Mac e VM Windows.
-- Non-goals: eseguire verifica e attestato (2b), hook git (2b), skill `tdd`/`progetta` (2c), modifiche al repo del plugin Master (2d), eliminazione di `laravel-method` (2d), rilevamento di app in sottocartelle.
+- Non-goals: eseguire verifica e consegna con `/enesi-method:consegna`, senza attestato (2b); nessun hook git, skill `tdd`/`progetta` (2c), modifiche al repo del plugin Master (2d), eliminazione di `laravel-method` (2d), rilevamento di app in sottocartelle.
 - Anti-goals: bloccare il lavoro se manca l'onboarding; riscrivere un `CLAUDE.md` esistente; installare Boost o pacchetti senza conferma; far decidere al modello il tipo di sito senza lo script; eseguire comandi di un profilo non approvato.
 
 ## Approcci considerati (fase 2)

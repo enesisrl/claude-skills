@@ -1,9 +1,10 @@
 # enesi-method — Claude Code Plugin
 
-Metodo di lavoro Enesi, versione 0.2.0:
+Metodo di lavoro Enesi, versione 0.3.0:
 
 - fase 1, **verifica dei requisiti dello sviluppatore**: un controllo deterministico (script PowerShell) dice se la macchina è a norma e Claude Code, non il modello, blocca le skill, i command e i subagenti `enesi-method:*` finché non lo è;
-- fase 2a, **onboarding del progetto** (`/enesi-method:onboarding`): rileva il tipo di sito, prepara il contesto per Claude e registra il profilo con i comandi di verifica.
+- fase 2a, **onboarding del progetto** (`/enesi-method:onboarding`): rileva il tipo di sito, prepara il contesto per Claude e registra il profilo con i comandi di verifica;
+- fase 2b, **consegna** (`/enesi-method:consegna`): verifica, revisione e ticket prima del push.
 
 ## Requisiti obbligatori
 
@@ -106,7 +107,23 @@ Il profilo è committato, quindi chiunque faccia push potrebbe cambiarne i coman
 
 ## Strumento di tracciamento
 
-Facoltativo, chiesto durante l'onboarding (dopo il profilo). Supportati **Jira**, **Trello**, **GitHub Issues/Projects** e **Nextcloud Deck**. Prima di collegare si verifica l'accesso: Jira con la CLI **TWG** consigliata (risparmio di token; se manca, Claude mostra l'installazione ufficiale e il login, che lancia lo sviluppatore) oppure, a scelta dello sviluppatore, con il connettore MCP Atlassian, Trello con il connettore Trello di Claude, GitHub con `gh` (il remote `origin` suggerisce il repository), Deck con l'API REST ufficiale di Deck (consigliata: `<ref>/index.php/apps/deck/api/v1.0`, header `OCS-APIRequest: true`, utente e **password per le app** di Nextcloud) oppure, a scelta dello sviluppatore, il server MCP della community `nextcloud-mcp-server` (via `uvx`). Progetto e board si scelgono sempre da elenchi reali letti dallo strumento (progetti e board Jira, board Trello, Project GitHub, board Deck con le loro colonne), mai a caso. Se la verifica fallisce non si collega nulla. Il profilo salva la chiave opzionale `tracker` (`type` = `jira`, `trello`, `github` o `deck`; `ref`, per Deck l'URL base `https://` di Nextcloud; `board` opzionale; `url`; `states.start`, `states.delivered`; mai credenziali), condivisa col team; ogni sviluppatore usa le proprie credenziali, e sul clone la strada "configura questa macchina" ne verifica l'accesso. Le credenziali Deck stanno solo nel `secrets.json` dello sviluppatore (`projects["<root>"].deck = { user, app_password }`), salvate da lui con `-Mode Secret` nel suo terminale (stdin, mai stampate; su Mac/Linux file in modalità 600); Claude non lo legge mai. Per ora il tracker è solo collegato: commenti e cambi di stato sui ticket arriveranno nella fase 2b.
+Facoltativo, chiesto durante l'onboarding (dopo il profilo). Supportati **Jira**, **Trello**, **GitHub Issues/Projects** e **Nextcloud Deck**. Prima di collegare si verifica l'accesso: Jira con la CLI **TWG** consigliata (risparmio di token; se manca, Claude mostra l'installazione ufficiale e il login, che lancia lo sviluppatore) oppure, a scelta dello sviluppatore, con il connettore MCP Atlassian, Trello con il connettore Trello di Claude, GitHub con `gh` (il remote `origin` suggerisce il repository), Deck con l'API REST ufficiale di Deck (consigliata: `<ref>/index.php/apps/deck/api/v1.0`, header `OCS-APIRequest: true`, utente e **password per le app** di Nextcloud) oppure, a scelta dello sviluppatore, il server MCP della community `nextcloud-mcp-server` (via `uvx`). Progetto e board si scelgono sempre da elenchi reali letti dallo strumento (progetti e board Jira, board Trello, Project GitHub, board Deck con le loro colonne), mai a caso. Se la verifica fallisce non si collega nulla. Il profilo salva la chiave opzionale `tracker` (`type` = `jira`, `trello`, `github` o `deck`; `ref`, per Deck l'URL base `https://` di Nextcloud; `board` opzionale; `url`; `states.start`, `states.delivered`; mai credenziali), condivisa col team; ogni sviluppatore usa le proprie credenziali, e sul clone la strada "configura questa macchina" ne verifica l'accesso. Le credenziali Deck stanno solo nel `secrets.json` dello sviluppatore (`projects["<root>"].deck = { user, app_password }`), salvate da lui con `-Mode Secret` nel suo terminale (stdin, mai stampate; su Mac/Linux file in modalità 600); Claude non lo legge mai. Alla consegna (`/enesi-method:consegna`) il tracker riceve il commento e il cambio di stato `delivered`, con conferma.
+
+## Consegna
+
+```
+/enesi-method:consegna
+```
+
+Da lanciare prima del push; il push resta allo sviluppatore. Nessun attestato e nessun hook git: l'obbligo è questo command. Si ferma a ogni problema e non modifica mai il codice.
+
+1. **Controlli iniziali** (`-Mode Delivery`, sola lettura salvo `git fetch`): profilo approvato, root del repository, niente HEAD staccato né rebase/merge, working tree pulito, commit da consegnare (`HEAD --not --remotes`; senza remote chiede la base). Prepara commit, file e diff in una cartella temporanea fuori dal repository (file enormi, binari e lock file solo elencati come "non rivisti").
+2. **Verifica** (`-Mode Verify -Check`, un controllo per chiamata: test, format, static, build, audit). Un controllo `required` non passato ferma la consegna; gli altri sono avvisi. Poi ricontrolla il working tree.
+3. **Revisione**: agente `enesi-method:revisore` (allegati in `references/` per stack); sui Master con il plugin presente anche `master-reviewer` in parallelo, vale il più grave. "Da correggere" ferma la consegna e dice se serve un collega.
+4. **Tracker** (se nel profilo): ticket dai messaggi dei commit, commento (riassunto + esiti sintetici, senza dettagli né nomi) e stato `delivered`, solo dopo un sì. Un errore del tracker non annulla la consegna.
+5. **Riepilogo** e "puoi fare il push".
+
+Un blocco si può **forzare** con conferma esplicita e motivo: compare nel riepilogo e nel commento sul ticket. Nessuna traccia dell'esito in file o commit.
 
 ## Cosa blocca e cosa no
 
@@ -144,7 +161,9 @@ Tre hook, tutti con `"shell": "powershell"`:
 enesi-method-plugin/
   .claude-plugin/plugin.json
   hooks/hooks.json
-  commands/check.md
+  commands/check.md, consegna.md
+  agents/revisore.md
+  references/*.md
   skills/onboarding/SKILL.md
   scripts/check.ps1, lib.ps1
   requirements.json
