@@ -14,11 +14,13 @@ function Add-Commit([string]$repo, [string]$file, [string]$text, [string]$msg) {
     Invoke-G $repo @('add', '-A'); Invoke-G $repo @('commit', '-q', '-m', $msg)
 }
 # Repo on main with the committed, approved profile; remote origin (bare) already holding main.
-function New-DeliveryEnv([bool]$remote = $true) {
+function New-DeliveryEnv([bool]$remote = $true, $tracker = $null) {
     $b = Join-Path ([IO.Path]::GetTempPath()) ("enesi dl " + [guid]::NewGuid().ToString('N'))
     $repo = Join-Path $b 'repo'; New-Item -ItemType Directory -Path $repo | Out-Null
     Invoke-G $repo @('init', '-q')
-    Write-EnesiProfile $repo ([pscustomobject]@{ schema = 1; stack = 'laravel'; root_app = '.'; verify = [pscustomobject]@{}; onboarded_with = 'enesi-method 0.2.0' }) | Out-Null
+    $pf = [pscustomobject]@{ schema = 1; stack = 'laravel'; root_app = '.'; verify = [pscustomobject]@{}; onboarded_with = 'enesi-method 0.2.0' }
+    if ($null -ne $tracker) { $pf | Add-Member -NotePropertyName tracker -NotePropertyValue $tracker }
+    Write-EnesiProfile $repo $pf | Out-Null
     Add-Commit $repo 'a.txt' 'a' 'init'
     if ($remote) {
         $bare = Join-Path $b 'remote.git'
@@ -28,6 +30,9 @@ function New-DeliveryEnv([bool]$remote = $true) {
     $h = Join-Path $b 'home'; Save-ProfileApproval $repo $h
     $script:DlTemp += $b
     [pscustomobject]@{ B = $b; Repo = $repo; Home = $h; Out = (Join-Path $b 'out') }
+}
+function Add-PushedPlan($e, [string]$name, [string]$ticket) {
+    Add-Commit $e.Repo "docs/piani/$name" "Ticket: $ticket`n`nplan" "plan $name"; Invoke-G $e.Repo @('push', '-q', 'origin', 'main')
 }
 function Get-DS($e, [string]$base = '') { Get-DeliveryState $e.Repo $null $e.Out $base $e.Home }
 
@@ -41,6 +46,78 @@ Test-Case 'delivery: new branch with 2 commits lists both, newest first' {
     Assert-Equal 2 @($s.Files).Count 'files'; Assert-Equal 2 @($s.Diffs).Count 'diffs'
     Assert-True ($s.DiffDir -ceq $e.Out) 'outdir'
     Assert-True (-not $e.Out.StartsWith($e.Repo)) 'outside repo'
+}
+Test-Case 'delivery: plan added in delivered commits is reported' {
+    $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat')
+    Add-Commit $e.Repo 'docs/piani/2026-12-16-somma.md' 'plan' 'plan'; Add-Commit $e.Repo 'app/x.php' 'x' 'code'
+    $s = Get-DS $e
+    Assert-Equal 'docs/piani/2026-12-16-somma.md' (@($s.Plans) -join '|') 'plans'
+    Assert-True (@($s.Warnings) -cnotcontains 'no plan found') 'no warning'
+}
+Test-Case 'delivery: no plan gives a warning; early return has empty Plans' {
+    $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' 'f1'
+    $s = Get-DS $e; Assert-Equal 0 @($s.Plans).Count 'none'; Assert-True (@($s.Warnings) -ccontains 'no plan found') 'warning'
+    $s2 = Get-DS (New-DeliveryEnv); Assert-Equal 0 @($s2.Plans).Count 'early'; Assert-True (@($s2.Warnings) -cnotcontains 'no plan found') 'no warning on early return'
+}
+Test-Case 'delivery: plan name with spaces and accents' {
+    $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat')
+    $n = 'docs/piani/2026-12-16-modifica ' + [char]0xE8 + '.md'
+    Add-Commit $e.Repo $n 'plan' 'plan'
+    $s = Get-DS $e
+    Assert-Equal 1 @($s.Plans).Count 'one'; Assert-True ($s.Plans[0] -ceq $n) 'identical'
+}
+Test-Case 'delivery: plan already pushed is found by ticket key' {
+    $e = New-DeliveryEnv $true ([pscustomobject]@{ type = 'jira'; ref = 'PROJ' })
+    Add-PushedPlan $e '2026-12-01-a.md' 'PROJ-7'
+    Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' 'PROJ-7 somma'
+    $s = Get-DS $e
+    Assert-Equal 'docs/piani/2026-12-01-a.md' (@($s.Plans) -join '|') 'found'
+    $e = New-DeliveryEnv $true ([pscustomobject]@{ type = 'jira'; ref = 'PROJ' })
+    Add-PushedPlan $e '2026-12-01-a.md' 'PROJ-12'
+    Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' 'PROJ-1 x'
+    $s = Get-DS $e
+    Assert-Equal 0 @($s.Plans).Count 'other ticket'; Assert-True (@($s.Warnings) -ccontains 'no plan found') 'warning'
+}
+Test-Case 'delivery: plan found by ticket for github, trello and deck' {
+    $cases = @(
+        @([pscustomobject]@{ type = 'github'; ref = 'a/b' }, '#5', 'fix #5'),
+        @([pscustomobject]@{ type = 'trello'; ref = 'board' }, 'https://trello.com/c/AbC123', 'see https://trello.com/c/AbC123'),
+        @([pscustomobject]@{ type = 'deck'; ref = 'https://cloud.example.com' }, 'https://cloud.example.com/apps/deck/card/42', 'card https://cloud.example.com/apps/deck/card/42'))
+    foreach ($c in $cases) {
+        $e = New-DeliveryEnv $true $c[0]; Add-PushedPlan $e '2026-12-01-a.md' $c[1]
+        Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' $c[2]
+        $s = Get-DS $e
+        Assert-Equal 'docs/piani/2026-12-01-a.md' (@($s.Plans) -join '|') $c[0].type
+    }
+}
+Test-Case 'delivery: plan in commits and plan by ticket are both reported' {
+    $e = New-DeliveryEnv $true ([pscustomobject]@{ type = 'jira'; ref = 'PROJ' })
+    Add-PushedPlan $e '2026-12-01-old.md' 'PROJ-7'
+    Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'docs/piani/2026-12-16-new.md' 'plan' 'PROJ-7 plan'
+    $s = Get-DS $e
+    Assert-Equal 'docs/piani/2026-12-16-new.md|docs/piani/2026-12-01-old.md' (@($s.Plans) -join '|') 'both, newest first'
+}
+Test-Case 'delivery: deleted plan and linked plans are ignored' {
+    $e = New-DeliveryEnv $true ([pscustomobject]@{ type = 'jira'; ref = 'PROJ' })
+    Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat')
+    Add-Commit $e.Repo 'docs/piani/gone.md' 'plan' 'plan'; Invoke-G $e.Repo @('rm', '-q', 'docs/piani/gone.md'); Invoke-G $e.Repo @('commit', '-q', '-m', 'PROJ-7 rm')
+    $s = Get-DS $e; Assert-Equal 0 @($s.Plans).Count 'deleted'
+    $out = Join-Path $e.B 'outside.md'; [IO.File]::WriteAllText($out, "Ticket: PROJ-7`n")
+    $ok = $true; try { New-Item -ItemType SymbolicLink -Path (Join-Path $e.Repo 'docs/piani/l.md') -Target $out -ErrorAction Stop | Out-Null } catch { $ok = $false }
+    if (-not $ok) { Write-Host 'SKIP symlink not creatable'; return }
+    Invoke-G $e.Repo @('add', '-A'); Invoke-G $e.Repo @('commit', '-q', '-m', 'PROJ-7 link')
+    $s = Get-DS $e; Assert-Equal 0 @($s.Plans).Count 'link'
+}
+Test-Case 'delivery: at most 3 plans, newest first' {
+    $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat')
+    foreach ($d in '2026-12-02', '2026-12-04', '2026-12-01', '2026-12-03') { Add-Commit $e.Repo "docs/piani/$d-p.md" 'plan' "plan $d" }
+    $s = Get-DS $e
+    Assert-Equal 'docs/piani/2026-12-04-p.md|docs/piani/2026-12-03-p.md|docs/piani/2026-12-02-p.md' (@($s.Plans) -join '|') 'top 3'
+}
+Test-Case 'delivery: compact JSON keeps Plans as array' {
+    $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'docs/piani/2026-12-16-p.md' 'plan' 'plan'
+    $j = ConvertTo-Json -InputObject (Get-DeliveryCompact (Get-DS $e) @()) -Depth 8
+    Assert-True ($j -match '"Plans":\s*\[') 'plans array'
 }
 Test-Case 'delivery: single file stays an array in JSON' {
     $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' 'first'
@@ -131,7 +208,7 @@ Test-Case 'delivery: commits with no net change give a warning' {
     Invoke-G $e.Repo @('rm', '-q', 'f1.txt'); Invoke-G $e.Repo @('commit', '-q', '-m', 'remove')
     $s = Get-DS $e
     Assert-True $s.Ok 'ok'; Assert-Equal 2 @($s.Commits).Count 'commits'; Assert-Equal 0 @($s.Files).Count 'files'
-    Assert-Equal 'no net changes' ($s.Warnings -join '|') 'warning'
+    Assert-Equal 'no net changes' (($s.Warnings | Where-Object { $_ -cne 'no plan found' }) -join '|') 'warning'
 }
 Test-Case 'delivery: nothing to deliver' {
     $e = New-DeliveryEnv; $s = Get-DS $e
@@ -150,7 +227,7 @@ Test-Case 'delivery: unreachable remote gives a warning and goes on' {
     $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat'); Add-Commit $e.Repo 'f1.txt' 'one' 'f1'
     Invoke-G $e.Repo @('remote', 'set-url', 'origin', (Join-Path $e.B 'gone.git'))
     $s = Get-DS $e
-    Assert-True $s.Ok 'ok'; Assert-Equal 'git fetch failed: working with local state' ($s.Warnings -join '|') 'warning'
+    Assert-True $s.Ok 'ok'; Assert-Equal 'git fetch failed: working with local state' (($s.Warnings | Where-Object { $_ -cne 'no plan found' }) -join '|') 'warning'
 }
 Test-Case 'delivery: names with space and non-ASCII get a safe diff file' {
     $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat')

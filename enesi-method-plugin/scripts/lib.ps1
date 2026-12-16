@@ -689,7 +689,29 @@ function Get-TicketKeys($tracker, [object[]]$commits) {
     return [string[]]$keys.ToArray()   # unrolls in the pipeline: callers always wrap in [string[]]@(...)
 }
 
-# Returns Ok, Problems, Warnings, Tickets (see Get-TicketKeys), Commits (Id, Author, Subject, Body), Files (all changed paths, plain),
+# Plans of the delivery (relative paths with '/', at most 3, newest name first): docs/piani/*.md among the delivered files that still
+# exist as regular files, plus, when the commits name tickets, plans whose first 'Ticket:' line names one of them. Read from disk (clean tree = HEAD).
+function Get-DeliveryPlans([string]$root, [string[]]$files, [string[]]$tickets, $tracker) {
+    $dir = Join-Path (Join-Path $root 'docs') 'piani'
+    $found = New-Object System.Collections.Generic.List[string]
+    if (-not (Test-Path -LiteralPath $dir -PathType Container) -or (Test-IsLink $dir)) { return [string[]]@() }
+    $regular = { param($rel) $f = Join-Path $root $rel; (Test-Path -LiteralPath $f -PathType Leaf) -and -not (Test-IsLink $f) }
+    foreach ($f in @($files)) { if ($f -cmatch '^docs/piani/[^/]+\.md$' -and (& $regular $f) -and -not $found.Contains($f)) { $found.Add($f) } }
+    if (@($tickets).Count -gt 0) {
+        foreach ($it in @(Get-ChildItem -LiteralPath $dir -Filter '*.md' -File -Force)) {
+            $rel = 'docs/piani/' + $it.Name
+            if ($found.Contains($rel) -or -not (& $regular $rel)) { continue }
+            $line = [IO.File]::ReadAllText($it.FullName) -split "`r?`n" | Where-Object { $_.StartsWith('Ticket:') } | Select-Object -First 1
+            if (-not $line) { continue }
+            $keys = [string[]]@(Get-TicketKeys $tracker @([pscustomobject]@{ Subject = [string]$line; Body = '' }))
+            if (@($keys | Where-Object { @($tickets) -ccontains $_ }).Count -gt 0) { $found.Add($rel) }
+        }
+    }
+    $arr = $found.ToArray(); [Array]::Sort($arr, [StringComparer]::Ordinal); [Array]::Reverse($arr)
+    return [string[]]@($arr | Select-Object -First 3)
+}
+
+# Returns Ok, Problems, Warnings, Tickets (see Get-TicketKeys), Plans (see Get-DeliveryPlans; empty on early returns), Commits (Id, Author, Subject, Body), Files (all changed paths, plain),
 # Skipped (Path, Reason: files listed in Files but without a .diff), Diffs (Path, File: name inside DiffDir),
 # DiffDir (<root>/.enesi/tmp/enesi-consegna-*, ignored by git) and Base (sha the diffs start from). Any unexpected git failure throws.
 function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir, [string]$base = '', [string]$claudeHome = '') {
@@ -697,10 +719,10 @@ function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir,
     if (-not $claudeHome) { $claudeHome = Get-ClaudeHome }
     $problems = New-Object System.Collections.Generic.List[string]
     $warnings = New-Object System.Collections.Generic.List[string]
-    $tickets = [string[]]@(); $commits = @(); $files = @(); $skipped = @(); $diffs = @(); $diffDir = ''; $baseSha = ''
+    $tickets = [string[]]@(); $plans = [string[]]@(); $commits = @(); $files = @(); $skipped = @(); $diffs = @(); $diffDir = ''; $baseSha = ''
     $done = {
         [pscustomobject]@{ Ok = ($problems.Count -eq 0); Problems = [string[]]$problems.ToArray(); Warnings = [string[]]$warnings.ToArray()
-            Tickets = [string[]]@($tickets); Commits = [object[]]@($commits); Files = [string[]]@($files); Skipped = [object[]]@($skipped); Diffs = [object[]]@($diffs); DiffDir = $diffDir; Base = $baseSha }
+            Tickets = [string[]]@($tickets); Plans = [string[]]@($plans); Commits = [object[]]@($commits); Files = [string[]]@($files); Skipped = [object[]]@($skipped); Diffs = [object[]]@($diffs); DiffDir = $diffDir; Base = $baseSha }
     }
     $git = { param([string[]]$a, [int]$t = 60, [hashtable]$v = $null) & $runner 'git' (@('--no-optional-locks', '-c', 'core.quotepath=off') + $a) $root $t $v }
     $firstErr = { param($r) ((([string]$r.Stderr) -split "`r?`n" | Where-Object { $_ } | Select-Object -First 1) -replace '[^\x20-\x7E]', '?') }
@@ -811,6 +833,8 @@ function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir,
         }
         $files = $fl.ToArray(); $skipped = $sk.ToArray(); $diffs = $df.ToArray()
         if ($files.Count -eq 0) { $warnings.Add('no net changes') }
+        $plans = [string[]]@(Get-DeliveryPlans $root ([string[]]@($files)) $tickets (Get-ProfileProp $prof 'tracker'))
+        if ($plans.Count -eq 0) { $warnings.Add('no plan found') }
     } catch {
         if ($created) { Remove-Item -LiteralPath $outDir -Recurse -Force -ErrorAction SilentlyContinue }
         throw
@@ -838,7 +862,7 @@ function Write-DeliveryFiles($st) {
 # Compact state for stdout: counts, commit subjects (no bodies, no authors), no Files list.
 function Get-DeliveryCompact($st, [string[]]$written) {
     [pscustomobject]@{
-        Ok = $st.Ok; Problems = [string[]]@($st.Problems); Warnings = [string[]]@($st.Warnings); Tickets = [string[]]@($st.Tickets)
+        Ok = $st.Ok; Problems = [string[]]@($st.Problems); Warnings = [string[]]@($st.Warnings); Tickets = [string[]]@($st.Tickets); Plans = [string[]]@($st.Plans)
         DiffDir = $st.DiffDir; Base = $st.Base
         Counts = [pscustomobject]@{ Commits = @($st.Commits).Count; Files = @($st.Files).Count; Skipped = @($st.Skipped).Count; Diffs = @($st.Diffs).Count }
         Subjects = [string[]]@(@($st.Commits) | ForEach-Object { $_.Subject })
@@ -880,7 +904,7 @@ function Remove-AllDeliveryDirs([string]$root) {
 }
 
 # Nextcloud Deck, from the approved profile tracker and the developer's own secrets.json (never printed).
-# -CommentFile: posts its text (UTF-8, cut at 1000 chars). -ToStack: moves the card to the stack named like states.delivered.
+# -CommentFile: posts its text (UTF-8, cut at 1000 chars). -ToStack: moves the card to the stack named like states.start or states.delivered.
 # $http = { param($method, $uri, $headers, [byte[]]$body) } returns the parsed JSON (tests inject a fake). Returns a one-line result; throws without headers or credentials.
 function Invoke-DeckAction([string]$root, [string]$claudeHome, [string]$card, [string]$commentFile, [string]$toStack, [scriptblock]$http) {
     if ($card -notmatch '^\d{1,12}\z') { throw 'invalid card id' }
@@ -928,8 +952,10 @@ function Invoke-DeckAction([string]$root, [string]$claudeHome, [string]$card, [s
     }
     $board = [string](Get-ProfileProp $tr 'board')
     if ($board -notmatch '^\d{1,12}\z') { throw 'tracker board (id) missing in the profile' }
-    $want = [string](Get-ProfileProp (Get-ProfileProp $tr 'states') 'delivered')
-    if (-not $want -or $toStack -cne $want) { throw '-ToStack must equal states.delivered of the profile' }
+    $sts = Get-ProfileProp $tr 'states'
+    $want = $null
+    foreach ($k in 'start', 'delivered') { $v = [string](Get-ProfileProp $sts $k); if ($v -and $toStack -ceq $v) { $want = $v; break } }
+    if (-not $want) { throw '-ToStack must equal states.start or states.delivered of the profile' }
     $base = "$ref/index.php/apps/deck/api/v1.0/boards/$board/stacks"
     $stacks = @(& $call 'GET' $base $null)
     $dest = @($stacks | Where-Object { [string]$_.title -ceq $want }); $src = @($stacks | Where-Object { @($_.cards | Where-Object { [int64]$_.id -eq [int64]$card }).Count -gt 0 })

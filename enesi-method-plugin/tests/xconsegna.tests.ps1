@@ -117,6 +117,16 @@ Test-Case 'deck: move resolves stacks by title and reorders from the source stac
     $b = $c[1].Body | ConvertFrom-Json; Assert-Equal 12 $b.stackId 'dest'; Assert-Equal 0 $b.order 'order'
     Assert-Equal 'Card 42 moved to Fatto' $out 'out'
 }
+Test-Case 'deck: move to states.start is accepted' {
+    $e = New-DeckEnv
+    [IO.File]::WriteAllText((Join-Path $e.D '.enesi/progetto.json'), $script:DeckProf.Replace('"delivered":"Fatto"', '"start":"In corso","delivered":"Fatto"'))
+    Save-ProfileApproval $e.D $e.H
+    $http = New-FakeHttp ($script:StacksJson.Replace('"title":"Fatto"', '"title":"In corso"') | ConvertFrom-Json)
+    $out = Invoke-DeckAction $e.D $e.H '42' '' 'In corso' $http
+    $bad = ''; try { $null = Invoke-DeckAction $e.D $e.H '42' '' 'Altro' $http } catch { $bad = $_.Exception.Message }
+    Remove-Item -Recurse -Force $e.D, $e.H
+    Assert-Equal 'Card 42 moved to In corso' $out 'out'; Assert-True ($bad -like '*states.start or states.delivered*') 'refusal'
+}
 Test-Case 'deck: refusals (wrong stack name, unknown card, bad id, both/neither args, no secret, unapproved) make no write' {
     $e = New-DeckEnv; $http = New-FakeHttp ($script:StacksJson | ConvertFrom-Json); $res = @{}
     foreach ($t in @(@('wrongname', '42', '', 'Altro'), @('nocard', '99', '', 'Fatto'), @('badid', '4x', '', 'Fatto'), @('both', '42', 'c.txt', 'Fatto'), @('neither', '42', '', ''))) {
