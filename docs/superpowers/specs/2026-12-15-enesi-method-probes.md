@@ -452,3 +452,8 @@ Nessuna chiamata effettuata. Intestazioni per tutte le richieste: `OCS-APIReques
 - **Trovare gli id**: `GET /index.php/apps/deck/api/v1.0/boards/{boardId}/stacks` (stack con le card), `GET .../stacks/{stackId}/cards/{cardId}` (dettaglio card, dice in quale stack/board sta); l'id card e' quello del link card.
 - Base REST: `https://<host>/index.php/apps/deck/api/v1.0`; base OCS (commenti, config): `https://<host>/ocs/v2.php/apps/deck/api/v1.0/`.
 - Da verificare al primo uso reale: base64 di `utente:password-app`, il nome dello stack "delivered" va cercato con `GET /boards/{boardId}/stacks` (la doc non fissa un nome), e quale boardId serva per card spostate tra board diversi (la doc non lo copre: stesso board).
+
+### Regole PowerShell del command consegna (VM, 2026-12-16)
+Claude Code reale come utente `Enesi srl` (`claude -p --plugin-dir <copia> --permission-mode default`), command di prova con lo stesso `allowed-tools` di `consegna.md`; provato con cartella del progetto **e** cartella del plugin con spazi nel percorso. Esito identico nei due casi:
+- **eseguite senza richiesta**: `& "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Delivery`, `-Mode Cleanup`, `-Mode Verify -Check test|format|static|build|audit`, `git status --porcelain` (8 su 8; esiti dello script coerenti: senza profilo Delivery `Ok=false`, Verify `invalid` exit 3, Cleanup exit 0);
+- **richiesta di approvazione**: `'...' | & ... -Mode Profile` ("pipeline expression source that cannot be statically validated"), `& ... -Mode Deck -Card 1 -ToStack x`, `& ... -Mode Delivery; Write-Output X`.
