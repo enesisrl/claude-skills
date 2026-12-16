@@ -112,12 +112,12 @@ Test-Case 'deck: comment is cut at 1000 chars, non-ASCII escaped, UTF-8 bytes, h
     Assert-True ($c.Body -match '\\u00e0\\u00e8\\u00ec') 'escaped'; Assert-True (@($c.Raw | Where-Object { $_ -gt 127 }).Count -eq 0) 'ascii bytes'
     Assert-True ($out -notlike "*$script:DeckPw*") 'no secret in output'
 }
-Test-Case 'deck: move resolves stacks by title and reorders from the source stack' {
+Test-Case 'deck: move resolves stacks by title and reorders into the destination stack' {
     $e = New-DeckEnv; $http = New-FakeHttp ($script:StacksJson | ConvertFrom-Json)
     $out = Invoke-DeckAction $e.D $e.H '42' '' 'Fatto' $http
     $c = $script:Calls.ToArray(); Remove-Item -Recurse -Force $e.D, $e.H
     Assert-Equal 'GET' $c[0].Method 'get'; Assert-Equal 'https://cloud.example.com/index.php/apps/deck/api/v1.0/boards/7/stacks' $c[0].Uri 'stacks uri'
-    Assert-Equal 'PUT' $c[1].Method 'put'; Assert-Equal 'https://cloud.example.com/index.php/apps/deck/api/v1.0/boards/7/stacks/11/cards/42/reorder' $c[1].Uri 'reorder uri'
+    Assert-Equal 'PUT' $c[1].Method 'put'; Assert-Equal 'https://cloud.example.com/index.php/apps/deck/api/v1.0/boards/7/stacks/12/cards/42/reorder' $c[1].Uri 'reorder uri'
     $b = $c[1].Body | ConvertFrom-Json; Assert-Equal 12 $b.stackId 'dest'; Assert-Equal 0 $b.order 'order'
     Assert-Equal 'Card 42 moved to Fatto' $out 'out'
 }

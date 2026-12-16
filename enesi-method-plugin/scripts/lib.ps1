@@ -1029,7 +1029,9 @@ function Invoke-DeckAction([string]$root, [string]$claudeHome, [string]$card, [s
     if ($dest.Count -ne 1) { throw "stack not found or ambiguous: $want" }
     if ($src.Count -ne 1) { throw "card $card not found in the board stacks" }
     if ([int64]$src[0].id -eq [int64]$dest[0].id) { return "Card $card is already in $want" }
-    $null = & $call 'PUT' "$base/$($src[0].id)/cards/$card/reorder" (& $json ([ordered]@{ order = 0; stackId = [int64]$dest[0].id }))
+    # The route's {stackId} wins over the body on the server: it must be the destination, or the card is only reordered in place
+    # (seen on a real Nextcloud: 200, "modified", card not moved). The docs call it the current stack.
+    $null = & $call 'PUT' "$base/$($dest[0].id)/cards/$card/reorder" (& $json ([ordered]@{ order = 0; stackId = [int64]$dest[0].id }))
     return "Card $card moved to $want"
 }
 
