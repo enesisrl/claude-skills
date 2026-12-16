@@ -100,13 +100,24 @@ Test-Case 'delivery: plan in commits and plan by ticket are both reported' {
 Test-Case 'delivery: deleted plan and linked plans are ignored' {
     $e = New-DeliveryEnv $true ([pscustomobject]@{ type = 'jira'; ref = 'PROJ' })
     Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat')
-    Add-Commit $e.Repo 'docs/piani/gone.md' 'plan' 'plan'; Invoke-G $e.Repo @('rm', '-q', 'docs/piani/gone.md'); Invoke-G $e.Repo @('commit', '-q', '-m', 'PROJ-7 rm')
+    Add-Commit $e.Repo 'docs/piani/keep.txt' 'x' 'keep'; Add-Commit $e.Repo 'docs/piani/gone.md' 'plan' 'plan'; Invoke-G $e.Repo @('rm', '-q', 'docs/piani/gone.md'); Invoke-G $e.Repo @('commit', '-q', '-m', 'PROJ-7 rm')
     $s = Get-DS $e; Assert-Equal 0 @($s.Plans).Count 'deleted'
     $out = Join-Path $e.B 'outside.md'; [IO.File]::WriteAllText($out, "Ticket: PROJ-7`n")
     $ok = $true; try { New-Item -ItemType SymbolicLink -Path (Join-Path $e.Repo 'docs/piani/l.md') -Target $out -ErrorAction Stop | Out-Null } catch { $ok = $false }
     if (-not $ok) { Write-Host 'SKIP symlink not creatable'; return }
     Invoke-G $e.Repo @('add', '-A'); Invoke-G $e.Repo @('commit', '-q', '-m', 'PROJ-7 link')
     $s = Get-DS $e; Assert-Equal 0 @($s.Plans).Count 'link'
+}
+Test-Case 'delivery: docs/piani as a link gives no plans' {
+    $e = New-DeliveryEnv $true ([pscustomobject]@{ type = 'jira'; ref = 'PROJ' })
+    Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat')
+    $out = Join-Path $e.B 'outdocs'; New-Item -ItemType Directory -Path $out | Out-Null
+    [IO.File]::WriteAllText((Join-Path $out '2026-12-01-p.md'), "Ticket: PROJ-7`n")
+    New-Item -ItemType Directory -Path (Join-Path $e.Repo 'docs') | Out-Null
+    $ok = $true; try { New-Item -ItemType SymbolicLink -Path (Join-Path $e.Repo 'docs/piani') -Target $out -ErrorAction Stop | Out-Null } catch { $ok = $false }
+    if (-not $ok) { Write-Host 'SKIP symlink not creatable'; return }
+    Invoke-G $e.Repo @('add', '-A'); Invoke-G $e.Repo @('commit', '-q', '-m', 'PROJ-7 link')
+    $s = Get-DS $e; Assert-Equal 0 @($s.Plans).Count 'linked dir'
 }
 Test-Case 'delivery: at most 3 plans, newest first' {
     $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat')

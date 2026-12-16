@@ -701,7 +701,9 @@ function Get-DeliveryPlans([string]$root, [string[]]$files, [string[]]$tickets, 
         foreach ($it in @(Get-ChildItem -LiteralPath $dir -Filter '*.md' -File -Force)) {
             $rel = 'docs/piani/' + $it.Name
             if ($found.Contains($rel) -or -not (& $regular $rel)) { continue }
-            $line = [IO.File]::ReadAllText($it.FullName) -split "`r?`n" | Where-Object { $_.StartsWith('Ticket:') } | Select-Object -First 1
+            $line = $null; $sr = New-Object IO.StreamReader($it.FullName, [Text.Encoding]::UTF8)   # head only: a plan can be large
+            try { for ($n = 0; $n -lt 20 -and $null -eq $line; $n++) { $l = $sr.ReadLine(); if ($null -eq $l) { break }; if ($l.StartsWith('Ticket:', [StringComparison]::Ordinal)) { $line = $l } } }
+            finally { $sr.Dispose() }
             if (-not $line) { continue }
             $keys = [string[]]@(Get-TicketKeys $tracker @([pscustomobject]@{ Subject = [string]$line; Body = '' }))
             if (@($keys | Where-Object { @($tickets) -ccontains $_ }).Count -gt 0) { $found.Add($rel) }
