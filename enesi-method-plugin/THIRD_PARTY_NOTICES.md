@@ -9,8 +9,10 @@ The `enesi-method` plugin contains text adapted from the following MIT-licensed 
 | `agents/revisore.md` | ECC `agents/php-reviewer.md` and agency-agents `engineering/engineering-code-reviewer.md` (review checklist and feedback conventions only), via the `laravel-method-reviewer` agent; rewritten in Italian and generalised |
 | `references/checklist.md` | The non-Laravel parts of the above and of ECC `skills/laravel-security`, `rules/php/security.md` and `skills/laravel-verification`; rewritten without framework references |
 | `references/laravel.md` | ECC `skills/laravel-security`, `rules/php/security.md` and `skills/laravel-verification`, and the Laravel parts of `agents/php-reviewer.md`; rewritten and condensed in Italian |
+| `skills/tdd/SKILL.md` | ECC `skills/laravel-tdd` (generic TDD method), via the `laravel-method-tdd` skill; rewritten in Italian and generalised |
+| `skills/tdd/references/laravel.md` | ECC `skills/laravel-tdd` (Laravel parts), via the `laravel-method-tdd` skill; rewritten and condensed in Italian |
 
-`references/master-legacy.md`, `references/js.md` and `references/master-laravel.md` are original text, not derived from the projects below.
+`references/master-legacy.md`, `references/js.md` and `references/master-laravel.md` and `skills/tdd/references/master-laravel.md` are original text, not derived from the projects below.
 
 ## ECC (affaan-m/ECC), tag v2.2.3
 
