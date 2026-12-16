@@ -12,7 +12,7 @@ The `enesi-method` plugin contains text adapted from the following MIT-licensed 
 | `skills/tdd/SKILL.md` | ECC `skills/laravel-tdd` (generic TDD method), via the `laravel-method-tdd` skill; rewritten in Italian and generalised |
 | `skills/tdd/references/laravel.md` | ECC `skills/laravel-tdd` (Laravel parts), via the `laravel-method-tdd` skill; rewritten and condensed in Italian |
 
-`references/master-legacy.md`, `references/js.md` and `references/master-laravel.md` and `skills/tdd/references/master-laravel.md` are original text, not derived from the projects below.
+`references/master-legacy.md`, `references/js.md`, `references/master-laravel.md` and `skills/tdd/references/master-laravel.md` are original text, not derived from the projects below.
 
 ## ECC (affaan-m/ECC), tag v2.2.3
 

@@ -13,6 +13,8 @@ metadata:
 
 Metodo generico per scrivere codice a partire dai test. Le convenzioni del progetto (nomi, classi base, database di test) stanno nel suo `CLAUDE.md`: leggilo prima e vale più di questo testo.
 
+Il metodo lascia libera l'implementazione: questa skill è l'offerta del metodo e si usa quando lo sviluppatore la sceglie. Il metodo consiglia di lavorare guidati dalla specifica (il piano approvato) e poi dai test. Una volta scelta, il ciclo qui sotto vale così com'è.
+
 ## Quando si applica
 
 Leggi `.enesi/progetto.json`. Se `verify.test` manca o è `null`, dillo allo sviluppatore e fermati: niente TDD, si segue il piano senza test automatici.
