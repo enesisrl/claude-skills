@@ -502,3 +502,8 @@ Claude reale (sonnet), plugin da `--plugin-dir`, requisiti a norma a livello ute
 - Correzioni (0576bec, 0709309): `-Mode Status` fa da sé `git status --porcelain` (exit 0 pulito, 1 modifiche elencate, 3 errore); regola esplicita "nessun comando accodato"; `Write-DeliveryFiles` copia gli allegati in `<DiffDir>/references/`; revisori in primo piano.
 - Terzo giro: **nessun rifiuto**. Delivery, Verify (5 controlli), Status, `verifica.txt`, revisore (legge commit, diff, piano, allegati copiati), Cleanup, riepilogo con "puoi fare il push".
 - VM Windows (Claude reale, utente "Enesi srl", cartella con spazi): `& "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Status` eseguito senza richiesta (exit 1, `changes: ?? a.txt`); con `-Dir x` chiede approvazione. Suite: Mac 209, VM 207 (PS 5.1 + git).
+
+### Prova e2e di `/enesi-method:consegna` su Windows (VM, 2026-12-16)
+Requisiti installati sulla VM con i comandi mostrati da `-Mode Check` (marketplace EGM, `egm@egm`, `claude-code-setup@claude-plugins-official`; Graphify c'era già): `requirements: OK`. Progetto di prova in `C:\ProgramData\enesiprobe\w2e\proj con spazi` (remote bare locale, commit con piano, profilo approvato nella home dell'utente della VM), Claude reale come "Enesi srl", `--permission-mode acceptEdits`.
+- Strumento PowerShell con `& "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" ...`: Delivery, Verify (`test`), Status, `verifica.txt`, revisore in primo piano (commit, diff, piano, `references/` copiati), Cleanup. **Nessun rifiuto.**
+- Esito del revisore coerente: "da correggere" (il controllo `test` del profilo di prova, `git --version`, non esercita la funzione), piano giudicato aderente, "puoi fare il push" negato con la via della forzatura motivata.
