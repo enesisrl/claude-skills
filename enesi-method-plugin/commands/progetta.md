@@ -26,10 +26,16 @@ Queste chiamate chiedono l'approvazione: va bene.
 
 ## 0. Da dove ripartire
 
-Leggi `.enesi/progetto.json` (stack, `verify.test`, `tracker`). Se manca, rimanda a `/enesi-method:onboarding` e fermati. Poi guarda `.enesi/tmp/egm/`:
-
-- vuota o assente: lavoro nuovo, passo 1;
-- c'è `egm_lite_checklist.md`, `concepts_brief.md`, `design_draft.md` o `goldfish_review_report.md`: c'è un lavoro in corso. Dillo, con i file trovati, e chiedi se **riprenderlo** (vai al passo della taglia: dopo `concepts_brief.md` serve `/egm:egm-draft`, dopo `design_draft.md` senza report serve `/egm:egm-review-loop`, con la checklist o il report si passa all'approvazione, passo 4) oppure **svuotare** la cartella (solo dopo un sì) e partire da capo. Un lavoro di progettazione alla volta per copia di lavoro.
+1. **Profilo**: leggi `.enesi/progetto.json` (stack, `verify.test`, `tracker`). Se manca, rimanda a `/enesi-method:onboarding` e fermati. Qui il profilo serve solo per le proposte: se all'avvio della sessione è comparso l'avviso "not approved on this machine", dillo (la consegna lo rifiuterà) e consiglia `/enesi-method:onboarding`, strada "configura questa macchina"; poi prosegui.
+2. **Link, prima di tutto**: prima di svuotare, spostare o scrivere qualunque cosa, controlla che `.enesi`, `.enesi/tmp`, `.enesi/tmp/.gitignore` e `.enesi/tmp/egm` (quelli che esistono) non siano link simbolici o junction. Se uno lo è, **rifiuta** e spiega (stessa regola della consegna): non toccare nulla in `.enesi/`.
+3. **File EGM nella root**: se nella root ci sono file EGM (`egm_lite_checklist.md`, `egm_lite_alternatives.md`, `concepts_brief.md`, `design_draft.md`, `goldfish_review_report.md`, altri `*_report.md` scritti da EGM), elencali e proponi di spostarli in `.enesi/tmp/egm/` (dopo un sì; se la cartella non c'è, creala). Non spostare file che non riconosci come EGM. Se lo sviluppatore rifiuta, tienine conto come lavoro in corso.
+4. **Lavoro nuovo o in corso**: guarda `.enesi/tmp/egm/`.
+   - vuota o assente: lavoro nuovo, passo 1;
+   - **qualunque file** presente: c'è un lavoro in corso. Dillo, con i file trovati, e chiedi se **riprenderlo** oppure **svuotare** la cartella (solo dopo un sì) e partire da capo dal passo 1. Un lavoro di progettazione alla volta per copia di lavoro.
+5. **Ripresa**: se ticket e taglia non sono noti dalla conversazione:
+   - ticket (solo se il profilo ha `tracker`): richiedilo (o "nessuno"); **non** riproporre lo spostamento in `states.start`, chiedi solo se è già stato fatto, e proponilo come al passo 2 solo se lo sviluppatore dice di no;
+   - taglia: con `egm_lite_checklist.md` è **piccolo** (fallo confermare); con `concepts_brief.md` o `design_draft.md` **chiedi** se è medio o progetto, non dedurlo.
+   Poi riparti dal punto giusto: dopo `concepts_brief.md` serve `/egm:egm-draft`; dopo `design_draft.md` senza `goldfish_review_report.md` serve `/egm:egm-review-loop`; con la checklist o il report si passa all'approvazione (passo 4). Fai comunque i controlli del passo 1 (riga nel `CLAUDE.md`, `.gitignore`) se mancano.
 
 ## 1. Preparazione
 
@@ -37,7 +43,7 @@ Leggi `.enesi/progetto.json` (stack, `verify.test`, `tracker`). Se manca, rimand
    - Manca: proponi di aggiungere la riga `EGM artifact directory: .enesi/tmp/egm` (se manca il file, proponi di crearlo con solo questa riga); scrivila dopo un sì.
    - C'è con `.enesi/tmp/egm`: niente da fare.
    - C'è con **un altro valore**: non cambiarla. Avvisa che le bozze EGM potrebbero finire nel working tree e bloccare la consegna (working tree non pulito); la scelta è dello sviluppatore.
-2. **`.enesi/tmp/.gitignore`** con il solo contenuto `*`: se `.enesi`, `.enesi/tmp` o il `.gitignore` sono link simbolici, **rifiuta** e spiega (stessa regola della consegna). Se il file manca o ha un altro contenuto, proponi di scriverlo; crealo dopo un sì. Crea anche la cartella `.enesi/tmp/egm/` se manca.
+2. **`.enesi/tmp/.gitignore`** con il solo contenuto `*` (i link sono già stati controllati al passo 0). Se il file manca o ha un altro contenuto, proponi di scriverlo; crealo dopo un sì. Crea anche la cartella `.enesi/tmp/egm/` se manca.
 
 ## 2. Ticket
 
@@ -56,7 +62,7 @@ Solo se il profilo ha `tracker`.
 
 Proponi la taglia dalla descrizione del lavoro; lo sviluppatore conferma o corregge:
 
-- **piccolo** (domanda, fix, ritocco): `/egm:egm-lite`, fino alla checklist approvata dalla revisione goldfish (spec review). Fermarsi prima di `exec`: l'implementazione viene dopo il salvataggio del piano.
+- **piccolo** (domanda, fix, ritocco): `/egm:egm-lite`, fino alla checklist approvata dalla revisione goldfish (spec review). **Di' allo sviluppatore di fermare egm-lite prima di `exec`** (non digitare `exec` né "Proceed") e di rilanciare `/enesi-method:progetta`: l'implementazione viene solo dopo il salvataggio del piano.
 - **medio** (modifica o funzionalità): `/egm:egm-brainstorm`, poi `/egm:egm-draft`, poi `/egm:egm-review-loop` su `design_draft.md` con il revisore `implementation_readiness`, fino a **converged**.
 - **progetto** (progetto intero o più componenti): `/egm:egm` (percorso completo scelto da EGM), chiuso comunque da `/egm:egm-review-loop` fino a converged.
 
@@ -69,11 +75,11 @@ Indica allo sviluppatore **il prossimo command da digitare**, uno alla volta, gi
 
 Digli di rilanciare `/enesi-method:progetta` quando il workflow è finito.
 
-A ogni avvio, se nella **root** trovi file EGM (`egm_lite_checklist.md`, `egm_lite_alternatives.md`, `concepts_brief.md`, `design_draft.md`, `goldfish_review_report.md`, altri `*_report.md` scritti da EGM), elencali e proponi di spostarli in `.enesi/tmp/egm/` (dopo un sì). Non spostare file che non riconosci come EGM.
+Se EGM scrive comunque i file nella root, al rilancio li sposta il passo 0.
 
 ## 4. Approvazione
 
-- **Piccolo**: approvato se `egm_lite_checklist.md` ha la riga `**Spec Review Status:** Verified [✅ LGTM]` (o una riga `Spec Review Status` equivalente senza problemi aperti).
+- **Piccolo**: approvato se `egm_lite_checklist.md` ha la riga `**Spec Review Status:** Verified [✅ LGTM]`. Una riga `Spec Review Status` in altra forma vale solo se mostra chiaramente zero problemi aperti; altrimenti non è approvato.
 - **Medio e progetto**: approvato se il review-loop è **converged** (EGM chiude con "The review loop has completed after N rounds (converged)"). Chiedi allo sviluppatore l'esito e ricontrollalo in `goldfish_review_report.md`, se c'è.
 - Se il testo EGM non è leggibile o ha un formato diverso, fidati di quello che dice lo sviluppatore.
 - Non approvato: indica il command EGM per continuare (passo 3) e fermati.
