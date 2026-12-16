@@ -103,6 +103,7 @@ Su Windows senza Node `install.ps1` si ferma a `npx`: il plugin è comunque già
 
 - Se manca nella root: analizza davvero il sito (struttura delle cartelle, entry point, configurazione, come si avvia, comandi di test/build, convenzioni visibili nel codice) e proponi il testo; crealo dopo la conferma. Sui `master-legacy` l'analisi è generica.
 - Se c'è: leggilo, proponi solo le aggiunte mancanti, una per una. Non riscriverlo e non riordinarlo.
+- In entrambi i casi proponi anche la riga `EGM artifact directory: .enesi/tmp/egm` (le bozze di EGM restano fuori da git, in `.enesi/tmp/`), con conferma. Se c'è già una riga `EGM artifact directory` con un altro valore, non cambiarla: avvisa che le bozze EGM potrebbero finire nel working tree e bloccare la consegna.
 
 ### 5. Laravel Boost (solo `laravel` e `master-laravel`)
 
@@ -205,7 +206,7 @@ Esegui `/claude-code-setup:claude-automation-recommender` sul progetto e riporta
 ### 9. Riepilogo
 
 Elenca:
-- cosa è stato fatto (tipo di sito, `CLAUDE.md`, Boost, profilo, tracker, `locale.json`);
+- cosa è stato fatto (tipo di sito, `CLAUDE.md` con le aggiunte, compresa la riga `EGM artifact directory: .enesi/tmp/egm`, Boost, profilo, tracker, `locale.json`);
 - cosa resta (es. Boost saltato e perché, plugin Master da installare, `master-upgrade` consigliato, automazioni non applicate); sui Master ricorda che `laravel-boost` funziona solo con il DB del progetto acceso (se è `failed`: avvia il DB, poi `/mcp`);
 - i file da committare: `.enesi/progetto.json`, `CLAUDE.md`, `.gitignore`, `private/composer.json` e `composer.lock`, `private/config/boost.php`, `.claude/skills/` di Boost. Non `.mcp.json` se contiene percorsi della macchina, mai `locale.json`;
 - i file da committare (rimozioni): quelli tolti dalla pulizia di `private/` del passo 5.

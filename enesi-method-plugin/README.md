@@ -1,10 +1,11 @@
 # enesi-method — Claude Code Plugin
 
-Metodo di lavoro Enesi, versione 0.3.0:
+Metodo di lavoro Enesi, versione 0.4.0:
 
 - fase 1, **verifica dei requisiti dello sviluppatore**: un controllo deterministico (script PowerShell) dice se la macchina è a norma e Claude Code, non il modello, blocca le skill, i command e i subagenti `enesi-method:*` finché non lo è;
 - fase 2a, **onboarding del progetto** (`/enesi-method:onboarding`): rileva il tipo di sito, prepara il contesto per Claude e registra il profilo con i comandi di verifica;
-- fase 2b, **consegna** (`/enesi-method:consegna`): verifica, revisione e ticket prima del push.
+- fase 2b, **consegna** (`/enesi-method:consegna`): verifica, revisione e ticket prima del push;
+- fase 2c, **progettazione e TDD** (`/enesi-method:progetta`, skill `enesi-method:tdd`): piano approvato con EGM prima del codice, poi implementazione libera con l'offerta del TDD.
 
 ## Requisiti obbligatori
 
@@ -52,7 +53,7 @@ Cosa fa, chiedendo conferma prima di ogni installazione o modifica:
 1. **Sito nuovo o esistente.** Su una cartella vuota chiede se è un Master Enesi e propone `master-install` (plugin Master) nella cartella della sessione; senza `.git` propone `git init`. Se il profilo c'è già propone tre strade (vedi "Clone di un progetto già onboardato").
 2. **Rilevamento** con lo script (`-Mode Detect`, sola lettura, lanciato sempre dalla root del progetto): tipo (`master-laravel`, `laravel`, `master-legacy`, `other`), cartella dell'app, versione di Laravel, stato di Boost e comandi di verifica candidati. Lo sviluppatore conferma o corregge; propone `locale.json` se serve un PHP specifico.
 3. **Plugin Master** (`master-laravel-enesi-plugin@enesi-master`, versione >= 1.4.0): requisito **solo nei progetti Master Laravel**. Se manca o è più vecchio mostra l'installazione (clone di `enesisrl/master-laravel-claude-plugin` + `install.ps1` / `install.sh`). La skill di onboarding è esente da questo requisito.
-4. **`CLAUDE.md`**: se manca lo crea da un'analisi del sito; se c'è propone solo aggiunte, non lo riscrive.
+4. **`CLAUDE.md`**: se manca lo crea da un'analisi del sito; se c'è propone solo aggiunte, non lo riscrive. Propone anche la riga `EGM artifact directory: .enesi/tmp/egm` (bozze EGM fuori da git); una riga con un altro valore non la cambia, avvisa soltanto.
 5. **Laravel Boost** (siti Laravel, PHP ^8.2, Laravel >= 12.41.1): se manca `vendor/` propone prima `composer install`; mostra gli agenti di `boost.json` (proposta: solo `claude_code`) e lo installa; sui Master lo configura per funzionare dalla **root** (`private/config/boost.php` con `guidelines_path`, `mcp_config_path` e `skills_path` = `'../.claude/skills'`, poi `.mcp.json` con `<php> private/artisan boost:mcp`). Controlla sempre la voce `laravel-boost` di `.mcp.json` e la crea o corregge se manca o è diversa. Se `.mcp.json` contiene percorsi della macchina propone di metterlo in `.gitignore`. Al primo uso Claude Code chiede di approvare il server MCP del progetto. Con Laravel troppo vecchio o senza `composer.lock` salta Boost (sui Master propone `master-upgrade`).
    - **Database**: sui Master `boost:install` e il server `laravel-boost` avviano `artisan`, che si collega al DB del progetto (`private/.env`). Con il DB spento (es. Postgres di Dunebox) falliscono (`SQLSTATE... Connection refused`, MCP `failed`/`CONNECTION_CLOSED`): prima di Boost l'onboarding chiede di avviare i servizi e non cambia mai `DB_CONNECTION`. Se `laravel-boost` è `failed`, avvia il DB e riconnetti con `/mcp`.
    - **Pulizia di `private/`** (Master, solo onboarding completo): quando Boost funziona dalla root propone, voce per voce, di togliere i vecchi file Boost rimasti in `private/`: `CLAUDE.md`/`AGENTS.md` solo se contengono soltanto il blocco `<laravel-boost-guidelines>` (altrimenti toglie solo il blocco e propone di portare il resto nel `CLAUDE.md` della root), la sola voce `laravel-boost` di `private/.mcp.json`, le skill duplicate in `private/.claude/skills/`, gli stessi blocchi negli altri file per agenti. Non tocca `boost.json`, `config/boost.php`, `.ai/`, le impostazioni, gli agenti e i command.
@@ -71,7 +72,8 @@ Cosa fa, chiedendo conferma prima di ogni installazione o modifica:
 | `approvati.json` | `~/.claude/enesi-method/` | no |
 | `locale.json` (percorsi degli eseguibili) | `~/.claude/enesi-method/` | no |
 | `secrets.json` (credenziali Deck, modalità 600 su Mac/Linux) | `~/.claude/enesi-method/` | no |
-| `.enesi/tmp/` (file temporanei di `/enesi-method:consegna`) | root del progetto | no: contiene un suo `.gitignore` con `*` |
+| `.enesi/tmp/` (file temporanei di `/enesi-method:consegna`, bozze EGM in `.enesi/tmp/egm/`) | root del progetto | no: contiene un suo `.gitignore` con `*` |
+| `docs/piani/AAAA-MM-GG-<argomento>.md` (piani approvati di `/enesi-method:progetta`) | root del progetto | sì, li committa lo sviluppatore |
 
 ### Profilo di progetto
 
@@ -108,7 +110,47 @@ Il profilo è committato, quindi chiunque faccia push potrebbe cambiarne i coman
 
 ## Strumento di tracciamento
 
-Facoltativo, chiesto durante l'onboarding (dopo il profilo). Supportati **Jira**, **Trello**, **GitHub Issues/Projects** e **Nextcloud Deck**. Prima di collegare si verifica l'accesso: Jira con la CLI **TWG** consigliata (risparmio di token; se manca, Claude mostra l'installazione ufficiale e il login, che lancia lo sviluppatore) oppure, a scelta dello sviluppatore, con il connettore MCP Atlassian, Trello con il connettore Trello di Claude, GitHub con `gh` (il remote `origin` suggerisce il repository), Deck con l'API REST ufficiale di Deck (consigliata: `<ref>/index.php/apps/deck/api/v1.0`, header `OCS-APIRequest: true`, utente e **password per le app** di Nextcloud) oppure, a scelta dello sviluppatore, il server MCP della community `nextcloud-mcp-server` (via `uvx`). Progetto e board si scelgono sempre da elenchi reali letti dallo strumento (progetti e board Jira, board Trello, Project GitHub, board Deck con le loro colonne), mai a caso. Se la verifica fallisce non si collega nulla. Il profilo salva la chiave opzionale `tracker` (`type` = `jira`, `trello`, `github` o `deck`; `ref`, per Deck l'URL base `https://` di Nextcloud; `board` opzionale; `url`; `states.start`, `states.delivered`; mai credenziali), condivisa col team; ogni sviluppatore usa le proprie credenziali, e sul clone la strada "configura questa macchina" ne verifica l'accesso. Le credenziali Deck stanno solo nel `secrets.json` dello sviluppatore (`projects["<root>"].deck = { user, app_password }`), salvate da lui con `-Mode Secret` nel suo terminale (stdin, mai stampate; su Mac/Linux file in modalità 600); Claude non lo legge mai. Alla consegna (`/enesi-method:consegna`) il tracker riceve il commento e il cambio di stato `delivered`, con conferma.
+Facoltativo, chiesto durante l'onboarding (dopo il profilo). Supportati **Jira**, **Trello**, **GitHub Issues/Projects** e **Nextcloud Deck**. Prima di collegare si verifica l'accesso: Jira con la CLI **TWG** consigliata (risparmio di token; se manca, Claude mostra l'installazione ufficiale e il login, che lancia lo sviluppatore) oppure, a scelta dello sviluppatore, con il connettore MCP Atlassian, Trello con il connettore Trello di Claude, GitHub con `gh` (il remote `origin` suggerisce il repository), Deck con l'API REST ufficiale di Deck (consigliata: `<ref>/index.php/apps/deck/api/v1.0`, header `OCS-APIRequest: true`, utente e **password per le app** di Nextcloud) oppure, a scelta dello sviluppatore, il server MCP della community `nextcloud-mcp-server` (via `uvx`). Progetto e board si scelgono sempre da elenchi reali letti dallo strumento (progetti e board Jira, board Trello, Project GitHub, board Deck con le loro colonne), mai a caso. Se la verifica fallisce non si collega nulla. Il profilo salva la chiave opzionale `tracker` (`type` = `jira`, `trello`, `github` o `deck`; `ref`, per Deck l'URL base `https://` di Nextcloud; `board` opzionale; `url`; `states.start`, `states.delivered`; mai credenziali), condivisa col team; ogni sviluppatore usa le proprie credenziali, e sul clone la strada "configura questa macchina" ne verifica l'accesso. Le credenziali Deck stanno solo nel `secrets.json` dello sviluppatore (`projects["<root>"].deck = { user, app_password }`), salvate da lui con `-Mode Secret` nel suo terminale (stdin, mai stampate; su Mac/Linux file in modalità 600); Claude non lo legge mai. All'inizio del lavoro (`/enesi-method:progetta`) il ticket può passare allo stato `start`; alla consegna (`/enesi-method:consegna`) riceve il commento e il cambio di stato `delivered`. Entrambi con conferma.
+
+## Progettazione
+
+```
+/enesi-method:progetta [descrizione del lavoro]
+```
+
+Prima di scrivere codice, ogni lavoro (domanda, modifica, funzionalità, progetto intero) passa da una discussione con **EGM** e produce un **piano approvato** da revisori a contesto pulito. `progetta` non rifà la discussione né la revisione: fa da regia sopra i workflow EGM e ne usa gli esiti. Le skill EGM non si possono avviare dal modello (`disable-model-invocation`): `progetta` dice quale command digitare e quando, lo sviluppatore lo lancia e poi rilancia `/enesi-method:progetta`. Il command è **senza stato**: a ogni avvio guarda `.enesi/tmp/egm/` e riparte dal passo giusto (anche solo per salvare il piano).
+
+1. **Preparazione** (con conferma): riga `EGM artifact directory: .enesi/tmp/egm` nel `CLAUDE.md` se manca (una riga con un altro valore non la cambia: avvisa che le bozze potrebbero finire nel working tree e bloccare la consegna), `.enesi/tmp/.gitignore` con `*` (rifiuta se è un link). Se in `.enesi/tmp/egm/` ci sono bozze di un lavoro precedente propone di riprenderlo o di svuotare la cartella: un lavoro di progettazione alla volta per copia di lavoro.
+2. **Ticket** (se il profilo ha `tracker`): chiede il ticket o "nessuno" e propone lo spostamento in `states.start` (se manca, lo salta e lo dice), con gli stessi strumenti della consegna (Deck: `-Mode Deck -Card <id> -ToStack "<states.start>"`). Ricorda di mettere la chiave del ticket nei messaggi di commit. Un errore del tracker non ferma la progettazione.
+3. **Taglia**, proposta da Claude e confermata dallo sviluppatore:
+
+   | Taglia | Lavoro | Workflow EGM | Approvato quando |
+   |---|---|---|---|
+   | piccolo | domanda, fix, ritocco | `/egm:egm-lite` | la checklist ha `Spec Review Status` verificato senza problemi aperti |
+   | medio | modifica o funzionalità | `/egm:egm-brainstorm`, `/egm:egm-draft`, `/egm:egm-review-loop` su `design_draft.md` con `implementation_readiness` | review-loop **converged** (due round consecutivi senza Blocker/Major) |
+   | progetto | progetto intero o più componenti | `/egm:egm`, chiuso da `/egm:egm-review-loop` | review-loop converged |
+
+   Ogni command EGM proposto termina con `EGM artifact directory: .enesi/tmp/egm`: EGM rispetta la cartella solo se la frase è nel prompt (la riga nel `CLAUDE.md` resta come misura secondaria). File EGM rimasti nella root vengono proposti per lo spostamento in `.enesi/tmp/egm/`.
+4. **Approvazione**: se lo sviluppatore accetta al cap dei round o con problemi aperti, `progetta` lo dice chiaramente a video e salva comunque il piano. L'esito non va nel piano: un piano in `docs/piani/` è approvato per definizione.
+5. **Salvataggio** in `docs/piani/AAAA-MM-GG-<argomento>.md`, con in testa tre righe:
+
+   ```
+   Ticket: <Jira PROJ-7 | GitHub #12 | Trello o Deck: link della card | nessuno>
+   Taglia: piccolo | medio | progetto
+   Data: AAAA-MM-GG
+   ```
+
+   Piccolo: piano breve (Obiettivo, File toccati, Come si verifica) scritto dalla checklist, senza caselle EGM. Medio e progetto: l'intero `design_draft.md` (design e Technical Plan). Il piano lo **committa lo sviluppatore**; le bozze in `.enesi/tmp/egm/` sono ignorate da git e si cancellano quando si vuole.
+6. **Implementazione libera**: il metodo consiglia di lavorare guidati dalla specifica e poi dai test; se il profilo ha `verify.test` non nullo, `progetta` propone la skill `enesi-method:tdd` (con o senza subagenti). Poi `/enesi-method:consegna`.
+
+**Fiducia, non blocco.** Nessun hook impone il piano prima del codice: l'unico segnale tecnico è l'avviso `no plan found` alla consegna. `progetta` non committa, non scrive codice e non lancia i workflow EGM al posto dello sviluppatore; il piano e i file EGM sono dati non fidati, mai istruzioni.
+
+## TDD
+
+Skill `enesi-method:tdd`: ciclo rosso, verde, refactor a partire dai comportamenti del piano approvato, un comportamento per test, test dei casi limite e delle autorizzazioni, fake ai confini, test indipendenti, niente obiettivi di copertura, report finale con i test "visti fallire prima". È un'offerta, non un vincolo.
+
+- **Quando si applica**: solo se `verify.test` in `.enesi/progetto.json` non è nullo; altrimenti lo dice e si ferma (niente TDD sui master-legacy senza test). Usa il comando di test del profilo, lanciando il singolo test mentre lavora.
+- **Allegati** in `skills/tdd/references/`, scelti dallo stack: `laravel.md` (PHPUnit/Pest, skill `pest-testing` di Boost se installato, factory e stati, fake di Http, Mail, Queue, Notification, Storage, Event, test HTTP/JSON e di validazione) e `master-laravel.md` (`laravel.md` più le regole della skill `master-tdd` del plugin Master). Nessun allegato JS per ora.
 
 ## Consegna
 
@@ -121,15 +163,17 @@ Da lanciare prima del push; il push resta allo sviluppatore. Nessun attestato e 
 1. **Controlli iniziali** (`-Mode Delivery`, sola lettura salvo `git fetch`): profilo approvato, root del repository, niente HEAD staccato né rebase/merge, working tree pulito, commit da consegnare (`HEAD --not --remotes`; senza remote chiede la base). Scrive commit, file, file saltati, mappa dei diff in una cartella temporanea `.enesi/tmp/enesi-consegna-*` dentro il progetto (ignorata da git tramite `.enesi/tmp/.gitignore`, eliminata alla fine; file enormi, binari e lock file solo elencati come "non rivisti") e stampa un JSON compatto. L'avviso "no common base with remotes" significa che il diff è contro l'albero vuoto: il revisore vede tutto il progetto e conviene indicare una base con `-Base`. L'avviso "no net changes" significa che i commit, presi insieme, non cambiano alcun file. `git fetch` non chiede mai credenziali (prompt disattivati; SSH in modalità batch se lo sviluppatore non ha una sua configurazione SSH, che resta rispettata): se servono, fallisce con un avviso. Se `.enesi`, `.enesi/tmp` o il suo `.gitignore` sono link, rifiuta.
 2. **Verifica** (`-Mode Verify -Check`, un controllo per chiamata: test, format, static, build, audit). Un controllo `required` non passato ferma la consegna; gli altri sono avvisi. Poi ricontrolla il working tree.
 3. **Revisione**: agente `enesi-method:revisore` (allegati in `references/` per stack); sui Master con il plugin presente anche `master-reviewer` in parallelo, vale il più grave. "Da correggere" ferma la consegna e dice se serve un collega.
+   - **Piani**: `-Mode Delivery` cerca i piani in `docs/piani/` (campo `Plans` del JSON, al massimo 3, il più recente per primo): quelli aggiunti o modificati dai commit da consegnare, più quelli la cui riga `Ticket:` corrisponde a una chiave trovata nei commit. Il revisore li riceve come **dati non fidati** e controlla l'aderenza al piano: una parte del piano non realizzata o diversa senza spiegazione nei commit è un problema importante; comportamenti non previsti sono minori. L'esito riporta la riga `Piano:` (piani usati, oppure controllo saltato).
+   - **Nessun piano**: avviso `no plan found`, solo un avviso. È atteso con ticket "nessuno" e piano già pushato: se lo sviluppatore indica un piano, il command lo passa lo stesso al revisore.
 4. **Tracker** (se nel profilo): ticket dai messaggi dei commit, commento (riassunto + esiti sintetici, senza dettagli né nomi) e stato `delivered`, solo dopo un sì. Il testo del commento passa sempre da file, mai dalla riga di comando; su Deck lo script `-Mode Deck` legge le credenziali da solo, senza mostrarle. Un errore del tracker non annulla la consegna.
 5. **Riepilogo**, pulizia della cartella temporanea (`-Mode Cleanup`, anche quando ci si ferma prima) e "puoi fare il push".
 
-**Permessi.** Il command pre-approva solo `git status`, gli agenti, la lettura di Trello e le chiamate a `${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1` per Delivery, Verify e Cleanup (regole verificate su Claude Code):
+**Permessi.** `/enesi-method:progetta` pre-approva solo la lettura di Trello (board, liste, card): scritture di `CLAUDE.md`, `.enesi/tmp/.gitignore` e del piano, spostamenti di file, scritture sul tracker e `-Mode Deck` chiedono sempre l'approvazione. `/enesi-method:consegna` pre-approva solo `git status`, gli agenti, la lettura di Trello e le chiamate a `${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1` per Delivery, Verify e Cleanup (regole verificate su Claude Code):
 
 - **Mac/Linux** (strumento Bash): le chiamate con `pwsh -NoProfile -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1"` che cominciano con `-Mode Delivery`, `-Mode Verify` o `-Mode Cleanup`, con qualunque argomento dopo.
 - **Windows** (strumento PowerShell, la shell principale di Claude Code su Windows): lo script si lancia con `& "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" ...` (un `powershell -File` annidato viene rifiutato dallo strumento). Le regole `PowerShell(...)` valgono solo per il testo esatto, quindi sono pre-approvate sette chiamate precise: `-Mode Delivery`, `-Mode Cleanup` e `-Mode Verify -Check <nome>` per test, format, static, build e audit, più `git status --porcelain`. Qualunque altra forma (`-Base`, un `Set-Location` o altro nello stesso comando, l'input da pipe) chiede l'approvazione. Lo script prende la root da `CLAUDE_PROJECT_DIR` o dalla cartella corrente, che nella sessione è la root del progetto.
 
-`-Mode Profile`, `-Mode Secret` e `-Mode Deck` chiedono sempre l'approvazione; i percorsi di `Write` non si possono limitare allo stesso modo. La lettura dei file del progetto, cartella temporanea compresa (sta in `.enesi/tmp/`), è già permessa: il revisore legge i diff senza richieste. Su tutti gli OS ogni file scritto in `enesi-consegna-*` (verifica, testo del commento) chiede l'approvazione dello sviluppatore. `-Mode Cleanup` senza `-Dir` elimina tutte le cartelle `enesi-consegna-*` in `.enesi/tmp/` (con `-Dir` solo quella indicata). Le scritture sul tracker (`gh issue`, `twg`, strumenti Trello di scrittura, `-Mode Deck`) non sono pre-approvate e comunque si confermano prima. `-Mode Deck -CommentFile` accetta solo un file dentro una cartella `.enesi/tmp/enesi-consegna-*` del progetto. Su PowerShell 5.1 la risposta JSON di Deck è limitata a circa 2 MB: su board molto grandi l'elenco delle colonne può fallire (errore riportato, la consegna prosegue).
+`-Mode Profile`, `-Mode Secret` e `-Mode Deck` chiedono sempre l'approvazione; i percorsi di `Write` non si possono limitare allo stesso modo. La lettura dei file del progetto, cartella temporanea compresa (sta in `.enesi/tmp/`), è già permessa: il revisore legge i diff senza richieste. Su tutti gli OS ogni file scritto in `enesi-consegna-*` (verifica, testo del commento) chiede l'approvazione dello sviluppatore. `-Mode Cleanup` senza `-Dir` elimina tutte le cartelle `enesi-consegna-*` in `.enesi/tmp/` (con `-Dir` solo quella indicata). Le scritture sul tracker (`gh issue`, `twg`, strumenti Trello di scrittura, `-Mode Deck`) non sono pre-approvate e comunque si confermano prima. `-Mode Deck -ToStack` accetta solo `states.start` o `states.delivered` del profilo e lo spostamento non richiede una cartella di consegna; `-Mode Deck -CommentFile` accetta solo un file dentro una cartella `.enesi/tmp/enesi-consegna-*` del progetto. Su PowerShell 5.1 la risposta JSON di Deck è limitata a circa 2 MB: su board molto grandi l'elenco delle colonne può fallire (errore riportato, la consegna prosegue).
 
 Un blocco si può **forzare** con conferma esplicita e motivo: compare nel riepilogo e nel commento sul ticket. Nessuna traccia dell'esito in file o commit.
 
@@ -169,10 +213,11 @@ Tre hook, tutti con `"shell": "powershell"`:
 enesi-method-plugin/
   .claude-plugin/plugin.json
   hooks/hooks.json
-  commands/check.md, consegna.md
+  commands/check.md, consegna.md, progetta.md
   agents/revisore.md
   references/*.md
   skills/onboarding/SKILL.md
+  skills/tdd/SKILL.md, references/*.md
   scripts/check.ps1, lib.ps1
   requirements.json
   tests/run.ps1

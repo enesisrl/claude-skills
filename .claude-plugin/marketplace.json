@@ -34,7 +34,7 @@
     {
       "name": "enesi-method",
       "source": "./enesi-method-plugin",
-      "description": "Metodo di lavoro Enesi: verifica i requisiti dello sviluppatore (EGM, Graphify, claude-code-setup) e blocca le skill, i command e i subagenti enesi-method finché non si è a norma; onboarding del progetto con rilevamento del tipo di sito, profilo di verifica .enesi/progetto.json, CLAUDE.md e Laravel Boost in root sui Master. Command /enesi-method:check e /enesi-method:consegna (verifica, revisione e ticket prima del push) e skill /enesi-method:onboarding."
+      "description": "Metodo di lavoro Enesi: verifica i requisiti dello sviluppatore (EGM, Graphify, claude-code-setup) e blocca le skill, i command e i subagenti enesi-method finché non si è a norma; onboarding del progetto con rilevamento del tipo di sito, profilo di verifica .enesi/progetto.json, CLAUDE.md e Laravel Boost in root sui Master. Command /enesi-method:check, /enesi-method:progetta (piano approvato con EGM prima del codice) e /enesi-method:consegna (verifica, revisione col piano e ticket prima del push), skill /enesi-method:onboarding e enesi-method:tdd."
     }
   ]
 }

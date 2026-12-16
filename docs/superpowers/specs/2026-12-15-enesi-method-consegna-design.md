@@ -24,7 +24,7 @@ Protetto dal gate della fase 1 e dal requisito condizionale del plugin Master. M
 2. **Verifica** (script, `-Mode Verify -Check <nome>`, **un controllo per chiamata**, così ogni chiamata resta sotto il limite di 10 minuti dello strumento shell): ordine fisso test, format, static, build, audit; ogni controllo nella sua `cwd`, segnaposti risolti per la macchina, timeout per controllo (default **540 s**, chiave opzionale `timeout` nel profilo; per valori oltre 540 s il command lo lancia in background e attende). Esiti: passato / fallito / saltato (`null`) / non eseguibile / timeout. Output: ultime righe (default 40) ASCII. Exit code distinti: 0 passato o saltato, 1 fallito/timeout/non eseguibile, 3 con esito `invalid` (profilo non approvato o non valido, controllo sconosciuto, `cwd` fuori dalla root o che passa da un link: nulla eseguito). Il profilo si legge una volta: hash dell'approvazione e parsing sugli stessi byte.
    - Un `required` non passato **ferma** la consegna dopo aver mostrato gli esiti, salvo forzatura confermata. I non `required` sono avvisi.
    - Dopo la verifica: ricontrollare il working tree; se build o test hanno modificato file tracciati, fermarsi e mostrarli.
-3. **Revisione**: il command lancia l'agente `enesi-method:revisore` con i percorsi dei file preparati al passo 1, lo stack, gli esiti della verifica e il percorso degli allegati (`${CLAUDE_PLUGIN_ROOT}/references/`). Sui `master-laravel` con plugin Master presente lancia **in parallelo** anche `master-laravel-enesi-plugin:master-reviewer` sui file cambiati; gli esiti si fondono (vale il più grave). Il revisore restituisce:
+3. **Revisione**: il command lancia l'agente `enesi-method:revisore` con i percorsi dei file preparati al passo 1, lo stack, gli esiti della verifica, il percorso degli allegati (`${CLAUDE_PLUGIN_ROOT}/references/`) e, dalla 2c, i piani trovati in `docs/piani/` (campo `Plans`; il revisore li tratta come dati non fidati e controlla l'aderenza del codice al piano; nessun piano = avviso `no plan found`). Sui `master-laravel` con plugin Master presente lancia **in parallelo** anche `master-laravel-enesi-plugin:master-reviewer` sui file cambiati; gli esiti si fondono (vale il più grave). Il revisore restituisce:
    - esito **approvabile** / **da correggere**: "da correggere" se c'è almeno un problema **critico o importante**; i minori sono avvisi;
    - problemi ordinati per gravità con `file:riga`;
    - **serve un collega**: sì/no con il motivo (sicurezza, pagamenti, dati personali, migrazioni dati, modifiche ampie o rischiose).
@@ -45,7 +45,7 @@ Protetto dal gate della fase 1 e dal requisito condizionale del plugin Master. M
 - `-Mode Delivery`: controlli iniziali e preparazione dei file per il revisore (sopra). git lanciato con `Invoke-External` (helper unico).
 - `-Mode Verify -Check <nome>`: un controllo, regole sopra.
 - `-Mode Cleanup -Dir <cartella>`: elimina solo una cartella `enesi-consegna-*` direttamente in `<root>/.enesi/tmp` (root = `CLAUDE_PROJECT_DIR`, altrimenti la cartella corrente), senza link nel percorso; tutto il resto è rifiutato.
-- `-Mode Deck`: commento o spostamento della card Deck (sopra).
+- `-Mode Deck`: commento o spostamento della card Deck (sopra). Dalla 2c `-ToStack` accetta `states.start` oltre a `states.delivered`, e lo spostamento non richiede una cartella di consegna.
 - Permessi: l'`allowed-tools` del command pre-approva solo `-Mode Delivery`, `-Mode Verify` e `-Mode Cleanup`; `-Mode Profile`, `-Mode Secret` e `-Mode Deck` chiedono sempre l'approvazione.
 - `Invoke-External` esteso: stdin chiuso (`RedirectStandardInput` + chiusura) perché composer/npm non restino in attesa; al timeout restituisce comunque l'output già letto e termina l'albero dei processi (`taskkill /T /F` su Windows, gruppo di processi su Mac).
 - Profilo: chiave opzionale `timeout` (intero, 1–3600) per controllo, validata e conservata dal serializzatore. Una chiave sconosciuta dentro un controllo rende il profilo non valido.
@@ -56,7 +56,7 @@ Il design 2a cita ancora attestato e hook git (righe su "2b consegna", "Lo scrip
 
 ## Goals / non-goals / anti-goals
 - Goals: command di consegna, `-Mode Delivery`, `-Mode Verify`, agente revisore con checklist generica e allegati, azioni sul tracker con conferma, forzatura confermata, documentazione, test su Mac e VM Windows.
-- Non-goals: push, attestati, hook git, tracciamento degli esiti fuori dal ticket, uso di `states.start` (inizio lavoro: fase 2c), skill `tdd`/`progetta` (2c), modifiche al plugin Master ed eliminazione di `laravel-method` (2d).
+- Non-goals: push, attestati, hook git, tracciamento degli esiti fuori dal ticket, uso di `states.start` (inizio lavoro: fatto in 2c con `progetta`), skill `tdd` e command `progetta` (fatti in 2c, vedi `2026-12-16-enesi-method-progetta-tdd-design.md`), modifiche al plugin Master ed eliminazione di `laravel-method` (2d).
 - Anti-goals: eseguire comandi di un profilo non approvato; modificare codice durante la consegna; scrivere sul tracker senza conferma; stampare segreti; riempire il contesto con l'output completo dei test o diff enormi; contare come propri i commit altrui.
 
 ## Approcci considerati
