@@ -691,6 +691,51 @@ function Get-TicketKeys($tracker, [object[]]$commits) {
 
 # Plans of the delivery (relative paths with '/', at most 3, newest name first): docs/piani/*.md among the delivered files that still
 # exist as regular files, plus, when the commits name tickets, plans whose first 'Ticket:' line names one of them. Read from disk (clean tree = HEAD).
+# First 'Ticket:' line within the first 20 lines of a plan, or $null (head only: a plan is untrusted and can be large).
+function Read-PlanTicketLine([string]$path) {
+    $line = $null; $sr = New-Object IO.StreamReader($path, [Text.Encoding]::UTF8)
+    try { for ($n = 0; $n -lt 20 -and $null -eq $line; $n++) { $l = $sr.ReadLine(); if ($null -eq $l) { break }; if ($l.StartsWith('Ticket:', [StringComparison]::Ordinal)) { $line = $l } } }
+    finally { $sr.Dispose() }
+    return $line
+}
+
+# Read-only state for /enesi-method:progetta. Links (relative paths among .enesi, .enesi/tmp, .enesi/tmp/.gitignore,
+# .enesi/tmp/egm, docs, docs/piani) are reported and never followed. ClaudeMdLine = value of 'EGM artifact directory:'
+# in the root CLAUDE.md (''), GitIgnoreOk = .enesi/tmp/.gitignore is exactly '*', EgmFiles = names in .enesi/tmp/egm,
+# RootEgmFiles = known EGM drafts left in the root, Plans = docs/piani/*.md newest first with the Ticket value ('' if none).
+function Get-DesignState([string]$root, [string]$claudeHome) {
+    $rel = @('.enesi', '.enesi/tmp', '.enesi/tmp/.gitignore', '.enesi/tmp/egm', 'docs', 'docs/piani')
+    $links = [string[]]@($rel | Where-Object { Test-IsLink (Join-Path $root $_) })
+    $safe = { param([string]$r) $x = ''; foreach ($part in ($r -split '/')) { if ($x) { $x += '/' }; $x += $part; if ($links -ccontains $x) { return $false } }; $true }
+    $file = { param([string]$r) $p = Join-Path $root $r; (& $safe $r) -and (Test-Path -LiteralPath $p -PathType Leaf) -and -not (Test-IsLink $p) }
+
+    $line = ''
+    if ((Test-Path -LiteralPath (Join-Path $root 'CLAUDE.md') -PathType Leaf) -and -not (Test-IsLink (Join-Path $root 'CLAUDE.md'))) {
+        foreach ($l in ([IO.File]::ReadAllText((Join-Path $root 'CLAUDE.md')) -split "`r?`n")) {
+            if ($l.StartsWith('EGM artifact directory:', [StringComparison]::Ordinal)) { $line = $l.Substring(23).Trim(); break }
+        }
+    }
+    $gi = (& $file '.enesi/tmp/.gitignore') -and ([IO.File]::ReadAllText((Join-Path $root '.enesi/tmp/.gitignore')).Trim() -ceq '*')
+    $egm = @(); $ed = Join-Path $root '.enesi/tmp/egm'
+    if ((& $safe '.enesi/tmp/egm') -and (Test-Path -LiteralPath $ed -PathType Container)) { $egm = @(Get-ChildItem -LiteralPath $ed -Force | ForEach-Object { $_.Name } | Sort-Object) }
+    $known = @('egm_lite_checklist.md', 'egm_lite_alternatives.md', 'concepts_brief.md', 'design_draft.md', 'discussion_summary.md')
+    $rootEgm = @(Get-ChildItem -LiteralPath $root -File -Force | Where-Object { $known -ccontains $_.Name -or $_.Name -cmatch '^[a-z_]+_report\.md$' } | ForEach-Object { $_.Name } | Sort-Object)
+    $plans = @()
+    if ((& $safe 'docs/piani') -and (Test-Path -LiteralPath (Join-Path $root 'docs/piani') -PathType Container)) {
+        $names = @(Get-ChildItem -LiteralPath (Join-Path $root 'docs/piani') -Filter '*.md' -File -Force | ForEach-Object { $_.Name })
+        $arr = [string[]]$names; [Array]::Sort($arr, [StringComparer]::Ordinal); [Array]::Reverse($arr)
+        foreach ($n in $arr) {
+            $r = 'docs/piani/' + $n; if (-not (& $file $r)) { continue }
+            $t = Read-PlanTicketLine (Join-Path $root $r); $v = ''; if ($t) { $v = $t.Substring(7).Trim() }
+            $plans += [pscustomobject]@{ Path = $r; Ticket = $v }
+        }
+    }
+    [pscustomobject]@{
+        Links = $links; ClaudeMdLine = $line; GitIgnoreOk = [bool]$gi; EgmFiles = [string[]]$egm; RootEgmFiles = [string[]]$rootEgm
+        Plans = [object[]]$plans; ProfileApproved = [bool](Test-ProfileApproved $root $claudeHome)
+    }
+}
+
 function Get-DeliveryPlans([string]$root, [string[]]$files, [string[]]$tickets, $tracker) {
     $docs = Join-Path $root 'docs'; $dir = Join-Path $docs 'piani'
     $found = New-Object System.Collections.Generic.List[string]
@@ -701,9 +746,7 @@ function Get-DeliveryPlans([string]$root, [string[]]$files, [string[]]$tickets, 
         foreach ($it in @(Get-ChildItem -LiteralPath $dir -Filter '*.md' -File -Force)) {
             $rel = 'docs/piani/' + $it.Name
             if ($found.Contains($rel) -or -not (& $regular $rel)) { continue }
-            $line = $null; $sr = New-Object IO.StreamReader($it.FullName, [Text.Encoding]::UTF8)   # head only: a plan can be large
-            try { for ($n = 0; $n -lt 20 -and $null -eq $line; $n++) { $l = $sr.ReadLine(); if ($null -eq $l) { break }; if ($l.StartsWith('Ticket:', [StringComparison]::Ordinal)) { $line = $l } } }
-            finally { $sr.Dispose() }
+            $line = Read-PlanTicketLine $it.FullName
             if (-not $line) { continue }
             $keys = [string[]]@(Get-TicketKeys $tracker @([pscustomobject]@{ Subject = [string]$line; Body = '' }))
             if (@($keys | Where-Object { @($tickets) -ccontains $_ }).Count -gt 0) { $found.Add($rel) }

@@ -1,4 +1,4 @@
-param([ValidateSet('Check', 'Hook', 'Gate', 'Detect', 'Profile', 'Secret', 'Delivery', 'Verify', 'Cleanup', 'Deck')][string]$Mode = 'Check', [string]$Base = '', [string]$Check = '', [string]$Dir = '', [string]$Card = '', [string]$CommentFile = '', [string]$ToStack = '')
+param([ValidateSet('Check', 'Hook', 'Gate', 'Detect', 'Profile', 'Secret', 'Delivery', 'Verify', 'Cleanup', 'Deck', 'Design')][string]$Mode = 'Check', [string]$Base = '', [string]$Check = '', [string]$Dir = '', [string]$Card = '', [string]$CommentFile = '', [string]$ToStack = '')
 $targetDir = $Dir   # $dir below is the project root (variable names are case-insensitive)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib.ps1')
@@ -23,6 +23,12 @@ if ($Mode -eq 'Detect') {
         $o = [Console]::OpenStandardOutput(); $o.Write($b, 0, $b.Length); $o.Flush()
         exit 0
     } catch { [Console]::Error.Write(("enesi-method detect failed: $($_.Exception.Message)`n" -replace '[^\x00-\x7F]', '?')); exit 1 }
+}
+if ($Mode -eq 'Design') {   # read-only, for /enesi-method:progetta
+    try {
+        $b = (New-Object Text.UTF8Encoding $false).GetBytes((ConvertTo-Json -InputObject (Get-DesignState $dir (Get-ClaudeHome)) -Depth 4) + "`n")
+        $o = [Console]::OpenStandardOutput(); $o.Write($b, 0, $b.Length); $o.Flush(); exit 0
+    } catch { [Console]::Error.Write(("enesi-method design failed: $($_.Exception.Message)`n" -replace '[^\x00-\x7F]', '?')); exit 1 }
 }
 if ($Mode -eq 'Delivery') {
     try {
