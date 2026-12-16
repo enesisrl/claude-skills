@@ -19,6 +19,7 @@ function New-Runner([string]$list, [bool]$graphify = $true, [bool]$rtk = $true, 
         }
         if ("$f" -eq 'graphify') { if ($cfg.g) { return & $o $true 0 '1.0' $cfg.ge $false } else { return & $o $false -1 '' '' $false } }
         if ("$f" -eq 'rtk') { if ($cfg.r) { return & $o $true 0 'ok' '' $false } else { return & $o $false -1 '' '' $false } }
+        if ("$f" -eq 'markitdown-mcp') { if ($cfg.r) { return & $o $true 0 'ok' '' $false } else { return & $o $false -1 '' '' $false } }
         throw "unexpected program $f"
     }.GetNewClosure()
 }
@@ -42,12 +43,12 @@ Test-Case 'modes: check lists missing recommended without changing exit code' {
     Assert-Equal 0 $r.ExitCode 'ExitCode'
     Assert-True ($r.Stdout -like '*Recommended (optional)*') 'section'
     Assert-True ($r.Stdout -like '*ponytail*' -and $r.Stdout -like '*winget install rtk-ai.rtk*') 'items'
-    Assert-True ($r.Stdout -like '*SessionEnd hook errors*') 'caveman note'; Assert-True ($r.Stdout -like '*Git Bash*') 'superpowers windows note'
+    Assert-True ($r.Stdout -like '*uv tool install markitdown-mcp*') 'markitdown'; Assert-True ($r.Stdout -like '*SessionEnd hook errors*') 'caveman note'; Assert-True ($r.Stdout -like '*Git Bash*') 'superpowers windows note'
 }
 Test-Case 'modes: installed recommended are not listed' {
     $l = '[{"id":"egm@egm","version":"0.2.0","scope":"user","enabled":true},{"id":"claude-code-setup@claude-plugins-official","version":"1.0.0","scope":"user","enabled":true},{"id":"ponytail@other","version":"1.0.0","scope":"user","enabled":true},{"id":"superpowers@x","version":"1.0.0","scope":"user","enabled":true}]'
     $h = New-Home $true $true; $r = Invoke-EnesiCheck 'Check' '' 'x' (New-Runner $l) $h 'mac'; Remove-Item -Recurse -Force $h
-    Assert-True ($r.Stdout -notlike '*ponytail*' -and $r.Stdout -notlike '*caveman*' -and $r.Stdout -notlike '*rtk*' -and $r.Stdout -notlike '*superpowers*') "Stdout [$($r.Stdout)]"
+    Assert-True ($r.Stdout -notlike '*ponytail*' -and $r.Stdout -notlike '*caveman*' -and $r.Stdout -notlike '*rtk*' -and $r.Stdout -notlike '*markitdown*' -and $r.Stdout -notlike '*superpowers*') "Stdout [$($r.Stdout)]"
 }
 Test-Case 'modes: hook non compliant' {
     $h = New-Home; $r = Invoke-EnesiCheck 'Hook' '' 'x' (New-Runner '[]') $h 'mac'; Remove-Item -Recurse -Force $h

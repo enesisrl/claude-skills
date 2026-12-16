@@ -117,6 +117,24 @@
         ]
       },
       "windows": "needs Git Bash (installed with Git for Windows, already required to install plugins)"
+    },
+    {
+      "name": "markitdown",
+      "kind": "command",
+      "detect": "markitdown-mcp --help",
+      "why": "converts PDF and Office documents to Markdown before Claude reads them (fewer tokens); MCP server + CLI",
+      "install": {
+        "windows": [
+          "uv tool install markitdown-mcp --python 3.12",
+          "uv tool install \"markitdown[all]\" --python 3.12",
+          "claude mcp add --scope user markitdown -- markitdown-mcp"
+        ],
+        "mac": [
+          "uv tool install markitdown-mcp --python 3.12",
+          "uv tool install \"markitdown[all]\" --python 3.12",
+          "claude mcp add --scope user markitdown -- markitdown-mcp"
+        ]
+      }
     }
   ]
 }
