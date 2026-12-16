@@ -131,6 +131,14 @@ Test-Case 'deck: move to states.start is accepted' {
     Remove-Item -Recurse -Force $e.D, $e.H
     Assert-Equal 'Card 42 moved to In corso' $out 'out'; Assert-True ($bad -like '*states.start or states.delivered*') 'refusal'
 }
+Test-Case 'deck: stacks returned as one array object (pwsh 7 Invoke-RestMethod) are still found' {
+    $e = New-DeckEnv
+    $calls = New-Object System.Collections.Generic.List[object]; $st = ($script:StacksJson | ConvertFrom-Json)
+    $http = { param($method, $uri, $headers, [byte[]]$body) $calls.Add($method); if ($method -eq 'GET') { return ,$st }; $null }.GetNewClosure()
+    $out = Invoke-DeckAction $e.D $e.H '42' '' 'Fatto' $http
+    Remove-Item -Recurse -Force $e.D, $e.H
+    Assert-Equal 'Card 42 moved to Fatto' $out 'out'; Assert-Equal 'GET,PUT' ($calls -join ',') 'calls'
+}
 Test-Case 'deck: refusals (wrong stack name, unknown card, bad id, both/neither args, no secret, unapproved) make no write' {
     $e = New-DeckEnv; $http = New-FakeHttp ($script:StacksJson | ConvertFrom-Json); $res = @{}
     foreach ($t in @(@('wrongname', '42', '', 'Altro'), @('nocard', '99', '', 'Fatto'), @('badid', '4x', '', 'Fatto'), @('both', '42', 'c.txt', 'Fatto'), @('neither', '42', '', ''))) {

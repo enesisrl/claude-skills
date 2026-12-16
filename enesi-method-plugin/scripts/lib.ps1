@@ -1024,7 +1024,7 @@ function Invoke-DeckAction([string]$root, [string]$claudeHome, [string]$card, [s
     foreach ($k in 'start', 'delivered') { $v = [string](Get-ProfileProp $sts $k); if ($v -and $toStack -ceq $v) { $want = $v; break } }
     if (-not $want) { throw '-ToStack must equal states.start or states.delivered of the profile' }
     $base = "$ref/index.php/apps/deck/api/v1.0/boards/$board/stacks"
-    $stacks = @(& $call 'GET' $base $null)
+    $stacks = @(@(& $call 'GET' $base $null) | ForEach-Object { $_ })   # pwsh 7 Invoke-RestMethod emits a JSON array as one object: flatten
     $dest = @($stacks | Where-Object { [string]$_.title -ceq $want }); $src = @($stacks | Where-Object { @($_.cards | Where-Object { [int64]$_.id -eq [int64]$card }).Count -gt 0 })
     if ($dest.Count -ne 1) { throw "stack not found or ambiguous: $want" }
     if ($src.Count -ne 1) { throw "card $card not found in the board stacks" }
