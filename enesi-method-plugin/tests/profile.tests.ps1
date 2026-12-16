@@ -90,7 +90,7 @@ Test-Case 'profile: verify required as an object, onboarded_with a string' {
 }
 Test-Case 'profile: plans_dir optional, relative with /, kept by the serializer' {
     Assert-Equal 0 @(Test-EnesiProfile (New-Profile @{ plans_dir = 'private/docs/piani' })).Count 'valid'
-    foreach ($v in '../x', 'a/../b', '/abs', 'C:\x', 'C:/x', '', 'a\b', '.', './x', 'a//b', '~/x') {
+    foreach ($v in '../x', 'a/../b', '/abs', 'C:\x', 'C:/x', '', 'a\b', '.', './x', 'a//b', '~/x', "docs/piani`nx", "docs/piani`n", 'docs/piani:x', 'docs./piani', '.git/x', '.GIT/x', '.git', '.enesi/tmp/x', '.enesi/tmp', 'a b') {
         Assert-True (@(Test-EnesiProfile (New-Profile @{ plans_dir = $v })).Count -gt 0) "plans_dir [$v]"
     }
     Assert-True (@(Test-EnesiProfile (New-Profile @{ plans_dir = 3 })).Count -gt 0) 'number'

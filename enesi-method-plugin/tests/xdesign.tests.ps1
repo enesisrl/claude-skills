@@ -59,14 +59,17 @@ Test-Case 'design: plans_dir from the profile, PlansDir and HtaccessOk' {
     $s = Get-DesignState $d (New-Home)
     $j = ConvertTo-Json -InputObject $s -Depth 4
     Remove-Item -Recurse -Force $d
-    Assert-Equal 'private/docs/piani' $s.PlansDir 'plans dir'; Assert-True $s.HtaccessOk 'htaccess'
+    Assert-Equal 'private/docs/piani' $s.PlansDir 'plans dir'; Assert-True $s.HtaccessOk 'htaccess'; Assert-True ($s.ProfileValid -eq $true) 'profile valid'
     Assert-Equal 'private/docs/piani/2026-12-16-a.md|PROJ-7' ((@($s.Plans) | ForEach-Object { "$($_.Path)|$($_.Ticket)" }) -join ',') 'plans'
     Assert-True ($j -match '"PlansDir":\s*"private/docs/piani"') 'json'
 }
 Test-Case 'design: no or invalid profile -> docs/piani; htaccess without the rule is not ok' {
-    $d = New-Site @{ '.enesi/progetto.json' = '{"schema":1,"plans_dir":"../x"}'; 'docs/piani/2026-12-16-a.md' = 'x'; '.enesi/.htaccess' = "Deny from all`n" }
+    $d = New-Site @{ '.enesi/progetto.json' = '{"schema":1,"stack":"other","root_app":".","plans_dir":"../x","verify":{},"onboarded_with":"x"}'; 'docs/piani/2026-12-16-a.md' = 'x'; '.enesi/.htaccess' = "Deny from all`n" }
     $s = Get-DesignState $d (New-Home); Remove-Item -Recurse -Force $d
     Assert-Equal 'docs/piani' $s.PlansDir 'default'; Assert-Equal 1 @($s.Plans).Count 'plans'; Assert-True (-not $s.HtaccessOk) 'htaccess'
+    Assert-True ($s.ProfileValid -eq $false) 'profile not valid'
+    $d = New-Site @{ 'index.php' = 'x' }; $s = Get-DesignState $d (New-Home); Remove-Item -Recurse -Force $d
+    Assert-True ($s.ProfileValid -eq $false) 'no profile'
 }
 Test-Case 'design: a link on a segment of plans_dir is reported, plans not read' {
     $prof = '{"schema":1,"stack":"master-legacy","root_app":".","plans_dir":"private/docs/piani","verify":{},"onboarded_with":"x"}'

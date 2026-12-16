@@ -440,8 +440,14 @@ function Test-EnesiProfile($profile) {
     if (-not (Test-RelativeInside (Get-ProfileProp $profile 'root_app'))) { $pr.Add('root_app must be a relative path inside the project root (no .. segments)') }
     if ((Get-ProfileKeys $profile) -ccontains 'plans_dir') {
         $pd = Get-ProfileProp $profile 'plans_dir'
-        # matched against git paths: plain '/' segments only, no '.', '..', '' or empty segment
-        if (-not (Test-RelativeInside $pd) -or $pd -notmatch '^[^\\/]+(/[^\\/]+)*/?$' -or @($pd.TrimEnd('/') -split '/') -ccontains '.') { $pr.Add('plans_dir must be a relative path inside the project root with / separators (no . or .. segments)') }
+        # matched against git paths: '/' segments of [A-Za-z0-9._-], none '.', '..' or ending in '.'; never under .git or .enesi/tmp
+        $ok = (Test-RelativeInside $pd)
+        if ($ok) {
+            $seg = @($pd.Substring(0, $pd.Length - $(if ($pd.EndsWith('/')) { 1 } else { 0 })) -split '/')
+            foreach ($x in $seg) { if ($x -cnotmatch '^[A-Za-z0-9._-]+\z' -or $x.EndsWith('.')) { $ok = $false } }
+            if ($seg[0] -ieq '.git' -or ($seg.Count -ge 2 -and $seg[0] -ieq '.enesi' -and $seg[1] -ieq 'tmp')) { $ok = $false }
+        }
+        if (-not $ok) { $pr.Add('plans_dir must be a relative path inside the project root with / separators: segments of letters, digits, . _ - (no . or .. segment, none ending in .), not under .git or .enesi/tmp') }
     }
     $verify = Get-ProfileProp $profile 'verify'
     if (-not (Test-ProfileObject $verify)) { $pr.Add('verify must be an object'); $verify = $null }
@@ -739,12 +745,13 @@ function Read-PlanTicketLine([string]$path) {
 # .enesi/tmp/egm and each segment of PlansDir) are reported and never followed. ClaudeMdLine = value of 'EGM artifact directory:'
 # in the root CLAUDE.md (''), GitIgnoreOk = .enesi/tmp/.gitignore is exactly '*', EgmFiles = names in .enesi/tmp/egm,
 # RootEgmFiles = known EGM drafts left in the root, Plans = <PlansDir>/*.md newest first with the Ticket value ('' if none),
-# PlansDir = Get-PlansDir of the valid profile (else docs/piani), HtaccessOk = .enesi/.htaccess is a regular file with 'Require all denied'.
+# PlansDir = Get-PlansDir of the valid profile (else docs/piani), ProfileValid = the profile exists and is valid, HtaccessOk = .enesi/.htaccess is a regular file with 'Require all denied'.
 function Get-DesignState([string]$root, [string]$claudeHome) {
     $pw = New-Object System.Collections.Generic.List[string]; $prof = $null
     $pp = Join-Path $root '.enesi/progetto.json'
     if (-not (Test-IsLink (Join-Path $root '.enesi')) -and -not (Test-IsLink $pp)) { $prof = Read-JsonFile $pp $pw }
     if ($pw.Count -gt 0 -or @(Test-EnesiProfile $prof).Count -gt 0) { $prof = $null }
+    $pvalid = ($null -ne $prof)
     $pdir = Get-PlansDir $prof
     $rel = @('.enesi', '.enesi/tmp', '.enesi/tmp/.gitignore', '.enesi/tmp/egm') + @(Get-PathPrefixes $pdir)
     $links = [string[]]@($rel | Select-Object -Unique | Where-Object { Test-IsLink (Join-Path $root $_) })
@@ -775,7 +782,7 @@ function Get-DesignState([string]$root, [string]$claudeHome) {
     }
     [pscustomobject]@{
         Links = $links; ClaudeMdLine = $line; GitIgnoreOk = [bool]$gi; EgmFiles = [string[]]$egm; RootEgmFiles = [string[]]$rootEgm
-        Plans = [object[]]$plans; PlansDir = $pdir; HtaccessOk = [bool]$ht; ProfileApproved = [bool](Test-ProfileApproved $root $claudeHome)
+        Plans = [object[]]$plans; PlansDir = $pdir; ProfileValid = [bool]$pvalid; HtaccessOk = [bool]$ht; ProfileApproved = [bool](Test-ProfileApproved $root $claudeHome)
     }
 }
 
