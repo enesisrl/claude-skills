@@ -2,6 +2,7 @@
   "plugins": [
     {
       "id": "egm@egm",
+      "label": "EGM (Elephant Goldfish Model)",
       "min": "0.2.0",
       "install": {
         "all": [
@@ -12,6 +13,7 @@
     },
     {
       "id": "claude-code-setup@claude-plugins-official",
+      "label": "Claude Code Setup",
       "min": "1.0.0",
       "install": {
         "all": [
@@ -52,6 +54,7 @@
   "conditional": [
     {
       "id": "master-laravel-enesi-plugin@enesi-master",
+      "label": "plugin Master Laravel Enesi",
       "min": "1.5.1",
       "when_stack": "master-laravel",
       "not_for": [

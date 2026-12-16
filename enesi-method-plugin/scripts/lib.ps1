@@ -42,10 +42,29 @@ function Get-ObsoleteWarnings([object[]]$entries, [object[]]$obsolete) {
     return [string[]]$out.ToArray()
 }
 
+# A requirement problem (English, for Claude) rewritten in Italian for the developer; unknown text is returned unchanged.
+# Non-ASCII letters are built with [char] so this file stays ASCII.
+function Get-UserProblem([string]$p, [hashtable]$labels) {
+    $lbl = { param($id) if ($labels -and $labels.ContainsKey($id)) { $labels[$id] } else { $id } }
+    if ($p -cmatch '^(\S+) : not installed\z') { return "$(& $lbl $Matches[1]): non installato" }
+    if ($p -cmatch '^(\S+) : not enabled\z') { return "$(& $lbl $Matches[1]): installato ma disattivato (attivalo con: claude plugin enable $($Matches[1]))" }
+    if ($p -cmatch '^(\S+) : version (\S+) is below (\S+) \(scope [^)]*\); remove it with: (.+)\z') {
+        return "$(& $lbl $Matches[1]): copia vecchia (versione $($Matches[2]), serve almeno $($Matches[3])); rimuovila con:`n      $($Matches[4])"
+    }
+    if ($p -cmatch "^(\S+) : unreadable version") { return "$(& $lbl $Matches[1]): versione non leggibile, reinstallalo" }
+    if ($p -ceq 'graphify not found') { return 'Graphify: non installato' }
+    if ($p -clike 'graphify skill missing*') { return 'Graphify: manca la skill (lancia: graphify install)' }
+    if ($p -clike 'graphify --version*') { return "Graphify: il comando graphify non risponde ($p)" }
+    if ($p -clike 'cannot read the plugin list*') { return "Non riesco a leggere l'elenco dei plugin di Claude Code: $($p.Substring(28).TrimStart(':', ' '))" }
+    return $p
+}
+
 function Get-GateTarget([string]$hookInputJson, [string[]]$prefixes, [string[]]$exempt) {
-    $res = { param($m, $n, $w) [pscustomobject]@{ IsMethod = $m; Name = $n; Warning = $w } }
+    $res = { param($m, $n, $w) [pscustomobject]@{ IsMethod = $m; Name = $n; Warning = $w; Event = $ev } }
+    $ev = ''
     try { $d = $hookInputJson | ConvertFrom-Json -ErrorAction Stop } catch { return & $res $false '' "hook input is not valid JSON: $($_.Exception.Message)" }
     if ($null -eq $d) { return & $res $false '' 'hook input is empty' }
+    $ev = [string]$d.hook_event_name
     $name = ''
     if ($d.hook_event_name -ceq 'PreToolUse' -and $d.tool_input) {
         if ($d.tool_name -ceq 'Skill') { $name = [string]$d.tool_input.skill }
@@ -263,6 +282,20 @@ function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDi
             return & $res 0 $out ''
         }
         if ($mode -eq 'Gate') {
+            if (-not $ok -and $target.Event -ceq 'UserPromptExpansion') {   # typed by the developer: the text goes straight to them
+                $labels = @{}; foreach ($x in @(@($req.plugins) + @($req.conditional))) { if ($x -and $x.label) { $labels[[string]$x.id] = [string]$x.label } }
+                $e = [string][char]0xE8
+                $u = New-Object System.Collections.Generic.List[string]
+                $u.Add("Il metodo Enesi non $e ancora pronto su questa macchina: /$($target.Name) resta bloccato finch$($([string][char]0xE9)) mancano i requisiti.")
+                $u.Add(''); $u.Add('Cosa manca:')
+                foreach ($x in $problems) { $u.Add("  - $(Get-UserProblem $x $labels)") }
+                if ($cmds.Count) {
+                    $u.Add(''); $u.Add('Comandi da lanciare nel terminale (fuori da Claude Code):')
+                    foreach ($c in ($cmds | Select-Object -Unique)) { $u.Add("  $c") }
+                }
+                $u.Add(''); $u.Add("Poi riavvia Claude Code e riprova. Il riepilogo completo $e in /enesi-method:check.")
+                return & $res 2 '' (($u -join $nl) + $nl)
+            }
             if (-not $ok) { return & $res 2 '' ("enesi-method blocked $($target.Name): requirements not met. Run /enesi-method:check for details.$nl" + ($lines -join $nl) + $nl) }
             $w = ''; if ($warnings.Count) { $w = (@($warnings | ForEach-Object { "enesi-method warning: $_" }) -join $nl) + $nl }
             return & $res 0 '' $w

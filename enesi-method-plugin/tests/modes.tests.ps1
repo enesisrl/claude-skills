@@ -122,3 +122,28 @@ Test-Case 'check: plugin list unreadable -> no obsolete warning' {
     Remove-Item -Recurse -Force $h
     Assert-True ($r.Stdout -notlike '*obsolete*') "Stdout [$($r.Stdout)]"
 }
+
+$script:UserIn = '{"hook_event_name":"UserPromptExpansion","command_name":"enesi-method:onboarding","prompt":"/enesi-method:onboarding"}'
+Test-Case 'gate: command typed by the user -> Italian message for the user, plugin names, no instructions for Claude' {
+    $h = New-Home; $r = Invoke-EnesiCheck 'Gate' $script:UserIn 'x' (New-Runner '[]') $h 'mac'; Remove-Item -Recurse -Force $h
+    $e = [string][char]0xE8
+    Assert-Equal 2 $r.ExitCode 'blocked'
+    Assert-True ($r.Stderr -like ('*Il metodo Enesi non ' + $e + ' ancora pronto su questa macchina*')) "intro [$($r.Stderr)]"
+    Assert-True ($r.Stderr -like '*/enesi-method:onboarding*') 'command named'
+    Assert-True ($r.Stderr -like '*EGM (Elephant Goldfish Model): non installato*') 'friendly name'
+    Assert-True ($r.Stderr -like '*claude plugin install egm@egm*') 'install command'
+    Assert-True ($r.Stderr -like '*riavvia Claude Code*') 'restart hint'
+    Assert-True ($r.Stderr -notlike '*Show these commands*' -and $r.Stderr -notlike '*NOT met*') 'no text for Claude'
+}
+Test-Case 'gate: skill launched by Claude -> message for Claude unchanged' {
+    $h = New-Home; $r = Invoke-EnesiCheck 'Gate' $script:MethodIn 'x' (New-Runner '[]') $h 'mac'; Remove-Item -Recurse -Force $h
+    Assert-True ($r.Stderr -like '*requirements are NOT met*' -and $r.Stderr -like '*Show these commands to the user*') "claude text [$($r.Stderr)]"
+}
+Test-Case 'gate: old copy, disabled plugin and graphify problems in Italian' {
+    $p = Get-UserProblem 'egm@egm : version 0.1.1 is below 0.2.0 (scope local, path /p/x); remove it with: cd "/p/x"; claude plugin uninstall egm@egm --scope local' @{ 'egm@egm' = 'EGM' }
+    Assert-True ($p -like '*EGM: copia vecchia (versione 0.1.1, serve almeno 0.2.0)*' -and $p -like '*cd "/p/x"; claude plugin uninstall egm@egm --scope local*') "old [$p]"
+    $p = Get-UserProblem 'egm@egm : not enabled' @{ 'egm@egm' = 'EGM' }
+    Assert-True ($p -like '*EGM: installato ma disattivato*claude plugin enable egm@egm*') "disabled [$p]"
+    Assert-Equal 'Graphify: non installato' (Get-UserProblem 'graphify not found' @{}) 'graphify'
+    Assert-Equal 'qualcosa di nuovo' (Get-UserProblem 'qualcosa di nuovo' @{}) 'fallback'
+}

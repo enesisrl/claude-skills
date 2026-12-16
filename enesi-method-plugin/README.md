@@ -1,6 +1,6 @@
 # enesi-method — Claude Code Plugin
 
-Metodo di lavoro Enesi, versione 0.5.2:
+Metodo di lavoro Enesi, versione 0.5.3:
 
 - fase 1, **verifica dei requisiti dello sviluppatore**: un controllo deterministico (script PowerShell) dice se la macchina è a norma e Claude Code, non il modello, blocca le skill, i command e i subagenti `enesi-method:*` finché non lo è;
 - fase 2a, **onboarding del progetto** (`/enesi-method:onboarding`): rileva il tipo di sito, prepara il contesto per Claude e registra il profilo con i comandi di verifica;

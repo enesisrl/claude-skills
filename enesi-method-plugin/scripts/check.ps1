@@ -110,5 +110,7 @@ catch {
 }
 # Keep output ASCII even when an exception message is localized.
 if ($r.Stdout) { [Console]::Out.Write(([string]$r.Stdout -replace '[^\x00-\x7F]', '?')) }
-if ($r.Stderr) { [Console]::Error.Write(([string]$r.Stderr -replace '[^\x00-\x7F]', '?')) }
+# Gate stderr is read by Claude Code as UTF-8 (the user-facing Italian message has accents): write the bytes, never the console code page.
+if ($r.Stderr -and $Mode -eq 'Gate') { $b = (New-Object Text.UTF8Encoding $false).GetBytes([string]$r.Stderr); $o = [Console]::OpenStandardError(); $o.Write($b, 0, $b.Length); $o.Flush() }
+elseif ($r.Stderr) { [Console]::Error.Write(([string]$r.Stderr -replace '[^\x00-\x7F]', '?')) }
 exit $r.ExitCode
