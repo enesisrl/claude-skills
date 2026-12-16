@@ -28,13 +28,13 @@ Queste chiamate chiedono l'approvazione: va bene.
 
 1. **Profilo**: leggi `.enesi/progetto.json` (stack, `verify.test`, `tracker`). Se manca, rimanda a `/enesi-method:onboarding` e fermati. Qui il profilo serve solo per le proposte: se all'avvio della sessione è comparso l'avviso "not approved on this machine", dillo (la consegna lo rifiuterà) e consiglia `/enesi-method:onboarding`, strada "configura questa macchina"; poi prosegui.
 2. **Link, prima di tutto**: prima di svuotare, spostare o scrivere qualunque cosa, controlla che `.enesi`, `.enesi/tmp`, `.enesi/tmp/.gitignore` e `.enesi/tmp/egm` (quelli che esistono) non siano link simbolici o junction. Se uno lo è, **rifiuta** e spiega (stessa regola della consegna): non toccare nulla in `.enesi/`.
-3. **File EGM nella root**: se nella root ci sono file EGM (`egm_lite_checklist.md`, `egm_lite_alternatives.md`, `concepts_brief.md`, `design_draft.md`, `goldfish_review_report.md`, altri `*_report.md` scritti da EGM), elencali e proponi di spostarli in `.enesi/tmp/egm/` (dopo un sì; se la cartella non c'è, creala). Non spostare file che non riconosci come EGM. Se lo sviluppatore rifiuta, tienine conto come lavoro in corso.
+3. **File EGM nella root**: se nella root ci sono file EGM (`egm_lite_checklist.md`, `egm_lite_alternatives.md`, `concepts_brief.md`, `design_draft.md`, `goldfish_review_report.md`, altri `*_report.md` scritti da EGM), elencali e proponi di spostarli in `.enesi/tmp/egm/` (dopo un sì; se la cartella non c'è, creala). Non spostare file che non riconosci come EGM. Se lo sviluppatore rifiuta, quei file valgono come lavoro in corso (punti 4 e 5, letti dove sono) e ricordagli che bloccano `/enesi-method:consegna` (working tree non pulito) finché non li sposta o cancella.
 4. **Lavoro nuovo o in corso**: guarda `.enesi/tmp/egm/`.
-   - vuota o assente: lavoro nuovo, passo 1;
+   - vuota o assente, e nessun file EGM rimasto nella root: lavoro nuovo, passo 1;
    - **qualunque file** presente: c'è un lavoro in corso. Dillo, con i file trovati, e chiedi se **riprenderlo** oppure **svuotare** la cartella (solo dopo un sì) e partire da capo dal passo 1. Un lavoro di progettazione alla volta per copia di lavoro.
 5. **Ripresa**: se ticket e taglia non sono noti dalla conversazione:
    - ticket (solo se il profilo ha `tracker`): richiedilo (o "nessuno"); **non** riproporre lo spostamento in `states.start`, chiedi solo se è già stato fatto, e proponilo come al passo 2 solo se lo sviluppatore dice di no;
-   - taglia: con `egm_lite_checklist.md` è **piccolo** (fallo confermare); con `concepts_brief.md` o `design_draft.md` **chiedi** se è medio o progetto, non dedurlo.
+   - taglia: con `egm_lite_checklist.md` è **piccolo** (fallo confermare); in ogni altro caso (`concepts_brief.md`, `design_draft.md`, solo file `*_report.md` come `goldfish_review_report.md`) **chiedi** se è medio o progetto, non dedurlo.
    Poi riparti dal punto giusto: dopo `concepts_brief.md` serve `/egm:egm-draft`; dopo `design_draft.md` senza `goldfish_review_report.md` serve `/egm:egm-review-loop`; con la checklist o il report si passa all'approvazione (passo 4). Fai comunque i controlli del passo 1 (riga nel `CLAUDE.md`, `.gitignore`) se mancano.
 
 ## 1. Preparazione
