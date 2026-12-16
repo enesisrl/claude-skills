@@ -27,11 +27,6 @@
       "description": "Command /security-report: report di sicurezza unificato che orchestra i migliori strumenti disponibili (SAST codice, DAST sito live, segreti, dipendenze, container, conformità OWASP), chiedendo conferma sui controlli da eseguire e usando fallback quando un tool manca."
     },
     {
-      "name": "laravel-method",
-      "source": "./laravel-method-plugin",
-      "description": "Metodo di lavoro generico per progetti Laravel: skill di TDD, verifica pre-merge a fasi e checklist di sicurezza, più un revisore PHP/Laravel in sola lettura (Read, Grep, Glob). Le convenzioni del progetto restano nel suo CLAUDE.md."
-    },
-    {
       "name": "enesi-method",
       "source": "./enesi-method-plugin",
       "description": "Metodo di lavoro Enesi: verifica i requisiti dello sviluppatore (EGM, Graphify, claude-code-setup) e blocca le skill, i command e i subagenti enesi-method finché non si è a norma; onboarding del progetto con rilevamento del tipo di sito, profilo di verifica .enesi/progetto.json, CLAUDE.md e Laravel Boost in root sui Master. Command /enesi-method:check, /enesi-method:progetta (piano approvato con EGM prima del codice) e /enesi-method:consegna (verifica, revisione col piano e ticket prima del push), skill /enesi-method:onboarding e enesi-method:tdd."

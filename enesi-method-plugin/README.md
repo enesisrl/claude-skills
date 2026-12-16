@@ -1,6 +1,6 @@
 # enesi-method — Claude Code Plugin
 
-Metodo di lavoro Enesi, versione 0.4.0:
+Metodo di lavoro Enesi, versione 0.5.0:
 
 - fase 1, **verifica dei requisiti dello sviluppatore**: un controllo deterministico (script PowerShell) dice se la macchina è a norma e Claude Code, non il modello, blocca le skill, i command e i subagenti `enesi-method:*` finché non lo è;
 - fase 2a, **onboarding del progetto** (`/enesi-method:onboarding`): rileva il tipo di sito, prepara il contesto per Claude e registra il profilo con i comandi di verifica;
@@ -16,6 +16,11 @@ Metodo di lavoro Enesi, versione 0.4.0:
 | **Graphify**: CLI `graphify` nel PATH (pacchetto PyPI `graphifyy`) e skill in `~/.claude/skills/graphify/SKILL.md` | `graphify --version` e presenza della skill. Un disallineamento di versione tra CLI e skill è solo un avviso (`uv tool upgrade graphifyy`) |
 
 Le soglie e i comandi di installazione sono in `requirements.json`.
+
+## Requisiti
+
+- **Plugin Master** (`master-laravel-enesi-plugin`): >= 1.5.0, solo nei progetti Master Laravel.
+- **`laravel-method` obsoleto**: è stato rimosso dal marketplace; se è ancora installato `-Mode Check`, `Hook` e `Gate` mostrano un avviso non bloccante con il comando `claude plugin uninstall laravel-method@enesi-claude-skills --scope <scope>`.
 
 ## Prerequisiti della macchina
 
@@ -35,7 +40,9 @@ claude plugin install enesi-method@enesi-claude-skills
 /enesi-method:check
 ```
 
-Elenca ciò che manca con i comandi di installazione per il tuo OS (non li esegue: li lanci tu) e, in fondo, i plugin **consigliati** (Ponytail, RTK, Caveman, Superpowers). I consigliati compaiono solo qui e non bloccano mai nulla.
+Elenca ciò che manca con i comandi di installazione per il tuo OS (non li esegue: li lanci tu) e, in fondo, i plugin **consigliati** (Ponytail, RTK, Caveman, Superpowers, MarkItDown). I consigliati compaiono solo qui e non bloccano mai nulla.
+
+**MarkItDown** converte PDF e documenti Office in Markdown prima che Claude li legga (meno token). Dopo l'installazione usa lo strumento MCP `convert_to_markdown` per leggere file PDF/Office. Gira in locale su STDIO: non usare la modalità HTTP, che non ha autenticazione e legge qualsiasi file accessibile all'utente.
 
 ## Onboarding del progetto
 
@@ -52,7 +59,7 @@ Cosa fa, chiedendo conferma prima di ogni installazione o modifica:
 
 1. **Sito nuovo o esistente.** Su una cartella vuota chiede se è un Master Enesi e propone `master-install` (plugin Master) nella cartella della sessione; senza `.git` propone `git init`. Se il profilo c'è già propone tre strade (vedi "Clone di un progetto già onboardato").
 2. **Rilevamento** con lo script (`-Mode Detect`, sola lettura, lanciato sempre dalla root del progetto): tipo (`master-laravel`, `laravel`, `master-legacy`, `other`), cartella dell'app, versione di Laravel, stato di Boost e comandi di verifica candidati. Lo sviluppatore conferma o corregge; propone `locale.json` se serve un PHP specifico.
-3. **Plugin Master** (`master-laravel-enesi-plugin@enesi-master`, versione >= 1.4.0): requisito **solo nei progetti Master Laravel**. Se manca o è più vecchio mostra l'installazione (clone di `enesisrl/master-laravel-claude-plugin` + `install.ps1` / `install.sh`). La skill di onboarding è esente da questo requisito.
+3. **Plugin Master** (`master-laravel-enesi-plugin@enesi-master`, versione >= 1.5.0): requisito **solo nei progetti Master Laravel**. Se manca o è più vecchio mostra l'installazione (clone di `enesisrl/master-laravel-claude-plugin` + `install.ps1` / `install.sh`). La skill di onboarding è esente da questo requisito.
 4. **`CLAUDE.md`**: se manca lo crea da un'analisi del sito; se c'è propone solo aggiunte, non lo riscrive. Propone anche la riga `EGM artifact directory: .enesi/tmp/egm` (bozze EGM fuori da git); una riga con un altro valore non la cambia, avvisa soltanto.
 5. **Laravel Boost** (siti Laravel, PHP ^8.2, Laravel >= 12.41.1): se manca `vendor/` propone prima `composer install`; mostra gli agenti di `boost.json` (proposta: solo `claude_code`) e lo installa; sui Master lo configura per funzionare dalla **root** (`private/config/boost.php` con `guidelines_path`, `mcp_config_path` e `skills_path` = `'../.claude/skills'`, poi `.mcp.json` con `<php> private/artisan boost:mcp`). Controlla sempre la voce `laravel-boost` di `.mcp.json` e la crea o corregge se manca o è diversa. Se `.mcp.json` contiene percorsi della macchina propone di metterlo in `.gitignore`. Al primo uso Claude Code chiede di approvare il server MCP del progetto. Con Laravel troppo vecchio o senza `composer.lock` salta Boost (sui Master propone `master-upgrade`).
    - **Database**: sui Master `boost:install` e il server `laravel-boost` avviano `artisan`, che si collega al DB del progetto (`private/.env`). Con il DB spento (es. Postgres di Dunebox) falliscono (`SQLSTATE... Connection refused`, MCP `failed`/`CONNECTION_CLOSED`): prima di Boost l'onboarding chiede di avviare i servizi e non cambia mai `DB_CONNECTION`. Se `laravel-boost` è `failed`, avvia il DB e riconnetti con `/mcp`.
@@ -189,7 +196,7 @@ Tre hook, tutti con `"shell": "powershell"`:
 
 - **Blocca**: solo ciò che ha prefisso `enesi-method:`, e solo finché non sei a norma. Se il controllo stesso va in errore su una chiamata del metodo, blocca (fail-closed).
 - **Non blocca**: tutto il resto (altre skill, altri plugin, la sessione), `/enesi-method:check` (esente, altrimenti non vedresti cosa manca) e i plugin consigliati.
-- **Plugin Master**: nei progetti `master-laravel` (dal profilo o, senza profilo, dal rilevamento) diventa requisito con le stesse regole (abilitato, >= 1.4.0), tranne per `enesi-method:onboarding`, che spiega come installarlo.
+- **Plugin Master**: nei progetti `master-laravel` (dal profilo o, senza profilo, dal rilevamento) diventa requisito con le stesse regole (abilitato, >= 1.5.0), tranne per `enesi-method:onboarding`, che spiega come installarlo.
 - Input dell'hook illeggibile o chiamata non riconosciuta come del metodo: passa, con avviso su stderr (fail-open sul parsing).
 
 ## Costo e permessi
@@ -202,10 +209,6 @@ Tre hook, tutti con `"shell": "powershell"`:
 - **Fail-open se PowerShell non parte**: se PowerShell non si avvia, l'hook fallisce in modo non bloccante e il metodo passa. Con le impostazioni di default l'execution policy non è un problema (Claude Code lancia PowerShell con `-ExecutionPolicy Bypass`).
 - **Autocertificazione**: protegge dalle dimenticanze, non da chi vuole aggirarla (si fida di `claude` nel PATH e del suo output).
 - **Branch protection**: chi pubblica sul marketplace esegue codice su ogni macchina a ogni sessione. Per questo `main` di `enesisrl/claude-skills` va protetto (push solo via PR approvata). È un'impostazione GitHub a cura del CTO, fuori dal codice del plugin.
-
-## Roadmap
-
-`laravel-method` verrà rimosso e generalizzato dentro `enesi-method`, valido per ogni architettura, in una fase successiva.
 
 ## Struttura
 

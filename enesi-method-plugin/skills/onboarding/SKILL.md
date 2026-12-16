@@ -88,7 +88,7 @@ Se il file esiste già, aggiungi solo le voci mancanti. Da qui in poi, "il PHP r
 
 ### 3. Plugin Master (solo `master-laravel`)
 
-Controlla con `claude plugin list` che `master-laravel-enesi-plugin@enesi-master` sia abilitato e che ogni copia sia almeno alla versione `1.4.0` (minima in `requirements.json`, voce `conditional`). Se manca o è più vecchio, mostra l'installazione (la lancia lo sviluppatore):
+Controlla con `claude plugin list` che `master-laravel-enesi-plugin@enesi-master` sia abilitato e che ogni copia sia almeno alla versione `1.5.0` (minima in `requirements.json`, voce `conditional`). Se manca o è più vecchio, mostra l'installazione (la lancia lo sviluppatore):
 
 ```
 git clone https://github.com/enesisrl/master-laravel-claude-plugin
