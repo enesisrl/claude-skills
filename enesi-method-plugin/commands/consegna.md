@@ -18,7 +18,7 @@ Nei comandi in primo piano imposta il `timeout` (Delivery 420000, Verify 600000)
 
 ## 1. Controlli iniziali
 
-Lancia `-Mode Delivery` (aggiungi dopo `-Base "<rif>"`, tra virgolette, solo se serve). Exit 0: JSON compatto con `Ok`, `Problems`, `Warnings`, `Tickets`, `DiffDir`, `Base`, `Counts` (Commits, Files, Skipped, Diffs), `Subjects` e `Written` (nomi dei file scritti in `DiffDir`: `commits.txt`, `files.txt`, `skipped.txt`, `mappa.txt`). `DiffDir` sta in `<root>/.enesi/tmp/` (ignorata da git: non conta come modifica del working tree). Mostra i `Warnings`; se c'è "no common base with remotes: diff against empty tree" spiega che il revisore vedrebbe tutto il progetto e proponi di rilanciare con `-Base` (la base della consegna); se c'è "no net changes" i commit non cambiano alcun file rispetto alla base (per esempio una modifica e il suo revert): dillo e chiedi se proseguire.
+Lancia `-Mode Delivery` (aggiungi dopo `-Base "<rif>"`, tra virgolette, solo se serve). Exit 0: JSON compatto con `Ok`, `Problems`, `Warnings`, `Tickets`, `Plans` (percorsi relativi dei piani in `docs/piani/`, al massimo 3, il più recente per primo), `DiffDir`, `Base`, `Counts` (Commits, Files, Skipped, Diffs), `Subjects` e `Written` (nomi dei file scritti in `DiffDir`: `commits.txt`, `files.txt`, `skipped.txt`, `mappa.txt`). `DiffDir` sta in `<root>/.enesi/tmp/` (ignorata da git: non conta come modifica del working tree). Mostra i `Warnings`; se c'è "no common base with remotes: diff against empty tree" spiega che il revisore vedrebbe tutto il progetto e proponi di rilanciare con `-Base` (la base della consegna); se c'è "no net changes" i commit non cambiano alcun file rispetto alla base (per esempio una modifica e il suo revert): dillo e chiedi se proseguire; se c'è "no plan found" nessun piano in `docs/piani/` è stato toccato dai commit né porta la chiave del ticket: è solo un avviso, si prosegue (se lo sviluppatore indica un piano, passalo lo stesso al revisore).
 
 Exit 1 con JSON: spiega ogni elemento di `Problems` e vai al passo 5:
 
@@ -48,7 +48,7 @@ Dopo la verifica **non** rilanciare Delivery: esegui `git status --porcelain`. S
 
 ## 3. Revisione
 
-Scrivi con Write in `DiffDir` il file `verifica.txt`: esiti sintetici dei controlli (nome, esito, forzato sì/no), nessun output completo. Lancia l'agente `enesi-method:revisore` passando i percorsi assoluti di `commits.txt`, `files.txt`, `skipped.txt`, `mappa.txt`, `verifica.txt`, di `DiffDir`, lo stack (`stack` del profilo) e la cartella degli allegati `${CLAUDE_PLUGIN_ROOT}/references/`. Se `mappa.txt` dice `(nessuno)` (tutti i file saltati) lancia lo stesso: il revisore rivede ciò che può e riporta "Non rivisti".
+Scrivi con Write in `DiffDir` il file `verifica.txt`: esiti sintetici dei controlli (nome, esito, forzato sì/no), nessun output completo. Lancia l'agente `enesi-method:revisore` passando i percorsi assoluti di `commits.txt`, `files.txt`, `skipped.txt`, `mappa.txt`, `verifica.txt`, di `DiffDir`, lo stack (`stack` del profilo) la cartella degli allegati `${CLAUDE_PLUGIN_ROOT}/references/` e, se ci sono, i percorsi assoluti dei piani (`<root>/<Plans[i]>`, più quello eventualmente indicato dallo sviluppatore). Se `mappa.txt` dice `(nessuno)` (tutti i file saltati) lancia lo stesso: il revisore rivede ciò che può e riporta "Non rivisti".
 
 Se lo stack è `master-laravel`, il plugin Master è presente (lo richiede già il gate) e lancia **in parallelo** (stesso messaggio) anche `master-laravel-enesi-plugin:master-reviewer` sui file cambiati (`files.txt`). Fondi gli esiti: ogni violazione delle convenzioni segnalata come errore vale "da correggere"; per l'esito e per "serve un collega" vale il più grave.
 
@@ -73,6 +73,7 @@ Se `DiffDir` è valorizzato, lancia `-Mode Cleanup` senza altri argomenti: elimi
 
 - commit consegnati;
 - esiti di verifica (per controllo) e di revisione;
+- piani usati per la revisione (o "nessuno");
 - forzature e relativi motivi;
 - "Serve un collega: sì/no" con il motivo;
 - azioni sul tracker (fatte, rifiutate, errori);
