@@ -214,7 +214,7 @@ Metodo di lavoro Enesi. Fase 1: **verifica dei requisiti dello sviluppatore**. U
 - **`/enesi-method:progetta`** (fase 2c) — progettazione prima del codice, come regia sopra EGM: ticket collegato, taglia del lavoro (piccolo, medio, progetto), il prossimo command EGM da digitare con le bozze in `.enesi/tmp/egm/`, piano approvato dai revisori a contesto pulito e salvato in `docs/piani/`. Non scrive codice e non committa; la consegna confronta poi il codice con il piano.
 - **skill `enesi-method:tdd`** (fase 2c) — ciclo rosso, verde, refactor partendo dal piano approvato; la suite intera passa dallo script del plugin (`-Mode Verify -Check test`). È una scelta dello sviluppatore, proposta da `progetta` quando il profilo ha un comando di test.
 
-Dettagli in [`enesi-method-plugin/README.md`](enesi-method-plugin/README.md).
+Installazione passo passo su Mac e Windows: [`enesi-method-plugin/docs/installazione.md`](enesi-method-plugin/docs/installazione.md). Guida al metodo: [`enesi-method-plugin/docs/guida.md`](enesi-method-plugin/docs/guida.md). Riferimento tecnico: [`enesi-method-plugin/README.md`](enesi-method-plugin/README.md).
 
 ---
 

@@ -97,7 +97,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1   # Windows
 ./install.sh                                                        # Mac
 ```
 
-Su Windows senza Node `install.ps1` si ferma a `npx`: il plugin è comunque già installato a quel punto, mancano solo le skill esterne. Finché il plugin manca, salta i passi che lo usano (`master-install`, `master-upgrade`) e dillo nel riepilogo.
+Senza Node gli installer del Master (dalla 1.5.0) saltano solo la skill `tailwind-design-system`, con un messaggio, e arrivano in fondo. Finché il plugin manca, salta i passi che lo usano (`master-install`, `master-upgrade`) e dillo nel riepilogo.
 
 ### 4. `CLAUDE.md`
 

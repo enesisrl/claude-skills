@@ -7,6 +7,8 @@ Metodo di lavoro Enesi, versione 0.5.0:
 - fase 2b, **consegna** (`/enesi-method:consegna`): verifica, revisione e ticket prima del push;
 - fase 2c, **progettazione e TDD** (`/enesi-method:progetta`, skill `enesi-method:tdd`): piano approvato con EGM prima del codice, poi implementazione libera con l'offerta del TDD.
 
+**Documentazione**: [installazione su Mac e Windows](docs/installazione.md) · [guida al metodo](docs/guida.md). Questo README è il riferimento tecnico.
+
 ## Requisiti obbligatori
 
 | Requisito | Come si controlla |
@@ -28,6 +30,8 @@ Le soglie e i comandi di installazione sono in `requirements.json`.
 - **Mac**: `pwsh` (`brew install powershell`).
 
 ## Installazione
+
+Guida completa, con prerequisiti e problemi frequenti: [docs/installazione.md](docs/installazione.md).
 
 ```bash
 claude plugin marketplace add https://github.com/enesisrl/claude-skills
