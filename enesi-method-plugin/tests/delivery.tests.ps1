@@ -14,12 +14,13 @@ function Add-Commit([string]$repo, [string]$file, [string]$text, [string]$msg) {
     Invoke-G $repo @('add', '-A'); Invoke-G $repo @('commit', '-q', '-m', $msg)
 }
 # Repo on main with the committed, approved profile; remote origin (bare) already holding main.
-function New-DeliveryEnv([bool]$remote = $true, $tracker = $null) {
+function New-DeliveryEnv([bool]$remote = $true, $tracker = $null, [string]$plansDir = '') {
     $b = Join-Path ([IO.Path]::GetTempPath()) ("enesi dl " + [guid]::NewGuid().ToString('N'))
     $repo = Join-Path $b 'repo'; New-Item -ItemType Directory -Path $repo | Out-Null
     Invoke-G $repo @('init', '-q')
     $pf = [pscustomobject]@{ schema = 1; stack = 'laravel'; root_app = '.'; verify = [pscustomobject]@{}; onboarded_with = 'enesi-method 0.2.0' }
     if ($null -ne $tracker) { $pf | Add-Member -NotePropertyName tracker -NotePropertyValue $tracker }
+    if ($plansDir) { $pf | Add-Member -NotePropertyName plans_dir -NotePropertyValue $plansDir }
     Write-EnesiProfile $repo $pf | Out-Null
     Add-Commit $repo 'a.txt' 'a' 'init'
     if ($remote) {
@@ -136,6 +137,25 @@ Test-Case 'delivery: plan renamed out of docs/piani/ is not found' {
     New-Item -ItemType Directory -Path (Join-Path $e.Repo 'other') | Out-Null
     Invoke-G $e.Repo @('mv', 'docs/piani/a.md', 'other/a.md'); Invoke-G $e.Repo @('commit', '-q', '-m', 'PROJ-7 move')
     $s = Get-DS $e; Assert-Equal 0 @($s.Plans).Count 'renamed out'
+}
+Test-Case 'delivery: plans_dir from the profile (commits and ticket), docs/piani ignored' {
+    $e = New-DeliveryEnv $true ([pscustomobject]@{ type = 'jira'; ref = 'PROJ' }) 'private/docs/piani'
+    Add-Commit $e.Repo 'private/docs/piani/2026-12-01-a.md' "Ticket: PROJ-7`n`nplan" 'plan a'; Invoke-G $e.Repo @('push', '-q', 'origin', 'main')
+    Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat')
+    Add-Commit $e.Repo 'private/docs/piani/2026-12-16-b.md' 'plan' 'plan b'; Add-Commit $e.Repo 'docs/piani/2026-12-17-c.md' "Ticket: PROJ-7`n" 'PROJ-7 c'
+    $s = Get-DS $e
+    Assert-Equal 'private/docs/piani/2026-12-16-b.md|private/docs/piani/2026-12-01-a.md' (@($s.Plans) -join '|') 'plans_dir only'
+}
+Test-Case 'delivery: a link on an intermediate segment of plans_dir gives no plans' {
+    $e = New-DeliveryEnv $true ([pscustomobject]@{ type = 'jira'; ref = 'PROJ' }) 'private/docs/piani'
+    Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat')
+    $out = Join-Path $e.B 'outdocs'; New-Item -ItemType Directory -Path (Join-Path $out 'piani') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $out 'piani/2026-12-01-p.md'), "Ticket: PROJ-7`n")
+    New-Item -ItemType Directory -Path (Join-Path $e.Repo 'private') | Out-Null
+    $ok = $true; try { New-Item -ItemType SymbolicLink -Path (Join-Path $e.Repo 'private/docs') -Target $out -ErrorAction Stop | Out-Null } catch { $ok = $false }
+    if (-not $ok) { Write-Host 'SKIP symlink not creatable'; return }
+    Invoke-G $e.Repo @('add', '-A'); Invoke-G $e.Repo @('commit', '-q', '-m', 'PROJ-7 link')
+    $s = Get-DS $e; Assert-Equal 0 @($s.Plans).Count 'linked segment'
 }
 Test-Case 'delivery: at most 3 plans, newest first' {
     $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat')

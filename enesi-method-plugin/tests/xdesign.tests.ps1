@@ -52,3 +52,31 @@ Test-Case 'check.ps1 Design: JSON on stdout, exit 0, non-ASCII names kept' {
     Assert-Equal 0 $r.ExitCode 'exit'; $o = $r.Stdout | ConvertFrom-Json
     Assert-Equal $n $o.Plans[0].Path 'path'; Assert-Equal 'nessuno' $o.Plans[0].Ticket 'ticket'
 }
+Test-Case 'design: plans_dir from the profile, PlansDir and HtaccessOk' {
+    $prof = '{"schema":1,"stack":"master-laravel","root_app":"private","plans_dir":"private/docs/piani","verify":{},"onboarded_with":"x"}'
+    $d = New-Site @{ '.enesi/progetto.json' = $prof; 'private/docs/piani/2026-12-16-a.md' = "Ticket: PROJ-7`n"; 'docs/piani/2026-12-17-b.md' = "Ticket: PROJ-8`n"
+        '.enesi/.htaccess' = "# x`n<IfModule mod_authz_core.c>`n  Require all denied`n</IfModule>`n" }
+    $s = Get-DesignState $d (New-Home)
+    $j = ConvertTo-Json -InputObject $s -Depth 4
+    Remove-Item -Recurse -Force $d
+    Assert-Equal 'private/docs/piani' $s.PlansDir 'plans dir'; Assert-True $s.HtaccessOk 'htaccess'
+    Assert-Equal 'private/docs/piani/2026-12-16-a.md|PROJ-7' ((@($s.Plans) | ForEach-Object { "$($_.Path)|$($_.Ticket)" }) -join ',') 'plans'
+    Assert-True ($j -match '"PlansDir":\s*"private/docs/piani"') 'json'
+}
+Test-Case 'design: no or invalid profile -> docs/piani; htaccess without the rule is not ok' {
+    $d = New-Site @{ '.enesi/progetto.json' = '{"schema":1,"plans_dir":"../x"}'; 'docs/piani/2026-12-16-a.md' = 'x'; '.enesi/.htaccess' = "Deny from all`n" }
+    $s = Get-DesignState $d (New-Home); Remove-Item -Recurse -Force $d
+    Assert-Equal 'docs/piani' $s.PlansDir 'default'; Assert-Equal 1 @($s.Plans).Count 'plans'; Assert-True (-not $s.HtaccessOk) 'htaccess'
+}
+Test-Case 'design: a link on a segment of plans_dir is reported, plans not read' {
+    $prof = '{"schema":1,"stack":"master-legacy","root_app":".","plans_dir":"private/docs/piani","verify":{},"onboarded_with":"x"}'
+    $out = Join-Path ([IO.Path]::GetTempPath()) ("enesi out " + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path (Join-Path $out 'piani') | Out-Null; Set-Content (Join-Path $out 'piani/2026-12-16-x.md') 'Ticket: PROJ-7'
+    $d = New-Site @{ '.enesi/progetto.json' = $prof }; New-Item -ItemType Directory -Force -Path (Join-Path $d 'private') | Out-Null
+    $ok = Get-DsLink (Join-Path $d 'private/docs') $out
+    $s = $null; if ($ok) { $s = Get-DesignState $d (New-Home) }
+    $i = Get-Item -LiteralPath (Join-Path $d 'private/docs') -Force -ErrorAction SilentlyContinue; if ($i) { $i.Delete() }
+    Remove-Item -Recurse -Force $d, $out
+    if (-not $ok) { Write-Host 'SKIP design links: cannot create symbolic links'; return }
+    Assert-Equal 'private/docs' (@($s.Links) -join ',') 'links'; Assert-Equal 0 @($s.Plans).Count 'plans not read'
+}

@@ -434,10 +434,15 @@ function Test-EnesiProfile($profile) {
     $pr = New-Object System.Collections.Generic.List[string]
     if ($null -eq $profile) { return [string[]]@('profile is empty') }
     if (-not (Test-ProfileObject $profile)) { return [string[]]@('profile must be a JSON object') }
-    Add-UnknownKeys $profile @('schema', 'stack', 'root_app', 'verify', 'tracker', 'onboarded_with') '' $pr
+    Add-UnknownKeys $profile @('schema', 'stack', 'root_app', 'plans_dir', 'verify', 'tracker', 'onboarded_with') '' $pr
     if ((Get-ProfileProp $profile 'schema') -ne 1) { $pr.Add('schema must be 1') }
     if (@('master-laravel', 'laravel', 'master-legacy', 'other') -cnotcontains (Get-ProfileProp $profile 'stack')) { $pr.Add('stack must be one of master-laravel, laravel, master-legacy, other') }
     if (-not (Test-RelativeInside (Get-ProfileProp $profile 'root_app'))) { $pr.Add('root_app must be a relative path inside the project root (no .. segments)') }
+    if ((Get-ProfileKeys $profile) -ccontains 'plans_dir') {
+        $pd = Get-ProfileProp $profile 'plans_dir'
+        # matched against git paths: plain '/' segments only, no '.', '..', '' or empty segment
+        if (-not (Test-RelativeInside $pd) -or $pd -notmatch '^[^\\/]+(/[^\\/]+)*/?$' -or @($pd.TrimEnd('/') -split '/') -ccontains '.') { $pr.Add('plans_dir must be a relative path inside the project root with / separators (no . or .. segments)') }
+    }
     $verify = Get-ProfileProp $profile 'verify'
     if (-not (Test-ProfileObject $verify)) { $pr.Add('verify must be an object'); $verify = $null }
     if ((Get-ProfileProp $profile 'onboarded_with') -isnot [string]) { $pr.Add('onboarded_with must be a string') }
@@ -500,8 +505,9 @@ function ConvertTo-EnesiProfileText($profile) {
     }
     $out = [ordered]@{
         schema = 1; stack = [string](Get-ProfileProp $profile 'stack'); root_app = [string](Get-ProfileProp $profile 'root_app')
-        verify = $v
     }
+    $pd = Get-ProfileProp $profile 'plans_dir'; if ($null -ne $pd) { $out['plans_dir'] = [string]$pd }
+    $out['verify'] = $v
     $tr = Get-ProfileProp $profile 'tracker'
     if ($null -ne $tr) {
         $t = [ordered]@{ type = [string](Get-ProfileProp $tr 'type'); ref = [string](Get-ProfileProp $tr 'ref') }
@@ -517,6 +523,17 @@ function ConvertTo-EnesiProfileText($profile) {
     }
     $out['onboarded_with'] = [string](Get-ProfileProp $profile 'onboarded_with')
     return (((ConvertTo-Json -InputObject $out -Depth 8) -replace "`r`n", "`n") + "`n")
+}
+
+# Folder of the saved plans, relative with '/', no trailing '/': the profile's plans_dir or docs/piani.
+function Get-PlansDir($profile) {
+    $pd = Get-ProfileProp $profile 'plans_dir'
+    if ($pd -is [string] -and $pd.TrimEnd('/')) { return $pd.TrimEnd('/') }
+    return 'docs/piani'
+}
+# Each prefix of a relative path: 'a/b/c' -> a, a/b, a/b/c.
+function Get-PathPrefixes([string]$rel) {
+    $x = ''; foreach ($part in ($rel -split '/')) { if ($x) { $x += '/' }; $x += $part; $x }
 }
 
 function Write-EnesiProfile([string]$root, $profile) {
@@ -723,8 +740,13 @@ function Read-PlanTicketLine([string]$path) {
 # in the root CLAUDE.md (''), GitIgnoreOk = .enesi/tmp/.gitignore is exactly '*', EgmFiles = names in .enesi/tmp/egm,
 # RootEgmFiles = known EGM drafts left in the root, Plans = docs/piani/*.md newest first with the Ticket value ('' if none).
 function Get-DesignState([string]$root, [string]$claudeHome) {
-    $rel = @('.enesi', '.enesi/tmp', '.enesi/tmp/.gitignore', '.enesi/tmp/egm', 'docs', 'docs/piani')
-    $links = [string[]]@($rel | Where-Object { Test-IsLink (Join-Path $root $_) })
+    $pw = New-Object System.Collections.Generic.List[string]; $prof = $null
+    $pp = Join-Path $root '.enesi/progetto.json'
+    if (-not (Test-IsLink (Join-Path $root '.enesi')) -and -not (Test-IsLink $pp)) { $prof = Read-JsonFile $pp $pw }
+    if ($pw.Count -gt 0 -or @(Test-EnesiProfile $prof).Count -gt 0) { $prof = $null }
+    $pdir = Get-PlansDir $prof
+    $rel = @('.enesi', '.enesi/tmp', '.enesi/tmp/.gitignore', '.enesi/tmp/egm') + @(Get-PathPrefixes $pdir)
+    $links = [string[]]@($rel | Select-Object -Unique | Where-Object { Test-IsLink (Join-Path $root $_) })
     $safe = { param([string]$r) $x = ''; foreach ($part in ($r -split '/')) { if ($x) { $x += '/' }; $x += $part; if ($links -ccontains $x) { return $false } }; $true }
     $file = { param([string]$r) $p = Join-Path $root $r; (& $safe $r) -and (Test-Path -LiteralPath $p -PathType Leaf) -and -not (Test-IsLink $p) }
 
@@ -739,31 +761,33 @@ function Get-DesignState([string]$root, [string]$claudeHome) {
     if ((& $safe '.enesi/tmp/egm') -and (Test-Path -LiteralPath $ed -PathType Container)) { $egm = @(Get-ChildItem -LiteralPath $ed -Force | ForEach-Object { $_.Name } | Sort-Object) }
     $known = @('egm_lite_checklist.md', 'egm_lite_alternatives.md', 'concepts_brief.md', 'design_draft.md', 'discussion_summary.md')
     $rootEgm = @(Get-ChildItem -LiteralPath $root -File -Force | Where-Object { $known -ccontains $_.Name -or $_.Name -cmatch '^[a-z_]+_report\.md$' } | ForEach-Object { $_.Name } | Sort-Object)
+    $ht = (& $file '.enesi/.htaccess') -and ([IO.File]::ReadAllText((Join-Path $root '.enesi/.htaccess')) -match '(?m)^\s*Require\s+all\s+denied\b')
     $plans = @()
-    if ((& $safe 'docs/piani') -and (Test-Path -LiteralPath (Join-Path $root 'docs/piani') -PathType Container)) {
-        $names = @(Get-ChildItem -LiteralPath (Join-Path $root 'docs/piani') -Filter '*.md' -File -Force | ForEach-Object { $_.Name })
+    if ((& $safe $pdir) -and (Test-Path -LiteralPath (Join-Path $root $pdir) -PathType Container)) {
+        $names = @(Get-ChildItem -LiteralPath (Join-Path $root $pdir) -Filter '*.md' -File -Force | ForEach-Object { $_.Name })
         $arr = [string[]]$names; [Array]::Sort($arr, [StringComparer]::Ordinal); [Array]::Reverse($arr)
         foreach ($n in $arr) {
-            $r = 'docs/piani/' + $n; if (-not (& $file $r)) { continue }
+            $r = $pdir + '/' + $n; if (-not (& $file $r)) { continue }
             $t = Read-PlanTicketLine (Join-Path $root $r); $v = ''; if ($t) { $v = $t.Substring(7).Trim() }
             $plans += [pscustomobject]@{ Path = $r; Ticket = $v }
         }
     }
     [pscustomobject]@{
         Links = $links; ClaudeMdLine = $line; GitIgnoreOk = [bool]$gi; EgmFiles = [string[]]$egm; RootEgmFiles = [string[]]$rootEgm
-        Plans = [object[]]$plans; ProfileApproved = [bool](Test-ProfileApproved $root $claudeHome)
+        Plans = [object[]]$plans; PlansDir = $pdir; HtaccessOk = [bool]$ht; ProfileApproved = [bool](Test-ProfileApproved $root $claudeHome)
     }
 }
 
-function Get-DeliveryPlans([string]$root, [string[]]$files, [string[]]$tickets, $tracker) {
-    $docs = Join-Path $root 'docs'; $dir = Join-Path $docs 'piani'
+function Get-DeliveryPlans([string]$root, [string[]]$files, [string[]]$tickets, $tracker, [string]$plansDir = 'docs/piani') {
+    $dir = Join-Path $root $plansDir
     $found = New-Object System.Collections.Generic.List[string]
-    if (-not (Test-Path -LiteralPath $dir -PathType Container) -or (Test-IsLink $docs) -or (Test-IsLink $dir)) { return [string[]]@() }
+    if (-not (Test-Path -LiteralPath $dir -PathType Container) -or @(Get-PathPrefixes $plansDir | Where-Object { Test-IsLink (Join-Path $root $_) }).Count -gt 0) { return [string[]]@() }
     $regular = { param($rel) $f = Join-Path $root $rel; (Test-Path -LiteralPath $f -PathType Leaf) -and -not (Test-IsLink $f) }
-    foreach ($f in @($files)) { if ($f -cmatch '^docs/piani/[^/]+\.md$' -and (& $regular $f) -and -not $found.Contains($f)) { $found.Add($f) } }
+    $pat = '^' + [regex]::Escape($plansDir) + '/[^/]+\.md$'
+    foreach ($f in @($files)) { if ($f -cmatch $pat -and (& $regular $f) -and -not $found.Contains($f)) { $found.Add($f) } }
     if (@($tickets).Count -gt 0) {
         foreach ($it in @(Get-ChildItem -LiteralPath $dir -Filter '*.md' -File -Force)) {
-            $rel = 'docs/piani/' + $it.Name
+            $rel = $plansDir + '/' + $it.Name
             if ($found.Contains($rel) -or -not (& $regular $rel)) { continue }
             $line = Read-PlanTicketLine $it.FullName
             if (-not $line) { continue }
@@ -897,7 +921,7 @@ function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir,
         }
         $files = $fl.ToArray(); $skipped = $sk.ToArray(); $diffs = $df.ToArray()
         if ($files.Count -eq 0) { $warnings.Add('no net changes') }
-        $plans = [string[]]@(Get-DeliveryPlans $root ([string[]]@($files)) $tickets (Get-ProfileProp $prof 'tracker'))
+        $plans = [string[]]@(Get-DeliveryPlans $root ([string[]]@($files)) $tickets (Get-ProfileProp $prof 'tracker') (Get-PlansDir $prof))
         if ($plans.Count -eq 0) { $warnings.Add('no plan found') }
     } catch {
         if ($created) { Remove-Item -LiteralPath $outDir -Recurse -Force -ErrorAction SilentlyContinue }

@@ -88,3 +88,22 @@ Test-Case 'profile: verify required as an object, onboarded_with a string' {
     $p = New-Profile; $p.PSObject.Properties.Remove('onboarded_with')
     Assert-True (@(Test-EnesiProfile $p).Count -gt 0) 'onboarded_with missing'
 }
+Test-Case 'profile: plans_dir optional, relative with /, kept by the serializer' {
+    Assert-Equal 0 @(Test-EnesiProfile (New-Profile @{ plans_dir = 'private/docs/piani' })).Count 'valid'
+    foreach ($v in '../x', 'a/../b', '/abs', 'C:\x', 'C:/x', '', 'a\b', '.', './x', 'a//b', '~/x') {
+        Assert-True (@(Test-EnesiProfile (New-Profile @{ plans_dir = $v })).Count -gt 0) "plans_dir [$v]"
+    }
+    Assert-True (@(Test-EnesiProfile (New-Profile @{ plans_dir = 3 })).Count -gt 0) 'number'
+    Assert-True (@(Test-EnesiProfile (New-Profile @{ plans_dir = $null })).Count -gt 0) 'null'
+    $d = New-Site @{}
+    $txt = [IO.File]::ReadAllText((Write-EnesiProfile $d (New-Profile @{ plans_dir = 'private/docs/piani' }))); Remove-Item -Recurse -Force $d
+    $back = $txt | ConvertFrom-Json
+    Assert-Equal 'private/docs/piani' $back.plans_dir 'round-trip'; Assert-Equal 0 @(Test-EnesiProfile $back).Count 'reread valid'
+    Assert-True (-not ((ConvertTo-EnesiProfileText (New-Profile)) -match 'plans_dir')) 'absent stays absent'
+}
+Test-Case 'profile: Get-PlansDir default and value' {
+    Assert-Equal 'docs/piani' (Get-PlansDir (New-Profile)) 'default'
+    Assert-Equal 'docs/piani' (Get-PlansDir $null) 'no profile'
+    Assert-Equal 'private/docs/piani' (Get-PlansDir (New-Profile @{ plans_dir = 'private/docs/piani' })) 'value'
+    Assert-Equal 'private/docs/piani' (Get-PlansDir (New-Profile @{ plans_dir = 'private/docs/piani/' })) 'no trailing slash'
+}
