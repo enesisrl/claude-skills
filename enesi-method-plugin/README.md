@@ -107,7 +107,7 @@ Risoluzione: progetto, poi globale, poi il nome nudo dal PATH.
 
 ### `secrets.json`
 
-`~/.claude/enesi-method/secrets.json`, mai nel repository, in modalità 600 su Mac/Linux: `{ "projects": { "<root>": { "deck": { "user": "...", "app_password": "..." } } } }`. Lo scrive solo lo sviluppatore, nel suo terminale, con `check.ps1 -Mode Secret` lanciato dalla root del progetto (JSON da stdin, mai stampato); Claude non lo legge, non lo modifica e non lancia mai quel comando. Una password incollata in chat è esposta: va rigenerata in Nextcloud. Un eventuale `deck` rimasto in `locale.json` viene spostato da `-Mode Secret`.
+`~/.claude/enesi-method/secrets.json`, mai nel repository, in modalità 600 su Mac/Linux: `{ "projects": { "<root>": { "deck": { "user": "...", "app_password": "..." } } } }`. Lo scrive solo lo sviluppatore, nel suo terminale, con `check.ps1 -Mode Secret` lanciato dalla root del progetto (chiede utente e password per le app, che non viene mostrata né stampata; da script si può passare il JSON su stdin); Claude non lo legge, non lo modifica e non lancia mai quel comando. Una password incollata in chat è esposta: va rigenerata in Nextcloud. Un eventuale `deck` rimasto in `locale.json` viene spostato da `-Mode Secret`.
 
 ### Riconferma del profilo
 

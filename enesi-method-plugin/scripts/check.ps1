@@ -9,6 +9,14 @@ $ErrorActionPreference = 'Stop'
 $in = ''
 if ($Mode -eq 'Gate' -or $Mode -eq 'Profile' -or $Mode -eq 'Secret') {
     $in = (@($ExecutionContext.SessionState.PSVariable.GetValue('input')) -join "`n")
+    # Secret typed in a terminal (nothing piped): ask instead of waiting silently for stdin; the password is never echoed.
+    if (-not $in -and $Mode -eq 'Secret' -and -not [Console]::IsInputRedirected) {
+        $u = Read-Host 'Nextcloud user'
+        $ss = Read-Host 'Nextcloud app password' -AsSecureString
+        $bs = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ss)   # PtrToStringBSTR: PtrToStringAuto is UTF-8 on Mac/Linux
+        try { $pw = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bs) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bs) }
+        $in = ConvertTo-Json -Compress -InputObject @{ deck = @{ user = $u; app_password = $pw } }
+    }
     if (-not $in) { try { $in = [Console]::In.ReadToEnd() } catch { $in = '' } }
 }
 $dir = $env:CLAUDE_PROJECT_DIR
