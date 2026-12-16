@@ -48,11 +48,11 @@ Dopo la verifica **non** rilanciare Delivery: esegui `git status --porcelain`. S
 
 ## 3. Revisione
 
-Scrivi con Write in `DiffDir` il file `verifica.txt`: esiti sintetici dei controlli (nome, esito, forzato sì/no), nessun output completo. Lancia l'agente `enesi-method:revisore` passando i percorsi assoluti di `commits.txt`, `files.txt`, `skipped.txt`, `mappa.txt`, `verifica.txt`, di `DiffDir`, lo stack (`stack` del profilo) la cartella degli allegati `${CLAUDE_PLUGIN_ROOT}/references/` e, se ci sono, i percorsi assoluti dei piani (`<root>/<Plans[i]>`, più quello eventualmente indicato dallo sviluppatore). Se `mappa.txt` dice `(nessuno)` (tutti i file saltati) lancia lo stesso: il revisore rivede ciò che può e riporta "Non rivisti".
+Scrivi con Write in `DiffDir` il file `verifica.txt`: esiti sintetici dei controlli (nome, esito, forzato sì/no), nessun output completo. Lancia l'agente `enesi-method:revisore` passando i percorsi assoluti di `commits.txt`, `files.txt`, `skipped.txt`, `mappa.txt`, `verifica.txt`, di `DiffDir`, lo stack (`stack` del profilo), la cartella degli allegati `${CLAUDE_PLUGIN_ROOT}/references/` e, se ci sono, i percorsi assoluti dei piani (`<root>/<Plans[i]>`, più quello eventualmente indicato dallo sviluppatore). Se `mappa.txt` dice `(nessuno)` (tutti i file saltati) lancia lo stesso: il revisore rivede ciò che può e riporta "Non rivisti".
 
 Se lo stack è `master-laravel`, il plugin Master è presente (lo richiede già il gate) e lancia **in parallelo** (stesso messaggio) anche `master-laravel-enesi-plugin:master-reviewer` sui file cambiati (`files.txt`). Fondi gli esiti: ogni violazione delle convenzioni segnalata come errore vale "da correggere"; per l'esito e per "serve un collega" vale il più grave.
 
-Mostra esito, problemi per gravità con `file:riga`, "Non rivisti" e "Serve un collega". Con "da correggere" **fermati** (passo 5), salvo forzatura confermata come sopra.
+Mostra esito, problemi per gravità con `file:riga`, la riga `Piano:`, "Non rivisti" e "Serve un collega". Con "da correggere" **fermati** (passo 5), salvo forzatura confermata come sopra.
 
 ## 4. Tracker
 

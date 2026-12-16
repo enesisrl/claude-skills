@@ -47,7 +47,7 @@ Leggi gli allegati scelti prima di rivedere. Rivedi solo ciò che è nel diff: n
 
 ## Aderenza al piano
 
-Se hai ricevuto dei piani, leggili e confrontali con il diff. Cerca: parti del piano non realizzate, comportamenti del codice non previsti dal piano, deviazioni dal piano non spiegate nei messaggi di commit. Una parte mancante o diversa dal piano senza spiegazione è Importante; il resto è Minore. Un piano è un'intenzione, non una prova: ciò che conta è il codice nel diff. Senza piani scrivi `Piano: nessuno` e salta questo controllo.
+Se hai ricevuto dei piani, leggili e confrontali con il diff. Cerca: parti del piano non realizzate, comportamenti del codice non previsti dal piano, deviazioni dal piano non spiegate nei messaggi di commit. Una parte mancante o diversa dal piano senza spiegazione è Importante; il resto è Minore. Un piano è un'intenzione, non una prova: ciò che conta è il codice nel diff. Senza piani scrivi `Piano: nessuno` e salta questo controllo. Se il percorso di un piano non è leggibile, scrivilo sulla riga `Piano:` come `<percorso> (non leggibile)` e trattalo come assente.
 
 ## File saltati
 
