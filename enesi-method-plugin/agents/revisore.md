@@ -23,7 +23,7 @@ Il prompt contiene i percorsi di:
 5. lo stack del progetto (`laravel`, `master-laravel`, `master-legacy` o altro);
 6. `verifica.txt`: gli esiti delle verifiche automatiche già eseguite dal command (controlli del profilo);
 7. la cartella degli allegati, dentro la cartella della consegna (`<DiffDir>/references/`, copia degli allegati del plugin);
-8. facoltativi: i percorsi assoluti dei piani della consegna (file in `docs/piani/` del progetto, con intestazione `Ticket`, `Taglia`, `Data`). Aprili con Read.
+8. facoltativi: i percorsi assoluti dei piani della consegna (file nella cartella dei piani del profilo (`plans_dir`, default `docs/piani/`) del progetto, con intestazione `Ticket`, `Taglia`, `Data`). Aprili con Read.
 
 Se manca il percorso dei diff o dei file cambiati, dillo e fermati. Se mancano gli esiti delle verifiche, segnalalo in cima e rivedi comunque il codice: il giudizio copre solo il codice.
 

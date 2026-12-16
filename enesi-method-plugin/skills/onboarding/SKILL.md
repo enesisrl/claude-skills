@@ -63,7 +63,7 @@ Dopo `-Mode Profile` controlla che `Profile written:` mostri `<root>/.enesi/prog
 ### 1. Sito nuovo o esistente
 
 Lancia `-Mode Detect`. Se `HasProfile` è `true`, il progetto è già onboardato (tipico di un clone di un collega, o di un profilo cambiato da un collega). Proponi tre strade:
-- **configura questa macchina e riconferma il profilo** (di solito la giusta su un clone): controlla PHP e `locale.json` (passo 2), il plugin Master (passo 3), le dipendenze, il database e la voce `laravel-boost` di `.mcp.json` (passo 5: "Dipendenze", "Sempre" e "Database"), l'accesso al `tracker` già presente nel profilo, se c'è (verifica del passo 7, credenziali Deck comprese, senza modificare il profilo; se fallisce, spiega cosa manca), poi mostra `.enesi/progetto.json` così com'è e, solo dopo un sì esplicito, passalo **invariato** a `-Mode Profile` (passo 6): lo script lo rivalida e registra l'approvazione per questo sviluppatore. Non ricostruirlo dai candidati: perderesti le modifiche del team. Niente pulizia di `private/` (passo 5) su questa strada. Poi riepilogo (passo 9);
+- **configura questa macchina e riconferma il profilo** (di solito la giusta su un clone): controlla PHP e `locale.json` (passo 2), il plugin Master (passo 3), le dipendenze, il database e la voce `laravel-boost` di `.mcp.json` (passo 5: "Dipendenze", "Sempre" e "Database"), l'accesso al `tracker` già presente nel profilo, se c'è (verifica del passo 7, credenziali Deck comprese, senza modificare il profilo; se fallisce, spiega cosa manca), poi mostra `.enesi/progetto.json` così com'è e, solo dopo un sì esplicito, passalo **invariato** a `-Mode Profile` (passo 6): lo script lo rivalida e registra l'approvazione per questo sviluppatore. Non ricostruirlo dai candidati: perderesti le modifiche del team. Niente pulizia di `private/` (passo 5) su questa strada. Sui `master-laravel` e `master-legacy`, se manca `.enesi/.htaccess`, proponilo (passo 6, "Cartella dei piani e `.enesi/.htaccess`"): è un file nuovo da committare, il profilo resta invariato. Poi riepilogo (passo 9);
 - **rifai l'onboarding**: tutti i passi, partendo dal profilo esistente: i suoi comandi e il suo `tracker` sono i valori proposti (non i candidati di Detect); mostra le differenze con i candidati e fai decidere voce per voce, così le modifiche del team non si perdono in silenzio. Il nuovo profilo sostituirà il vecchio;
 - **lascia stare**: fermati.
 
@@ -97,7 +97,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1   # Windows
 ./install.sh                                                        # Mac
 ```
 
-Senza Node gli installer del Master (dalla 1.5.0) saltano solo la skill `tailwind-design-system`, con un messaggio, e arrivano in fondo. Finché il plugin manca, salta i passi che lo usano (`master-install`, `master-upgrade`) e dillo nel riepilogo.
+Con la 1.5.0, senza Node, gli installer del Master saltano solo la skill `tailwind-design-system`, con un messaggio; dalla 1.5.1 non installano più né Figma né `tailwind-design-system` e Node non serve. Finché il plugin manca, salta i passi che lo usano (`master-install`, `master-upgrade`) e dillo nel riepilogo.
 
 ### 4. `CLAUDE.md`
 
@@ -151,6 +151,7 @@ Componi il profilo con i dati confermati ai passi 2-5:
   "schema": 1,
   "stack": "master-laravel",
   "root_app": "private",
+  "plans_dir": "private/docs/piani",
   "verify": {
     "test":   { "cmd": ["{php}", "artisan", "test"], "cwd": "private", "required": true },
     "format": { "cmd": ["{php}", "vendor/bin/pint", "--test"], "cwd": "private", "required": false },
@@ -162,11 +163,35 @@ Componi il profilo con i dati confermati ai passi 2-5:
 }
 ```
 
-- Chiavi ammesse: solo `schema`, `stack`, `root_app`, `verify` (obbligatoria), `tracker` (passo 7), `onboarded_with` (stringa). Lo script rifiuta le chiavi sconosciute.
+- Chiavi ammesse: solo `schema`, `stack`, `root_app`, `plans_dir` (facoltativa), `verify` (obbligatoria), `tracker` (passo 7), `onboarded_with` (stringa). Lo script rifiuta le chiavi sconosciute.
+- `plans_dir` è la cartella dei piani di `/enesi-method:progetta` (e di `master-upgrade` del plugin Master dalla 1.5.1): percorso relativo alla root con `/`, senza `..`, `.` né percorsi assoluti. Se manca vale `docs/piani`. Valore proposto: vedi sotto.
 - Ogni comando è un array (programma + argomenti), `cwd` relativa alla root. Niente stringhe di shell né `&&`.
 - I tool PHP si lanciano tramite `{php}`: `["{php}","vendor/bin/pint","--test"]`, `["{php}","vendor/bin/phpstan","analyse"]` (su Windows `vendor/bin/pint` da solo non parte).
 - `timeout` (secondi, intero 1-3600, default 540) è opzionale in ogni controllo: oltre quel tempo il comando viene terminato con tutti i suoi processi figli.
 - `null` = controllo non disponibile; `required: true` su `null` è vietato.
+
+**Cartella dei piani e `.enesi/.htaccess`.** I piani e `.enesi/progetto.json` sono committati: se la root del repository è la document root del sito, il web li servirebbe (e in locale anche i diff in `.enesi/tmp/`). Proponi `plans_dir` in base a dove sta la web root:
+- `master-laravel` con l'app in `private/` (`root_app` = `private`, il layout per hosting condiviso che `-Mode Detect` riconosce: la root è la web root): `"plans_dir": "private/docs/piani"` e `.enesi/.htaccess`.
+- `master-laravel` con il layout classico (`root_app` = `.`, web root in `public/`, vecchi progetti v1/v2; `-Mode Detect` li vede come `laravel` e lo sviluppatore corregge il tipo): `plans_dir` si omette (vale `docs/piani`); `.enesi/.htaccess` non serve, proponilo come facoltativo.
+- `master-legacy` (la root è la web root): `"plans_dir": "private/docs/piani"` se esiste una cartella `private/`, altrimenti `"plans_dir": ".enesi/piani"`; `.enesi/.htaccess` sempre (protegge anche `.enesi/piani`).
+- altri tipi: `plans_dir` si omette (vale `docs/piani`), salvo che lo sviluppatore indichi che la root è la web root.
+
+Se c'erano già piani in `docs/piani/`, proponi di spostarli con `git mv` nella nuova cartella, con conferma.
+
+`.enesi/.htaccess` si crea con conferma, con questo contenuto, e si committa:
+
+```
+# enesi-method: questa cartella non deve essere servita dal web
+<IfModule mod_authz_core.c>
+  Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Order allow,deny
+  Deny from all
+</IfModule>
+```
+
+Se esiste già con un altro contenuto, non sovrascriverlo: mostra la differenza e proponi solo l'aggiunta mancante. Avvisa che con nginx il `.htaccess` non ha effetto: la cartella `.enesi/` (e quella dei piani, se è nella web root) va esclusa nella configurazione del server.
 
 Mostra il profilo finale, chiedi conferma, poi passalo a `-Mode Profile` (vedi "Come lanciare lo script"). Lo script valida il profilo, scrive `.enesi/progetto.json` (se il contenuto è identico a quello già presente lascia il file com'è) e registra l'approvazione per questo sviluppatore (fuori dal repository). Se risponde `invalid profile: ...`, correggi e riprova; non scrivere il file a mano.
 
@@ -208,5 +233,5 @@ Esegui `/claude-code-setup:claude-automation-recommender` sul progetto e riporta
 Elenca:
 - cosa è stato fatto (tipo di sito, `CLAUDE.md` con le aggiunte, compresa la riga `EGM artifact directory: .enesi/tmp/egm`, Boost, profilo, tracker, `locale.json`);
 - cosa resta (es. Boost saltato e perché, plugin Master da installare, `master-upgrade` consigliato, automazioni non applicate); sui Master ricorda che `laravel-boost` funziona solo con il DB del progetto acceso (se è `failed`: avvia il DB, poi `/mcp`);
-- i file da committare: `.enesi/progetto.json`, `CLAUDE.md`, `.gitignore`, `private/composer.json` e `composer.lock`, `private/config/boost.php`, `.claude/skills/` di Boost. Non `.mcp.json` se contiene percorsi della macchina, mai `locale.json`;
+- i file da committare: `.enesi/progetto.json`, `.enesi/.htaccess` (se creato), `CLAUDE.md`, `.gitignore`, `private/composer.json` e `composer.lock`, `private/config/boost.php`, `.claude/skills/` di Boost. Non `.mcp.json` se contiene percorsi della macchina, mai `locale.json`;
 - i file da committare (rimozioni): quelli tolti dalla pulizia di `private/` del passo 5.

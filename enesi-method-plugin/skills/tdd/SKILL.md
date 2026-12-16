@@ -2,7 +2,7 @@
 name: tdd
 description: >
   Sviluppo guidato dai test (TDD) nel metodo Enesi: ciclo rosso, verde, refactor, partendo dal
-  piano approvato in docs/piani/ e usando il comando di test del profilo del progetto. Usala
+  piano approvato nella cartella dei piani del profilo (plans_dir, default docs/piani/) e usando il comando di test del profilo del progetto. Usala
   quando lo sviluppatore chiede di "scrivere i test", fare "TDD", "test di una funzionalità", o
   quando si implementa un piano approvato.
 allowed-tools: PowerShell(& "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Verify -Check test), Bash(pwsh -NoProfile -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Verify *)
@@ -33,7 +33,7 @@ Imposta il `timeout` a 600000; se il `timeout` di `verify.test` nel profilo è >
 
 ## Parti dal piano
 
-Se esiste un piano in `docs/piani/`, scrivi un test per ogni comportamento che descrive. Un comportamento del piano senza test è un buco.
+Se esiste un piano nella cartella dei piani del profilo (`plans_dir`, default `docs/piani/`), scrivi un test per ogni comportamento che descrive. Un comportamento del piano senza test è un buco.
 
 ## Il ciclo
 

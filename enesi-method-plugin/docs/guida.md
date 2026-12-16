@@ -6,7 +6,7 @@ Come si lavora ogni giorno con `enesi-method`. Per installarlo vedi [installazio
 
 ```
 una volta per progetto     /enesi-method:onboarding
-per ogni lavoro            /enesi-method:progetta  →  piano approvato in docs/piani/
+per ogni lavoro            /enesi-method:progetta  →  piano approvato nella cartella dei piani
                            implementazione (libera; consigliato TDD con enesi-method:tdd)
 prima del push             /enesi-method:consegna  →  verifica, revisione, ticket
 ```
@@ -52,7 +52,9 @@ Alla fine ti dice quali file committare (profilo, `CLAUDE.md`, `.gitignore` e qu
    - **progetto** (lavoro intero o più componenti) → `/egm:egm`, chiuso da `/egm:egm-review-loop`
 3. Ti dice **quale comando EGM digitare**: copialo così com'è, compresa la frase finale `EGM artifact directory: .enesi/tmp/egm` (tiene le bozze fuori da git). Le skill EGM le avvii tu: Claude non può lanciarle.
 4. Finito ogni passo EGM, **rilancia `/enesi-method:progetta`**: riparte da dove eri, anche in una sessione nuova.
-5. Quando la revisione EGM approva il piano (per i lavori piccoli: la checklist con `Verified [✅ LGTM]`; per gli altri: il loop di revisione "converged"), `progetta` lo salva in `docs/piani/AAAA-MM-GG-<argomento>.md`.
+5. Quando la revisione EGM approva il piano (per i lavori piccoli: la checklist con `Verified [✅ LGTM]`; per gli altri: il loop di revisione "converged"), `progetta` lo salva nella cartella dei piani del profilo (`plans_dir`, default `docs/piani/`), come `AAAA-MM-GG-<argomento>.md`.
+
+Sui **Master** dove la root del repository è la web root del sito (app in `private/`) i piani stanno in `private/docs/piani/`, e `.enesi/.htaccess` impedisce al web di servire `.enesi/`: li propone l'onboarding (con nginx la cartella va esclusa nella configurazione del server).
 
 **Committa tu il piano**, anche insieme al primo commit del lavoro. Con EGM-lite non digitare `exec` finché il piano non è salvato.
 
@@ -93,7 +95,7 @@ Con il lavoro **committato** (working tree pulito):
 
 **La consegna dice "profile not approved on this machine".** Il profilo è nuovo o è cambiato: `/enesi-method:onboarding` → *configura questa macchina*.
 
-**La consegna avvisa "no plan found".** Non ha trovato un piano in `docs/piani/` toccato dai commit o con lo stesso ticket. È solo un avviso; se il piano c'è, indicaglielo.
+**La consegna avvisa "no plan found".** Non ha trovato un piano nella cartella dei piani (`docs/piani/`, o `plans_dir` del profilo) toccato dai commit o con lo stesso ticket. È solo un avviso; se il piano c'è, indicaglielo.
 
 **"Working tree not clean".** Committa o metti da parte (stash) le modifiche e rilancia. Se dopo la verifica i test hanno lasciato file nuovi, la consegna li mostra e si ferma.
 

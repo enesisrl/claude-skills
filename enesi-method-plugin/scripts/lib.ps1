@@ -725,7 +725,7 @@ function Get-TicketKeys($tracker, [object[]]$commits) {
     return [string[]]$keys.ToArray()   # unrolls in the pipeline: callers always wrap in [string[]]@(...)
 }
 
-# Plans of the delivery (relative paths with '/', at most 3, newest name first): docs/piani/*.md among the delivered files that still
+# Plans of the delivery (relative paths with '/', at most 3, newest name first): <plansDir>/*.md (Get-PlansDir) among the delivered files that still
 # exist as regular files, plus, when the commits name tickets, plans whose first 'Ticket:' line names one of them. Read from disk (clean tree = HEAD).
 # First 'Ticket:' line within the first 20 lines of a plan, or $null (head only: a plan is untrusted and can be large).
 function Read-PlanTicketLine([string]$path) {
@@ -736,9 +736,10 @@ function Read-PlanTicketLine([string]$path) {
 }
 
 # Read-only state for /enesi-method:progetta. Links (relative paths among .enesi, .enesi/tmp, .enesi/tmp/.gitignore,
-# .enesi/tmp/egm, docs, docs/piani) are reported and never followed. ClaudeMdLine = value of 'EGM artifact directory:'
+# .enesi/tmp/egm and each segment of PlansDir) are reported and never followed. ClaudeMdLine = value of 'EGM artifact directory:'
 # in the root CLAUDE.md (''), GitIgnoreOk = .enesi/tmp/.gitignore is exactly '*', EgmFiles = names in .enesi/tmp/egm,
-# RootEgmFiles = known EGM drafts left in the root, Plans = docs/piani/*.md newest first with the Ticket value ('' if none).
+# RootEgmFiles = known EGM drafts left in the root, Plans = <PlansDir>/*.md newest first with the Ticket value ('' if none),
+# PlansDir = Get-PlansDir of the valid profile (else docs/piani), HtaccessOk = .enesi/.htaccess is a regular file with 'Require all denied'.
 function Get-DesignState([string]$root, [string]$claudeHome) {
     $pw = New-Object System.Collections.Generic.List[string]; $prof = $null
     $pp = Join-Path $root '.enesi/progetto.json'

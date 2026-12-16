@@ -1,12 +1,12 @@
 ---
-description: Progettazione con EGM prima del codice: ticket collegato, taglia del lavoro, piano approvato da revisori a contesto pulito e salvato in docs/piani/. Non scrive codice e non committa.
+description: Progettazione con EGM prima del codice: ticket collegato, taglia del lavoro, piano approvato da revisori a contesto pulito e salvato nella cartella dei piani del profilo (plans_dir, default docs/piani/). Non scrive codice e non committa.
 argument-hint: [descrizione del lavoro]
 allowed-tools: Bash(pwsh -NoProfile -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Design *), PowerShell(& "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Design), mcp__claude_ai_Trello__trelloReadBoard, mcp__claude_ai_Trello__trelloReadCard, mcp__claude_ai_Trello__trelloReadList
 ---
 
 # Progettazione
 
-Guida lo sviluppatore dai workflow EGM (Elephant Goldfish Model) fino a un **piano approvato** in `docs/piani/`, prima di scrivere codice. Descrizione del lavoro (facoltativa): $ARGUMENTS
+Guida lo sviluppatore dai workflow EGM (Elephant Goldfish Model) fino a un **piano approvato** nella cartella dei piani del profilo (`plans_dir`, default `docs/piani/`), prima di scrivere codice. Descrizione del lavoro (facoltativa): $ARGUMENTS
 
 ## Regole fisse
 
@@ -26,10 +26,10 @@ Lo script lavora sulla **root del progetto** (`CLAUDE_PROJECT_DIR` se impostata,
 
 ## 0. Da dove ripartire
 
-Lancia per prima cosa `-Mode Design` (sola lettura). Exit 0: JSON con `Links` (percorsi tra `.enesi`, `.enesi/tmp`, `.enesi/tmp/.gitignore`, `.enesi/tmp/egm`, `docs`, `docs/piani` che sono link o junction; mai seguiti), `ClaudeMdLine` (valore della riga `EGM artifact directory:` del `CLAUDE.md`, vuoto se manca), `GitIgnoreOk` (`.enesi/tmp/.gitignore` contiene esattamente `*`), `EgmFiles` (file in `.enesi/tmp/egm/`), `RootEgmFiles` (bozze EGM rimaste nella root), `Plans` (piani in `docs/piani/`, dal più recente, con `Path` e il valore di `Ticket`) e `ProfileApproved`. Exit 1: mostra l'errore e fermati. Usa questo JSON per i controlli qui sotto, senza altri comandi di lettura; rilancialo dopo ogni scrittura se ti serve lo stato aggiornato.
+Lancia per prima cosa `-Mode Design` (sola lettura). Exit 0: JSON con `PlansDir` (la cartella dei piani: `plans_dir` del profilo, `docs/piani` se manca o se il profilo non è valido), `Links` (percorsi tra `.enesi`, `.enesi/tmp`, `.enesi/tmp/.gitignore`, `.enesi/tmp/egm` e ogni segmento di `PlansDir`, per esempio `docs` e `docs/piani`, che sono link o junction; mai seguiti), `ClaudeMdLine` (valore della riga `EGM artifact directory:` del `CLAUDE.md`, vuoto se manca), `GitIgnoreOk` (`.enesi/tmp/.gitignore` contiene esattamente `*`), `EgmFiles` (file in `.enesi/tmp/egm/`), `RootEgmFiles` (bozze EGM rimaste nella root), `Plans` (piani in `PlansDir`, dal più recente, con `Path` e il valore di `Ticket`), `HtaccessOk` (`.enesi/.htaccess` esiste, non è un link e contiene `Require all denied`) e `ProfileApproved`. Exit 1: mostra l'errore e fermati. Usa questo JSON per i controlli qui sotto, senza altri comandi di lettura; rilancialo dopo ogni scrittura se ti serve lo stato aggiornato.
 
-1. **Profilo**: leggi `.enesi/progetto.json` (stack, `verify.test`, `tracker`). Se manca, rimanda a `/enesi-method:onboarding` e fermati. Qui il profilo serve solo per le proposte: se `ProfileApproved` è `false` (profilo nuovo o cambiato, non approvato su questa macchina), dillo (la consegna lo rifiuterà) e consiglia `/enesi-method:onboarding`, strada "configura questa macchina"; poi prosegui.
-2. **Link, prima di tutto**: prima di svuotare, spostare o scrivere qualunque cosa, guarda `Links`. Se contiene `.enesi`, `.enesi/tmp`, `.enesi/tmp/.gitignore` o `.enesi/tmp/egm`, **rifiuta** e spiega (stessa regola della consegna): non toccare nulla in `.enesi/`. Se contiene `docs` o `docs/piani`, il piano non potrà essere salvato (passo 5): dillo subito.
+1. **Profilo**: leggi `.enesi/progetto.json` (stack, `verify.test`, `tracker`). Se manca, rimanda a `/enesi-method:onboarding` e fermati. Qui il profilo serve solo per le proposte: se `ProfileApproved` è `false` (profilo nuovo o cambiato, non approvato su questa macchina), dillo (la consegna lo rifiuterà) e consiglia `/enesi-method:onboarding`, strada "configura questa macchina". Sui progetti `master-laravel` con `root_app` = `private` e sui `master-legacy` (la root è la web root), se `HtaccessOk` è `false` avvisa che `.enesi/` (profilo, diff locali e, se sta lì, la cartella dei piani) potrebbe essere servita dal web e consiglia `/enesi-method:onboarding`; poi prosegui.
+2. **Link, prima di tutto**: prima di svuotare, spostare o scrivere qualunque cosa, guarda `Links`. Se contiene `.enesi`, `.enesi/tmp`, `.enesi/tmp/.gitignore` o `.enesi/tmp/egm`, **rifiuta** e spiega (stessa regola della consegna): non toccare nulla in `.enesi/`. Se contiene un segmento di `PlansDir` (per esempio `docs` o `docs/piani`), il piano non potrà essere salvato (passo 5): dillo subito.
 3. **File EGM nella root**: se `RootEgmFiles` non è vuoto (bozze come `egm_lite_checklist.md`, `concepts_brief.md`, `design_draft.md`, `*_report.md`), elencali e proponi di spostarli in `.enesi/tmp/egm/` (dopo un sì; se la cartella non c'è, creala). Non spostare file che non riconosci come EGM. Se lo sviluppatore rifiuta, quei file valgono come lavoro in corso (punti 4 e 5, letti dove sono) e ricordagli che bloccano `/enesi-method:consegna` (working tree non pulito) finché non li sposta o cancella.
 4. **Lavoro nuovo o in corso**: guarda `EgmFiles` (contenuto di `.enesi/tmp/egm/`).
    - vuota o assente, e nessun file EGM rimasto nella root: lavoro nuovo, passo 1;
@@ -89,9 +89,9 @@ Se EGM scrive comunque i file nella root, al rilancio li sposta il passo 0.
 
 ## 5. Salvataggio
 
-Proponi il nome `docs/piani/AAAA-MM-GG-<argomento>.md` (data di oggi, argomento breve in minuscolo con trattini) e mostra cosa scriverai; scrivilo dopo un sì.
+Proponi il nome `<PlansDir>/AAAA-MM-GG-<argomento>.md` (data di oggi, argomento breve in minuscolo con trattini) e mostra cosa scriverai; scrivilo dopo un sì.
 
-Prima di scrivere (lo strumento Write segue i link): rilancia `-Mode Design` e controlla che `Links` non contenga `docs` né `docs/piani` e che il file di destinazione **non sia già** in `Plans`. Se uno è un link, **rifiuta** e spiega; se il file esiste, non sovrascriverlo: proponi un altro nome. Crea `docs/piani/` se manca. In testa solo queste tre righe, poi una riga vuota e il piano:
+Prima di scrivere (lo strumento Write segue i link): rilancia `-Mode Design` e controlla che `Links` non contenga alcun segmento di `PlansDir` e che il file di destinazione **non sia già** in `Plans`. Se uno è un link, **rifiuta** e spiega; se il file esiste, non sovrascriverlo: proponi un altro nome. Crea `PlansDir` se manca. In testa solo queste tre righe, poi una riga vuota e il piano:
 
 ```
 Ticket: <Jira PROJ-7 | GitHub #12 | Trello o Deck: link della card | nessuno>

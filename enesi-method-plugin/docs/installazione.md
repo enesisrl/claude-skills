@@ -12,7 +12,7 @@ Regola generale: il metodo **non installa mai nulla da solo**. `/enesi-method:ch
 | Git | **Git for Windows** (obbligatorio: senza `git` nessun plugin si installa da GitHub) | già presente (o `xcode-select --install`) |
 | PowerShell | già presente (5.1); va bene anche PowerShell 7 | `brew install powershell` (comando `pwsh`) |
 | uv (per Graphify e MarkItDown) | `winget install astral-sh.uv` | `brew install uv` |
-| Node.js | facoltativo (serve solo ad alcuni plugin consigliati) | facoltativo |
+| Node.js | facoltativo: serve solo ad alcuni plugin consigliati (il plugin Master non lo usa) | facoltativo |
 
 ### Windows, passo passo
 
@@ -98,7 +98,7 @@ Poi:
 - Windows: `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1`
 - Mac: `./install.sh`
 
-L'installer registra il marketplace, installa il plugin e il plugin Figma. Node non è necessario: se manca salta solo la skill `tailwind-design-system` e lo dice.
+L'installer registra il marketplace e installa il plugin. Dalla 1.5.1 non installa più il plugin Figma né la skill `tailwind-design-system` e non richiede Node (la 1.5.0 installava anche Figma e, senza Node, saltava solo `tailwind-design-system`). Dalla 1.5.1 il plugin Master salva i piani di `master-upgrade` nella cartella dei piani del profilo (`plans_dir`) e richiede `enesi-method` ≥ 0.5.1.
 
 **Attenzione**: all'inizio l'installer cancella, senza chiedere, le vecchie copie manuali delle skill `master-*` e `agent-browser` in `~/.claude/skills/` e dei command `master-new-module` e `master-install` in `~/.claude/commands/` (erano le installazioni precedenti al marketplace). Se ne hai modificata una a mano, salvala prima.
 
