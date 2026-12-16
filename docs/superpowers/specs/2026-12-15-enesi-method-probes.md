@@ -488,3 +488,9 @@ Dopo la rimozione della copia EGM 0.1.1 il gate passa (`requirements: OK`). Prog
 - Dopo il sì: scritture fatte. `egm-lite` + `checklist` + tre giri `goldfish` → `.enesi/tmp/egm/egm_lite_checklist.md` con `**Spec Review Status:** Verified [✅ LGTM]`; EGM stesso ricorda di non usare `exec` nel flusso `progetta`.
 - Rilancio in **sessione nuova**: riconosce lavoro in corso e checklist approvata, chiede di confermare ripresa e taglia, mostra il piano breve (Obiettivo, File toccati, Come si verifica) con le tre righe d'intestazione prima di salvarlo; dopo il sì scrive `docs/piani/2026-12-16-somma-php.md`, non committa, ricorda il commit e la consegna. `git status`: solo `CLAUDE.md` modificato e `docs/` nuovo.
 - Attrito: i controlli di sola lettura del passo 0 (`ls`, `test -L`) passano dallo strumento Bash e chiedono approvazione; in `claude -p` senza permessi il command si ferma e lo spiega (comportamento corretto). In sessione interattiva lo sviluppatore approva.
+
+#### `-Mode Design` pre-approvato (2026-12-16)
+Il passo 0 di `progetta` ora legge lo stato con una sola chiamata di sola lettura (`-Mode Design`), pre-approvata nel command.
+- Mac, Claude reale (sonnet, `claude -p` senza permessi extra): il rilancio di `progetta` sul progetto di prova legge lo stato senza richieste, riconosce il piano già salvato e propone solo di svuotare `.enesi/tmp/egm/`.
+- VM Windows, Claude reale come utente "Enesi srl", command di prova con lo stesso `allowed-tools` di `progetta.md`, progetto con spazi nel percorso: `& "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Design` eseguito senza richiesta (JSON corretto, piano trovato con `Ticket: nessuno`); `-Mode Design -Dir x` e `-Mode Deck ...` chiedono l'approvazione.
+- Suite: Mac 196, VM PS 5.1 + git 195.
