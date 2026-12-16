@@ -35,7 +35,7 @@ Protetto dal gate della fase 1 (EGM >= 0.2.0 è già requisito). Argomento facol
    - **piccolo** (domanda, fix, ritocco): `/egm:egm-lite` fino alla checklist approvata dalla revisione goldfish (spec review senza problemi aperti);
    - **medio** (modifica o funzionalità): `/egm:egm-brainstorm` → `/egm:egm-draft` → `/egm:egm-review-loop` sul `design_draft.md` con il revisore `implementation_readiness`, fino a **converged**;
    - **progetto** (progetto intero o più componenti): `/egm:egm` (percorso completo scelto da EGM), chiudendo comunque con `egm-review-loop` fino a converged.
-   Il passaggio da un workflow al successivo lo fa lo sviluppatore digitando il command che `progetta` gli indica.
+   Il passaggio da un workflow al successivo lo fa lo sviluppatore digitando il command che `progetta` gli indica. Ogni command proposto termina con `EGM artifact directory: .enesi/tmp/egm`: la sonda 2c mostra che EGM applica la riga solo se è nel prompt, non dal `CLAUDE.md`. Se nella root restano file EGM, `progetta` propone di spostarli in `.enesi/tmp/egm/`.
 4. **Approvazione**: approvato = checklist lite con spec review pulita, oppure review-loop **converged**. Se lo sviluppatore accetta al cap o con problemi aperti, `progetta` lo dice chiaramente a video e salva comunque il piano (decisione dello sviluppatore).
 5. **Salvataggio**: copia il piano approvato in `docs/piani/AAAA-MM-GG-<argomento>.md`, con in testa solo:
    ```

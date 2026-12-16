@@ -468,3 +468,9 @@ Copia di `~/.claude/plugins/cache/egm/egm/0.2.0` nello scratchpad, caricata solo
 - **Non provato**: il caricamento della riga da `CLAUDE.md` in una sessione Claude Code normale (non figlia). Resta da confermare a mano, una volta, in un progetto vero.
 - Intestazione del checklist generato: `# Checklist: ...`, `**Richiesta:**`, `**Baseline di revisione:**`, `## Target di modifica` con `- [ ]`. La riga `**Spec Review Status:**` non compare finché non c'è una revisione Goldfish (non lanciata). Formato dal `SKILL.md` di egm-lite (righe 160 e 381): `**Spec Review Status:** Verified [✅ LGTM]`, rimossa quando i task cambiano.
 - Testo di chiusura di `egm-review-loop` (`SKILL.md`, Step 3, invocazione manuale): *"The review loop has completed after [N] rounds ([converged | accepted at cap | halted]). Open findings are in the report. Would you like to proceed to the next stage, or do you have any final questions?"* (se è un sotto-flusso di `egm-review` esce senza testo e restituisce il controllo al flusso padre).
+
+#### Verifica del controller (2026-12-16)
+- Il `CLAUDE.md` del progetto **viene caricato** in `claude -p` (prova "parola segreta" con esito corretto sia nello scratchpad sia sotto la home): il dubbio del primo giro non regge.
+- Riga `EGM artifact directory: .enesi/tmp/egm` **solo nel `CLAUDE.md`**: `/egm:egm-lite` + `checklist` con haiku e con sonnet scrivono `egm_lite_checklist.md` nella **root** (`git status`: `?? egm_lite_checklist.md`). EGM non applica da solo la riga del `CLAUDE.md`.
+- Stessa riga **nel testo del command** (`/egm:egm-lite <richiesta>. EGM artifact directory: .enesi/tmp/egm`), sonnet: checklist in `.enesi/tmp/egm/`, `git status` vuoto.
+- Conseguenza per `progetta`: i command EGM proposti allo sviluppatore portano in coda la riga; la riga nel `CLAUDE.md` resta (utile se una versione futura di EGM la legge); `progetta` cerca comunque i file EGM noti nella root e propone di spostarli in `.enesi/tmp/egm/`.
