@@ -28,6 +28,20 @@ function Test-PluginRule([object[]]$entries, [string]$id, [string]$min) {
     return [pscustomobject]@{ Ok = ($problems.Count -eq 0); Problems = [string[]]$problems.ToArray() }
 }
 
+# One line per installed copy (any scope, enabled or not) of an obsolete plugin; never a problem, only a warning.
+function Get-ObsoleteWarnings([object[]]$entries, [object[]]$obsolete) {
+    $out = New-Object System.Collections.Generic.List[string]
+    foreach ($o in @($obsolete)) {
+        if (-not $o) { continue }
+        foreach ($e in @(@($entries) | Where-Object { $_ -and $_.id -ceq $o.id })) {
+            $cmd = "claude plugin uninstall $($o.id) --scope $($e.scope)"
+            if ($e.scope -ne 'user' -and $e.projectPath) { $cmd = "cd `"$($e.projectPath)`"; $cmd" }
+            $out.Add("$($o.id) : obsolete ($($o.why)); remove it with: $cmd")
+        }
+    }
+    return [string[]]$out.ToArray()
+}
+
 function Get-GateTarget([string]$hookInputJson, [string[]]$prefixes, [string[]]$exempt) {
     $res = { param($m, $n, $w) [pscustomobject]@{ IsMethod = $m; Name = $n; Warning = $w } }
     try { $d = $hookInputJson | ConvertFrom-Json -ErrorAction Stop } catch { return & $res $false '' "hook input is not valid JSON: $($_.Exception.Message)" }
@@ -199,9 +213,11 @@ function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDi
         $problems = New-Object System.Collections.Generic.List[string]
         $warnings = New-Object System.Collections.Generic.List[string]
         $cmds = New-Object System.Collections.Generic.List[string]
+        $obsolete = New-Object System.Collections.Generic.List[string]   # the only warnings the Hook prints
         $entries = @(); $listFailed = $false
         try { $entries = @(Get-PluginEntries $projectDir $runner) }
         catch { $listFailed = $true; $problems.Add("cannot read the plugin list: $($_.Exception.Message)") }
+        if (-not $listFailed) { foreach ($x in (Get-ObsoleteWarnings $entries @($req.obsolete))) { $warnings.Add($x); $obsolete.Add($x) } }
         if ($problems.Count -eq 0) {
             foreach ($p in $req.plugins) {
                 $t = Test-PluginRule $entries $p.id $p.min
@@ -240,6 +256,7 @@ function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDi
         if ($mode -eq 'Hook') {
             if ($listFailed) { $lines.Add('Run /enesi-method:check for details.') }
             $out = ''; if (-not $ok) { $out = ($lines -join $nl) + $nl }
+            foreach ($x in $obsolete) { $out += "enesi-method warning: $x$nl" }
             $n = Get-OnboardingNotice $projectDir $claudeHome; if ($n) { $out += $n + $nl }
             return & $res 0 $out ''
         }

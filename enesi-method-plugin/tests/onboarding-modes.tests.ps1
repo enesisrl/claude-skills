@@ -1,5 +1,5 @@
 # Uses New-Runner/New-Home/$script:GoodList (modes.tests.ps1) and New-Site/$script:CoreReq (detect.tests.ps1).
-$script:MasterEntry = ',{"id":"master-laravel-enesi-plugin@enesi-master","version":"1.4.0","scope":"user","enabled":true}]'
+$script:MasterEntry = ',{"id":"master-laravel-enesi-plugin@enesi-master","version":"1.5.0","scope":"user","enabled":true}]'
 $script:MasterList = $script:GoodList.TrimEnd(']') + $script:MasterEntry
 $script:MasterFiles = @{ 'private/artisan' = 'x'; 'private/composer.json' = $script:CoreReq }
 $script:WarnText = 'This project is not onboarded: run /enesi-method:onboarding.'
@@ -48,6 +48,10 @@ Test-Case 'master requirement: check and hook on master-laravel without the plug
         Assert-True ($r.Stdout -like '*git clone https://github.com/enesisrl/master-laravel-claude-plugin*' -and $r.Stdout -like '*install.sh*') "$m install"
     }
     $r = Invoke-EnesiCheck 'Check' '' $d (New-Runner $script:MasterList) $h 'mac'; Assert-Equal 0 $r.ExitCode 'with plugin'
+    $old = $script:MasterList.Replace('1.5.0', '1.4.0')
+    $r = Invoke-EnesiCheck 'Check' '' $d (New-Runner $old) $h 'mac'
+    Assert-Equal 1 $r.ExitCode 'master 1.4.0'
+    Assert-True ($r.Stdout -like '*is below 1.5.0*claude plugin uninstall master-laravel-enesi-plugin@enesi-master --scope user*') "below [$($r.Stdout)]"
     Remove-Item -Recurse -Force $d, $h
 }
 Test-Case 'master requirement: not asked on a plain laravel root' {

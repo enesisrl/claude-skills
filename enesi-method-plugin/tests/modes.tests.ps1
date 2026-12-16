@@ -97,3 +97,26 @@ Test-Case 'modes: hook exits 0 with a message when the runner throws' {
     Assert-Equal 0 $r.ExitCode 'ExitCode'; Assert-True ($r.Stdout -like '*/enesi-method:check*') 'Stdout'
     Assert-True (($r.Stdout + $r.Stderr) -cmatch '^[\x00-\x7F]*$') 'ascii'
 }
+
+$script:ObsList = $script:GoodList.TrimEnd(']') + ',{"id":"laravel-method@enesi-claude-skills","version":"1.0.0","scope":"user","enabled":true}]'
+Test-Case 'check.ps1 Check: obsolete plugin -> requirements OK plus warning, exit 0' {
+    $h = New-Home; $r = Invoke-EnesiCheck 'Check' '' 'x' (New-Runner $script:ObsList) $h 'mac'; Remove-Item -Recurse -Force $h
+    Assert-Equal 0 $r.ExitCode 'ExitCode'
+    Assert-True ($r.Stdout -like '*requirements: OK*' -and $r.Stdout -like '*Warning: laravel-method@enesi-claude-skills : obsolete*claude plugin uninstall laravel-method@enesi-claude-skills --scope user*') "Stdout [$($r.Stdout)]"
+}
+Test-Case 'check.ps1 Hook: obsolete plugin -> warning on stdout, exit 0' {
+    $h = New-Home; $r = Invoke-EnesiCheck 'Hook' '' 'x' (New-Runner $script:ObsList) $h 'mac'; Remove-Item -Recurse -Force $h
+    Assert-Equal 0 $r.ExitCode 'ExitCode'
+    Assert-True ($r.Stdout -like 'enesi-method warning: laravel-method@enesi-claude-skills : obsolete*' -and $r.Stdout -notlike '*NOT met*') "Stdout [$($r.Stdout)]"
+}
+Test-Case 'check.ps1 Gate: obsolete only -> exit 0, warning on stderr' {
+    $h = New-Home; $r = Invoke-EnesiCheck 'Gate' $script:MethodIn 'x' (New-Runner $script:ObsList) $h 'mac'; Remove-Item -Recurse -Force $h
+    Assert-Equal 0 $r.ExitCode 'ExitCode'
+    Assert-True ($r.Stderr -like '*enesi-method warning: laravel-method@enesi-claude-skills : obsolete*') "Stderr [$($r.Stderr)]"
+}
+Test-Case 'check: plugin list unreadable -> no obsolete warning' {
+    $h = New-Home
+    $r = Invoke-EnesiCheck 'Check' '' 'x' { param($f, $a, $w, $t) if ("$f" -like '*claude*') { return [pscustomobject]@{ Found = $true; TimedOut = $false; ExitCode = 1; Stdout = ''; Stderr = 'x' } }; [pscustomobject]@{ Found = $true; TimedOut = $false; ExitCode = 0; Stdout = '1.0'; Stderr = '' } } $h 'mac'
+    Remove-Item -Recurse -Force $h
+    Assert-True ($r.Stdout -notlike '*obsolete*') "Stdout [$($r.Stdout)]"
+}

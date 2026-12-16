@@ -44,3 +44,21 @@ Test-Case 'empty list and single object do not throw' {
     $c = Test-PluginRule $null 'egm@egm' '0.2.0'
     Assert-True (-not $a.Ok) 'a'; Assert-True $b.Ok 'b'; Assert-True (-not $c.Ok) 'c'
 }
+
+$script:Obs = @([pscustomobject]@{ id = 'laravel-method@enesi-claude-skills'; why = 'replaced by enesi-method (tdd, consegna, revisore)' })
+Test-Case 'obsolete: user scope -> warning with uninstall command' {
+    $w = @(Get-ObsoleteWarnings @(New-Entry 'laravel-method@enesi-claude-skills' '1.0.0' $true 'user' $null) $script:Obs)
+    Assert-Equal 1 $w.Count 'count'
+    Assert-True ($w[0].Contains('claude plugin uninstall laravel-method@enesi-claude-skills --scope user')) "line [$($w[0])]"
+    Assert-True ($w[0].Contains('obsolete (replaced by enesi-method')) 'why'
+}
+Test-Case 'obsolete: local scope -> cd into the project first' {
+    $w = @(Get-ObsoleteWarnings @(New-Entry 'laravel-method@enesi-claude-skills' '1.0.0' $false 'local' '/p/x') $script:Obs)
+    Assert-True ($w[0].Contains('cd "/p/x"; claude plugin uninstall laravel-method@enesi-claude-skills --scope local')) "line [$($w[0])]"
+}
+Test-Case 'obsolete: not installed -> no warning' {
+    Assert-Equal 0 @(Get-ObsoleteWarnings @() $script:Obs).Count 'count'
+}
+Test-Case 'obsolete: other id with same name from another marketplace -> no warning' {
+    Assert-Equal 0 @(Get-ObsoleteWarnings @(New-Entry 'laravel-method@altro' '1.0.0' $true 'user' $null) $script:Obs).Count 'count'
+}
