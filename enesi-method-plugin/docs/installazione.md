@@ -86,7 +86,7 @@ Finché i requisiti non sono a posto, i command e le skill `enesi-method:*` sono
 
 ### Plugin Master (solo per i progetti Master Laravel)
 
-Sui progetti Master Laravel serve anche il plugin Master ≥ 1.5.0. Il repository è **privato**: serve un account GitHub con accesso all'organizzazione `enesisrl` e git autenticato (per esempio con `gh auth login`). Clonalo una volta, in una cartella **che tieni** (l'installer registra il plugin da lì, e da lì lo aggiorni):
+Sui progetti Master Laravel serve anche il plugin Master ≥ 1.5.1. Il repository è **privato**: serve un account GitHub con accesso all'organizzazione `enesisrl` e git autenticato (per esempio con `gh auth login`). Clonalo una volta, in una cartella **che tieni** (l'installer registra il plugin da lì, e da lì lo aggiorni):
 
 ```
 git clone https://github.com/enesisrl/master-laravel-claude-plugin

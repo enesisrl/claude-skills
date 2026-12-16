@@ -63,7 +63,7 @@ claude plugin update <nome-plugin>
 | [`perf-audit`](#perf-audit) | Command | 1.0.0 | Audit di performance a imbuto per siti Master Laravel Enesi, con report prioritizzato |
 | [`web-vuln-audit`](#web-vuln-audit) | Command | 1.0.0 | `/vuln-audit`: audit di vulnerabilità dinamico (DAST) di un sito web live, passivo/attivo, con report OWASP |
 | [`security-report`](#security-report) | Command | 1.0.0 | `/security-report`: report di sicurezza unificato che orchestra SAST/DAST/segreti/dipendenze/container, con conferma dei controlli |
-| [`enesi-method`](#enesi-method) | Hook + command + skill + agente | 0.5.1 | `/enesi-method:check`: verifica i requisiti dello sviluppatore e blocca il metodo finché non è a norma; `/enesi-method:onboarding`: onboarding del progetto (profilo di verifica, `CLAUDE.md`, Laravel Boost); `/enesi-method:progetta`: piano approvato con EGM prima del codice, nella cartella dei piani del profilo (default `docs/piani/`); skill `enesi-method:tdd`; `/enesi-method:consegna`: verifica, revisione col piano e commento sul ticket prima del push |
+| [`enesi-method`](#enesi-method) | Hook + command + skill + agente | 0.5.2 | `/enesi-method:check`: verifica i requisiti dello sviluppatore e blocca il metodo finché non è a norma; `/enesi-method:onboarding`: onboarding del progetto (profilo di verifica, `CLAUDE.md`, Laravel Boost); `/enesi-method:progetta`: piano approvato con EGM prima del codice, nella cartella dei piani del profilo (default `docs/piani/`); skill `enesi-method:tdd`; `/enesi-method:consegna`: verifica, revisione col piano e commento sul ticket prima del push |
 
 ---
 
@@ -292,6 +292,7 @@ Aggiornamenti notevoli dei plugin. La versione corrente di ogni plugin è nella 
 
 ### enesi-method
 
+- **0.5.2** — Requisito del plugin Master alzato a **>= 1.5.1** (dalla 1.5.1 `master-upgrade` salva il piano nella cartella `plans_dir` del profilo, dove la consegna lo trova).
 - **0.5.1** — Cartella dei piani configurabile: chiave `plans_dir` nel profilo (default `docs/piani`), usata da `-Mode Design` (nuovi campi `PlansDir` e `HtaccessOk`) e da `-Mode Delivery`, con il controllo dei link su ogni segmento. Sui Master con la root come web root l'onboarding propone `private/docs/piani` (o `.enesi/piani` sui `master-legacy` senza `private/`) e `.enesi/.htaccess` "nega tutto"; `progetta` avvisa se manca. Il plugin Master 1.5.1 salva lì anche i piani di `master-upgrade` e richiede `enesi-method` >= 0.5.1.
 - **0.5.0** — Il plugin `laravel-method` è stato **rimosso** (tutto il suo contenuto vive in `enesi-method`: `tdd`, `consegna`, `revisore`); `-Mode Check`/`Hook`/`Gate` avvisano, senza bloccare, se è ancora installato e mostrano `claude plugin uninstall laravel-method@enesi-claude-skills`. Plugin Master richiesto >= 1.5.0. MarkItDown tra i consigliati.
 - **0.4.0** — Progettazione e TDD: command `/enesi-method:progetta` (regia sopra i workflow EGM: ticket spostato in `states.start` con conferma, taglia piccolo/medio/progetto, piano approvato salvato in `docs/piani/`), skill `enesi-method:tdd` con allegati Laravel e Master, piani passati al revisore della consegna con avviso `no plan found`, `-Mode Deck -ToStack` anche verso `states.start`, riga `EGM artifact directory` proposta dall'onboarding.

@@ -52,7 +52,7 @@
   "conditional": [
     {
       "id": "master-laravel-enesi-plugin@enesi-master",
-      "min": "1.5.0",
+      "min": "1.5.1",
       "when_stack": "master-laravel",
       "not_for": [
         "enesi-method:onboarding"

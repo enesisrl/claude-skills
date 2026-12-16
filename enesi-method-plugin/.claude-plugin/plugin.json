@@ -1,6 +1,6 @@
 {
   "name": "enesi-method",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Metodo di lavoro Enesi: verifica i requisiti dello sviluppatore (EGM, Graphify, claude-code-setup), blocca le skill enesi-method finché non si è a norma e guida l'onboarding del progetto (profilo di verifica, CLAUDE.md, Laravel Boost), la progettazione con EGM (piano approvato nella cartella dei piani del profilo), il TDD e la consegna (verifica, revisione col piano, ticket).",
   "author": {
     "name": "Emanuele Toffolon",

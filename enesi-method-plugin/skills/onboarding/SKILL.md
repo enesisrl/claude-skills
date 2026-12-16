@@ -88,7 +88,7 @@ Se il file esiste già, aggiungi solo le voci mancanti. Da qui in poi, "il PHP r
 
 ### 3. Plugin Master (solo `master-laravel`)
 
-Controlla con `claude plugin list` che `master-laravel-enesi-plugin@enesi-master` sia abilitato e che ogni copia sia almeno alla versione `1.5.0` (minima in `requirements.json`, voce `conditional`). Se manca o è più vecchio, mostra l'installazione (la lancia lo sviluppatore):
+Controlla con `claude plugin list` che `master-laravel-enesi-plugin@enesi-master` sia abilitato e che ogni copia sia almeno alla versione `1.5.1` (minima in `requirements.json`, voce `conditional`). Se manca o è più vecchio, mostra l'installazione (la lancia lo sviluppatore):
 
 ```
 git clone https://github.com/enesisrl/master-laravel-claude-plugin
@@ -97,7 +97,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1   # Windows
 ./install.sh                                                        # Mac
 ```
 
-Con la 1.5.0, senza Node, gli installer del Master saltano solo la skill `tailwind-design-system`, con un messaggio; dalla 1.5.1 non installano più né Figma né `tailwind-design-system` e Node non serve. Finché il plugin manca, salta i passi che lo usano (`master-install`, `master-upgrade`) e dillo nel riepilogo.
+Gli installer del Master (dalla 1.5.1) non installano Figma né `tailwind-design-system` e non richiedono Node. Finché il plugin manca, salta i passi che lo usano (`master-install`, `master-upgrade`) e dillo nel riepilogo.
 
 ### 4. `CLAUDE.md`
 
