@@ -28,9 +28,12 @@ Cosa fa, chiedendo conferma a ogni passo:
 3. crea o completa il `CLAUDE.md` del progetto;
 4. sui progetti Laravel recenti installa e configura **Laravel Boost**;
 5. scrive il **profilo** `.enesi/progetto.json` con i comandi di verifica (test, format, analisi statica, build, audit) e lo approva su questa macchina;
-6. collega, se vuoi, il **tracker**: Jira, Trello, GitHub o Nextcloud Deck, con le colonne di "inizio lavoro" e "consegnato".
+6. collega, se vuoi, il **tracker**: Jira, Trello, GitHub o Nextcloud Deck, con le colonne di "inizio lavoro" e "consegnato";
+7. lancia **Claude Code Setup** (`/claude-code-setup:claude-automation-recommender`): analizza il progetto e propone automazioni utili per Claude Code (hook, subagenti, skill, server MCP). Le proposte sono solo suggerimenti: le applichi tu, una per una, se ti servono.
 
 Alla fine ti dice quali file committare (profilo, `CLAUDE.md`, `.gitignore` e quelli di Boost). Il profilo è condiviso con il team; le credenziali no.
+
+**Claude Code Setup in un secondo momento.** Puoi rilanciare `/claude-code-setup:claude-automation-recommender` quando il progetto cambia (nuovi strumenti, nuovi flussi di lavoro) per avere proposte aggiornate.
 
 **Progetto clonato da un collega?** Rilancia `/enesi-method:onboarding` e scegli *configura questa macchina*: controlla PHP, dipendenze e tracker e riapprova il profilo così com'è. Va fatto anche quando un collega cambia il profilo: finché non lo riapprovi, la consegna non esegue i suoi comandi (è una protezione: chiunque faccia push potrebbe cambiarli).
 

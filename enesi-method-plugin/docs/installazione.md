@@ -70,7 +70,7 @@ Ti dice cosa manca, con i comandi per il tuo sistema. I requisiti obbligatori so
   claude plugin marketplace add google/elephant-goldfish-model
   claude plugin install egm@egm
   ```
-- **claude-code-setup** ≥ 1.0.0:
+- **claude-code-setup** ≥ 1.0.0 (analizza un progetto e propone automazioni per Claude Code; l'onboarding lo lancia come ultimo passo, vedi [guida.md](guida.md#1-onboarding-del-progetto-una-volta)):
   ```
   claude plugin install claude-code-setup@claude-plugins-official
   ```
