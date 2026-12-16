@@ -906,7 +906,7 @@ function Get-DeliveryState([string]$root, [scriptblock]$runner, [string]$outDir,
     return (& $done)
 }
 
-# Files for the reviewer, written into DiffDir (UTF-8 no BOM): commits.txt, files.txt, skipped.txt, mappa.txt (path TAB diff file).
+# Files for the reviewer, written into DiffDir (UTF-8 no BOM): commits.txt, files.txt, skipped.txt, mappa.txt (path TAB diff file), plus references/ (copy of the plugin's reviewer attachments).
 # Returns the written names. Commit text is untrusted data; author names are left out on purpose.
 function Write-DeliveryFiles($st) {
     $enc = New-Object Text.UTF8Encoding $false
@@ -920,7 +920,10 @@ function Write-DeliveryFiles($st) {
         'skipped.txt' = $(if ($sk) { $sk + $nl } else { $none }); 'mappa.txt' = $(if ($mp) { $mp + $nl } else { $none })
     }
     foreach ($k in $out.Keys) { [IO.File]::WriteAllText((Join-Path $st.DiffDir $k), [string]$out[$k], $enc) }
-    return [string[]]@($out.Keys)
+    # The reviewer's attachments, copied inside the project: reading the plugin folder would ask for permission.
+    $refs = Join-Path $st.DiffDir 'references'; New-Item -ItemType Directory -Force -Path $refs | Out-Null
+    foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path (Split-Path -Parent $script:LibDir) 'references') -Filter '*.md' -File)) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $refs $f.Name) }
+    return [string[]]@(@($out.Keys) + 'references')
 }
 
 # Compact state for stdout: counts, commit subjects (no bodies, no authors), no Files list.

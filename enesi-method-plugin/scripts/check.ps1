@@ -1,4 +1,4 @@
-param([ValidateSet('Check', 'Hook', 'Gate', 'Detect', 'Profile', 'Secret', 'Delivery', 'Verify', 'Cleanup', 'Deck', 'Design')][string]$Mode = 'Check', [string]$Base = '', [string]$Check = '', [string]$Dir = '', [string]$Card = '', [string]$CommentFile = '', [string]$ToStack = '')
+param([ValidateSet('Check', 'Hook', 'Gate', 'Detect', 'Profile', 'Secret', 'Delivery', 'Verify', 'Cleanup', 'Deck', 'Design', 'Status')][string]$Mode = 'Check', [string]$Base = '', [string]$Check = '', [string]$Dir = '', [string]$Card = '', [string]$CommentFile = '', [string]$ToStack = '')
 $targetDir = $Dir   # $dir below is the project root (variable names are case-insensitive)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib.ps1')
@@ -29,6 +29,16 @@ if ($Mode -eq 'Design') {   # read-only, for /enesi-method:progetta
         $b = (New-Object Text.UTF8Encoding $false).GetBytes((ConvertTo-Json -InputObject (Get-DesignState $dir (Get-ClaudeHome)) -Depth 4) + "`n")
         $o = [Console]::OpenStandardOutput(); $o.Write($b, 0, $b.Length); $o.Flush(); exit 0
     } catch { [Console]::Error.Write(("enesi-method design failed: $($_.Exception.Message)`n" -replace '[^\x00-\x7F]', '?')); exit 1 }
+}
+if ($Mode -eq 'Status') {   # working tree check after Verify: exit 0 clean, 1 changes (listed), 3 not a git repository root
+    try {
+        $r = Invoke-External 'git' @('--no-optional-locks', '-c', 'core.quotepath=off', 'status', '--porcelain') $dir 180 @{ LC_ALL = 'C' }
+        if (-not $r.Found) { [Console]::Error.Write("enesi-method status failed: git not found`n"); exit 3 }
+        if ($r.TimedOut -or $r.ExitCode -ne 0) { [Console]::Error.Write(("enesi-method status failed: $($r.Stderr)`n" -replace '[^\x00-\x7F]', '?')); exit 3 }
+        $out = ([string]$r.Stdout).TrimEnd()
+        if (-not $out) { [Console]::Out.Write("clean`n"); exit 0 }
+        [Console]::Out.Write(("changes:`n$out`n" -replace '[^\x00-\x7F]', '?')); exit 1
+    } catch { [Console]::Error.Write(("enesi-method status failed: $($_.Exception.Message)`n" -replace '[^\x00-\x7F]', '?')); exit 3 }
 }
 if ($Mode -eq 'Delivery') {
     try {
