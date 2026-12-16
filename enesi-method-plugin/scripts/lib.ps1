@@ -692,9 +692,9 @@ function Get-TicketKeys($tracker, [object[]]$commits) {
 # Plans of the delivery (relative paths with '/', at most 3, newest name first): docs/piani/*.md among the delivered files that still
 # exist as regular files, plus, when the commits name tickets, plans whose first 'Ticket:' line names one of them. Read from disk (clean tree = HEAD).
 function Get-DeliveryPlans([string]$root, [string[]]$files, [string[]]$tickets, $tracker) {
-    $dir = Join-Path (Join-Path $root 'docs') 'piani'
+    $docs = Join-Path $root 'docs'; $dir = Join-Path $docs 'piani'
     $found = New-Object System.Collections.Generic.List[string]
-    if (-not (Test-Path -LiteralPath $dir -PathType Container) -or (Test-IsLink $dir)) { return [string[]]@() }
+    if (-not (Test-Path -LiteralPath $dir -PathType Container) -or (Test-IsLink $docs) -or (Test-IsLink $dir)) { return [string[]]@() }
     $regular = { param($rel) $f = Join-Path $root $rel; (Test-Path -LiteralPath $f -PathType Leaf) -and -not (Test-IsLink $f) }
     foreach ($f in @($files)) { if ($f -cmatch '^docs/piani/[^/]+\.md$' -and (& $regular $f) -and -not $found.Contains($f)) { $found.Add($f) } }
     if (@($tickets).Count -gt 0) {

@@ -119,6 +119,24 @@ Test-Case 'delivery: docs/piani as a link gives no plans' {
     Invoke-G $e.Repo @('add', '-A'); Invoke-G $e.Repo @('commit', '-q', '-m', 'PROJ-7 link')
     $s = Get-DS $e; Assert-Equal 0 @($s.Plans).Count 'linked dir'
 }
+Test-Case 'delivery: docs as a link gives no plans' {
+    $e = New-DeliveryEnv $true ([pscustomobject]@{ type = 'jira'; ref = 'PROJ' })
+    Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat')
+    $out = Join-Path $e.B 'outdocs'; New-Item -ItemType Directory -Path (Join-Path $out 'piani') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $out 'piani/2026-12-01-p.md'), "Ticket: PROJ-7`n")
+    $ok = $true; try { New-Item -ItemType SymbolicLink -Path (Join-Path $e.Repo 'docs') -Target $out -ErrorAction Stop | Out-Null } catch { $ok = $false }
+    if (-not $ok) { Write-Host 'SKIP symlink not creatable'; return }
+    Invoke-G $e.Repo @('add', '-A'); Invoke-G $e.Repo @('commit', '-q', '-m', 'PROJ-7 link')
+    $s = Get-DS $e; Assert-Equal 0 @($s.Plans).Count 'linked docs'
+}
+Test-Case 'delivery: plan renamed out of docs/piani/ is not found' {
+    $e = New-DeliveryEnv $true ([pscustomobject]@{ type = 'jira'; ref = 'PROJ' })
+    Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat')
+    Add-Commit $e.Repo 'docs/piani/a.md' "Ticket: PROJ-7`n`nplan" 'plan'
+    New-Item -ItemType Directory -Path (Join-Path $e.Repo 'other') | Out-Null
+    Invoke-G $e.Repo @('mv', 'docs/piani/a.md', 'other/a.md'); Invoke-G $e.Repo @('commit', '-q', '-m', 'PROJ-7 move')
+    $s = Get-DS $e; Assert-Equal 0 @($s.Plans).Count 'renamed out'
+}
 Test-Case 'delivery: at most 3 plans, newest first' {
     $e = New-DeliveryEnv; Invoke-G $e.Repo @('checkout', '-q', '-b', 'feat')
     foreach ($d in '2026-12-02', '2026-12-04', '2026-12-01', '2026-12-03') { Add-Commit $e.Repo "docs/piani/$d-p.md" 'plan' "plan $d" }
