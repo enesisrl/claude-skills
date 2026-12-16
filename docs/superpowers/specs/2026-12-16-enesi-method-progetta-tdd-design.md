@@ -20,7 +20,7 @@ Prima di scrivere codice, ogni lavoro (domanda, modifica, funzionalità, progett
 
 ## Vincoli da EGM 0.2.0 (verificati sul pacchetto installato)
 - Le skill EGM hanno `disable-model-invocation: true`: lo strumento Skill le rifiuta. **Le lancia lo sviluppatore** digitando il command (`/egm:egm-lite`, `/egm:egm-brainstorm`, `/egm:egm-draft`, `/egm:egm-review-loop`). `progetta` dice quale e quando, non le avvia.
-- EGM scrive i suoi file nella cartella indicata da una riga `EGM artifact directory: <path>` nel `CLAUDE.md` del progetto; altrimenti nella cartella corrente. I nomi sono fissi (`egm_lite_checklist.md`, `concepts_brief.md`, `design_draft.md`, `goldfish_review_report.md`).
+- EGM scrive i suoi file nella cartella indicata da una riga `EGM artifact directory: <path>` nel `CLAUDE.md` del progetto; altrimenti nella cartella corrente. I nomi sono fissi (`egm_lite_checklist.md`, `concepts_brief.md`, `design_draft.md`, `goldfish_review_report.md`). La prova della fase 2c ha mostrato che EGM applica la cartella solo se la frase `EGM artifact directory: <path>` è nel prompt del command, non dal `CLAUDE.md`: per questo `progetta` la mette in fondo a ogni command EGM che indica.
 - `egm-lite`: checklist (`egm_lite_checklist.md`) + revisione goldfish della checklist (spec review) prima di `exec`.
 - `egm-draft` scrive `design_draft.md` per sezioni, compresa una sezione "Technical Plan".
 - `egm-review-loop`: revisori a contesto pulito (tra cui `implementation_readiness` per i piani), round confermati dallo sviluppatore; **converged** = due round consecutivi senza Blocker/Major aperti; cap 5 round, poi lo sviluppatore sceglie: accettare, continuare, tornare alla bozza.

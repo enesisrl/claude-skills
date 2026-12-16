@@ -103,7 +103,7 @@ Su Windows senza Node `install.ps1` si ferma a `npx`: il plugin è comunque già
 
 - Se manca nella root: analizza davvero il sito (struttura delle cartelle, entry point, configurazione, come si avvia, comandi di test/build, convenzioni visibili nel codice) e proponi il testo; crealo dopo la conferma. Sui `master-legacy` l'analisi è generica.
 - Se c'è: leggilo, proponi solo le aggiunte mancanti, una per una. Non riscriverlo e non riordinarlo.
-- In entrambi i casi proponi anche la riga `EGM artifact directory: .enesi/tmp/egm` (le bozze di EGM restano fuori da git, in `.enesi/tmp/`), con conferma. Se c'è già una riga `EGM artifact directory` con un altro valore, non cambiarla: avvisa che le bozze EGM potrebbero finire nel working tree e bloccare la consegna.
+- In entrambi i casi proponi anche la riga `EGM artifact directory: .enesi/tmp/egm` (misura secondaria: EGM la applica solo se la frase è nel prompt; la cartella `.enesi/tmp/egm`, fuori da git, la impone `/enesi-method:progetta`, che mette la frase in ogni command EGM), con conferma. Se c'è già una riga `EGM artifact directory` con un altro valore, non cambiarla: avvisa che le bozze EGM potrebbero finire nel working tree e bloccare la consegna.
 
 ### 5. Laravel Boost (solo `laravel` e `master-laravel`)
 

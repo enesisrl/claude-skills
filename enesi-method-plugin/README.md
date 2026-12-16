@@ -149,7 +149,7 @@ Prima di scrivere codice, ogni lavoro (domanda, modifica, funzionalità, progett
 
 Skill `enesi-method:tdd`: ciclo rosso, verde, refactor a partire dai comportamenti del piano approvato, un comportamento per test, test dei casi limite e delle autorizzazioni, fake ai confini, test indipendenti, niente obiettivi di copertura, report finale con i test "visti fallire prima". È un'offerta, non un vincolo.
 
-- **Quando si applica**: solo se `verify.test` in `.enesi/progetto.json` non è nullo; altrimenti lo dice e si ferma (niente TDD sui master-legacy senza test). Usa il comando di test del profilo, lanciando il singolo test mentre lavora.
+- **Quando si applica**: solo se `verify.test` in `.enesi/progetto.json` non è nullo; altrimenti lo dice e si ferma (niente TDD sui master-legacy senza test). Lancia il singolo test mentre lavora (con lo strumento della macchina, mai un segnaposto come `{php}`) e la suite intera tramite lo script del plugin (`-Mode Verify -Check test`): exit 3 = profilo non approvato o non valido, si ferma e rimanda all'onboarding.
 - **Allegati** in `skills/tdd/references/`, scelti dallo stack: `laravel.md` (PHPUnit/Pest, skill `pest-testing` di Boost se installato, factory e stati, fake di Http, Mail, Queue, Notification, Storage, Event, test HTTP/JSON e di validazione) e `master-laravel.md` (`laravel.md` più le regole della skill `master-tdd` del plugin Master). Nessun allegato JS per ora.
 
 ## Consegna

@@ -233,6 +233,8 @@ Metodo di lavoro Enesi. Fase 1: **verifica dei requisiti dello sviluppatore**. U
 - **Roadmap**: `laravel-method` verrà rimosso e generalizzato dentro `enesi-method`.
 
 - **`/enesi-method:consegna`** (fase 2b) — prima del push: verifica con i comandi del profilo, revisione del codice a contesto pulito (agente `revisore`), commento e cambio di stato sul ticket con conferma, riepilogo "puoi fare il push". Nessun attestato, nessun hook git; il push resta allo sviluppatore.
+- **`/enesi-method:progetta`** (fase 2c) — progettazione prima del codice, come regia sopra EGM: ticket collegato, taglia del lavoro (piccolo, medio, progetto), il prossimo command EGM da digitare con le bozze in `.enesi/tmp/egm/`, piano approvato dai revisori a contesto pulito e salvato in `docs/piani/`. Non scrive codice e non committa; la consegna confronta poi il codice con il piano.
+- **skill `enesi-method:tdd`** (fase 2c) — ciclo rosso, verde, refactor partendo dal piano approvato; la suite intera passa dallo script del plugin (`-Mode Verify -Check test`). È una scelta dello sviluppatore, proposta da `progetta` quando il profilo ha un comando di test.
 
 Dettagli in [`enesi-method-plugin/README.md`](enesi-method-plugin/README.md).
 
@@ -267,8 +269,10 @@ claude-skills/
 │   ├── hooks/hooks.json              ← SessionStart + gate PreToolUse / UserPromptExpansion
 │   ├── commands/check.md             ← command /enesi-method:check
 │   ├── commands/consegna.md          ← command /enesi-method:consegna
+│   ├── commands/progetta.md          ← command /enesi-method:progetta
 │   ├── agents/revisore.md            ← revisore della consegna
 │   ├── skills/onboarding/SKILL.md    ← skill /enesi-method:onboarding
+│   ├── skills/tdd/                   ← skill enesi-method:tdd (SKILL.md + references/)
 │   ├── scripts/check.ps1, lib.ps1
 │   ├── requirements.json
 │   ├── tests/
