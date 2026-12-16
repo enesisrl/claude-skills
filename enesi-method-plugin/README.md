@@ -17,7 +17,7 @@ Metodo di lavoro Enesi, versione 0.5.0:
 
 Le soglie e i comandi di installazione sono in `requirements.json`.
 
-## Requisiti
+## Requisiti condizionali e avvisi
 
 - **Plugin Master** (`master-laravel-enesi-plugin`): >= 1.5.0, solo nei progetti Master Laravel.
 - **`laravel-method` obsoleto**: è stato rimosso dal marketplace; se è ancora installato `-Mode Check`, `Hook` e `Gate` mostrano un avviso non bloccante con il comando `claude plugin uninstall laravel-method@enesi-claude-skills --scope <scope>`.
@@ -42,7 +42,7 @@ claude plugin install enesi-method@enesi-claude-skills
 
 Elenca ciò che manca con i comandi di installazione per il tuo OS (non li esegue: li lanci tu) e, in fondo, i plugin **consigliati** (Ponytail, RTK, Caveman, Superpowers, MarkItDown). I consigliati compaiono solo qui e non bloccano mai nulla.
 
-**MarkItDown** converte PDF e documenti Office in Markdown prima che Claude li legga (meno token). Dopo l'installazione usa lo strumento MCP `convert_to_markdown` per leggere file PDF/Office. Gira in locale su STDIO: non usare la modalità HTTP, che non ha autenticazione e legge qualsiasi file accessibile all'utente.
+**MarkItDown** converte PDF e documenti Office in Markdown prima che Claude li legga (meno token). Dopo l'installazione usa lo strumento MCP `convert_to_markdown` per leggere file PDF/Office. Gira in locale su STDIO: non usare la modalità HTTP, che non ha autenticazione e legge qualsiasi file accessibile all'utente. Il controllo cerca solo `markitdown-mcp`: la CLI e la registrazione con `claude mcp add` sono passi dello sviluppatore.
 
 ## Onboarding del progetto
 

@@ -123,6 +123,7 @@
       "kind": "command",
       "detect": "markitdown-mcp --help",
       "why": "converts PDF and Office documents to Markdown before Claude reads them (fewer tokens); MCP server + CLI",
+      "note": "STDIO only: never run markitdown-mcp with --http or --sse (no authentication, it reads any file the user can access)",
       "install": {
         "windows": [
           "uv tool install markitdown-mcp --python 3.12",

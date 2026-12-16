@@ -257,6 +257,8 @@ function Invoke-EnesiCheck([string]$mode, [string]$hookInput, [string]$projectDi
             if ($listFailed) { $lines.Add('Run /enesi-method:check for details.') }
             $out = ''; if (-not $ok) { $out = ($lines -join $nl) + $nl }
             foreach ($x in $obsolete) { $out += "enesi-method warning: $x$nl" }
+            # Requirement problems with commands already carry this line.
+            if (@($obsolete).Count -and -not (-not $ok -and $cmds.Count)) { $out += "Show these commands to the user and do not run these commands yourself.$nl" }
             $n = Get-OnboardingNotice $projectDir $claudeHome; if ($n) { $out += $n + $nl }
             return & $res 0 $out ''
         }

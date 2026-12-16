@@ -109,6 +109,7 @@ Test-Case 'check.ps1 Hook: obsolete plugin -> warning on stdout, exit 0' {
     $h = New-Home; $r = Invoke-EnesiCheck 'Hook' '' 'x' (New-Runner $script:ObsList) $h 'mac'; Remove-Item -Recurse -Force $h
     Assert-Equal 0 $r.ExitCode 'ExitCode'
     Assert-True ($r.Stdout -like 'enesi-method warning: laravel-method@enesi-claude-skills : obsolete*' -and $r.Stdout -notlike '*NOT met*') "Stdout [$($r.Stdout)]"
+    Assert-True ($r.Stdout -like '*Show these commands to the user and do not run these commands yourself.*') "Stdout [$($r.Stdout)]"
 }
 Test-Case 'check.ps1 Gate: obsolete only -> exit 0, warning on stderr' {
     $h = New-Home; $r = Invoke-EnesiCheck 'Gate' $script:MethodIn 'x' (New-Runner $script:ObsList) $h 'mac'; Remove-Item -Recurse -Force $h
