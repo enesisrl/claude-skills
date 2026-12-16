@@ -80,3 +80,11 @@ Test-Case 'design: a link on a segment of plans_dir is reported, plans not read'
     if (-not $ok) { Write-Host 'SKIP design links: cannot create symbolic links'; return }
     Assert-Equal 'private/docs' (@($s.Links) -join ',') 'links'; Assert-Equal 0 @($s.Plans).Count 'plans not read'
 }
+Test-Case 'design: plans_dir .enesi/piani (master-legacy) is listed, no link reported' {
+    $prof = '{"schema":1,"stack":"master-legacy","root_app":".","plans_dir":".enesi/piani","verify":{},"onboarded_with":"x"}'
+    $d = New-Site @{ '.enesi/progetto.json' = $prof; '.enesi/piani/2026-12-16-a.md' = "Ticket: nessuno`n" }
+    $s = Get-DesignState $d (New-Home); Remove-Item -Recurse -Force $d
+    Assert-Equal 0 @(Test-EnesiProfile ($prof | ConvertFrom-Json)).Count 'valid'
+    Assert-Equal '.enesi/piani' $s.PlansDir 'plans dir'; Assert-Equal 0 @($s.Links).Count 'links'
+    Assert-Equal '.enesi/piani/2026-12-16-a.md' (@($s.Plans) | ForEach-Object { $_.Path }) 'plans'
+}
