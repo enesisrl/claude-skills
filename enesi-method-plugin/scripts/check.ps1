@@ -30,11 +30,11 @@ if ($Mode -eq 'Design') {   # read-only, for /enesi-method:progetta
         $o = [Console]::OpenStandardOutput(); $o.Write($b, 0, $b.Length); $o.Flush(); exit 0
     } catch { [Console]::Error.Write(("enesi-method design failed: $($_.Exception.Message)`n" -replace '[^\x00-\x7F]', '?')); exit 1 }
 }
-if ($Mode -eq 'Status') {   # working tree check after Verify: exit 0 clean, 1 changes (listed), 3 not a git repository root
+if ($Mode -eq 'Status') {   # working tree check after Verify: exit 0 clean, 1 changes (listed), 3 not inside a git repository or git error
     try {
         $r = Invoke-External 'git' @('--no-optional-locks', '-c', 'core.quotepath=off', 'status', '--porcelain') $dir 180 @{ LC_ALL = 'C' }
         if (-not $r.Found) { [Console]::Error.Write("enesi-method status failed: git not found`n"); exit 3 }
-        if ($r.TimedOut -or $r.ExitCode -ne 0) { [Console]::Error.Write(("enesi-method status failed: $($r.Stderr)`n" -replace '[^\x00-\x7F]', '?')); exit 3 }
+        if ($r.TimedOut -or $r.ExitCode -ne 0) { $why = [string]$r.Stderr; if ($r.TimedOut) { $why = 'git timed out' }; [Console]::Error.Write(("enesi-method status failed: $why`n" -replace '[^\x00-\x7F]', '?')); exit 3 }
         $out = ([string]$r.Stdout).TrimEnd()
         if (-not $out) { [Console]::Out.Write("clean`n"); exit 0 }
         [Console]::Out.Write(("changes:`n$out`n" -replace '[^\x00-\x7F]', '?')); exit 1

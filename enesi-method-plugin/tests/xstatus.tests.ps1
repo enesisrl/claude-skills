@@ -11,6 +11,12 @@ Test-Case 'check.ps1 Status: modified and new files -> exit 1, listed' {
     $r = Invoke-ModeChild 'Status' '' $e.Repo $e.Home
     Assert-Equal 1 $r.ExitCode 'exit'; Assert-True ($r.Stdout -like '*a.txt*' -and $r.Stdout -like '*n.txt*') "out [$($r.Stdout)]"
 }
+Test-Case 'check.ps1 Status: non-ASCII file name listed unquoted (ASCII output)' {
+    $e = New-DeliveryEnv; $n = 'caff' + [char]0xE8 + '.txt'
+    [IO.File]::WriteAllText((Join-Path $e.Repo $n), 'x')
+    $r = Invoke-ModeChild 'Status' '' $e.Repo $e.Home
+    Assert-Equal 1 $r.ExitCode 'exit'; Assert-True ($r.Stdout -like '*caff?.txt*' -and $r.Stdout -notlike '*\3*') "out [$($r.Stdout)]"
+}
 Test-Case 'check.ps1 Status: ignored delivery dir does not count' {
     $e = New-DeliveryEnv
     New-Item -ItemType Directory -Force -Path (Join-Path $e.Repo '.enesi/tmp/enesi-consegna-x') | Out-Null
