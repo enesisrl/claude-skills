@@ -54,7 +54,7 @@ Alla fine ti dice quali file committare (profilo, `CLAUDE.md`, `.gitignore` e qu
 4. Finito ogni passo EGM, **rilancia `/enesi-method:progetta`**: riparte da dove eri, anche in una sessione nuova.
 5. Quando la revisione EGM approva il piano (per i lavori piccoli: la checklist con `Verified [✅ LGTM]`; per gli altri: il loop di revisione "converged"), `progetta` lo salva nella cartella dei piani del profilo (`plans_dir`, default `docs/piani/`), come `AAAA-MM-GG-<argomento>.md`.
 
-Sui **Master** dove la root del repository è la web root del sito (app in `private/`) i piani stanno in `private/docs/piani/`, e `.enesi/.htaccess` impedisce al web di servire `.enesi/`: li propone l'onboarding (con nginx la cartella va esclusa nella configurazione del server).
+Sui **Master** dove la root del repository è la web root del sito (app in `private/`) i piani stanno in `private/docs/piani/` (sui `master-legacy` senza `private/` in `.enesi/piani/`), e `.enesi/.htaccess` impedisce al web di servire `.enesi/`: li propone l'onboarding (con nginx la cartella va esclusa nella configurazione del server).
 
 **Committa tu il piano**, anche insieme al primo commit del lavoro. Con EGM-lite non digitare `exec` finché il piano non è salvato.
 

@@ -164,7 +164,7 @@ Componi il profilo con i dati confermati ai passi 2-5:
 ```
 
 - Chiavi ammesse: solo `schema`, `stack`, `root_app`, `plans_dir` (facoltativa), `verify` (obbligatoria), `tracker` (passo 7), `onboarded_with` (stringa). Lo script rifiuta le chiavi sconosciute.
-- `plans_dir` è la cartella dei piani di `/enesi-method:progetta` (e di `master-upgrade` del plugin Master dalla 1.5.1): percorso relativo alla root con `/`, senza `..`, `.` né percorsi assoluti. Se manca vale `docs/piani`. Valore proposto: vedi sotto.
+- `plans_dir` deve avere le stesse maiuscole e minuscole della cartella in git (il confronto con i file della consegna distingue le maiuscole). È la cartella dei piani di `/enesi-method:progetta` (e di `master-upgrade` del plugin Master dalla 1.5.1): percorso relativo alla root con `/`, senza `..`, `.` né percorsi assoluti. Se manca vale `docs/piani`. Valore proposto: vedi sotto.
 - Ogni comando è un array (programma + argomenti), `cwd` relativa alla root. Niente stringhe di shell né `&&`.
 - I tool PHP si lanciano tramite `{php}`: `["{php}","vendor/bin/pint","--test"]`, `["{php}","vendor/bin/phpstan","analyse"]` (su Windows `vendor/bin/pint` da solo non parte).
 - `timeout` (secondi, intero 1-3600, default 540) è opzionale in ogni controllo: oltre quel tempo il comando viene terminato con tutti i suoi processi figli.
@@ -173,10 +173,10 @@ Componi il profilo con i dati confermati ai passi 2-5:
 **Cartella dei piani e `.enesi/.htaccess`.** I piani e `.enesi/progetto.json` sono committati: se la root del repository è la document root del sito, il web li servirebbe (e in locale anche i diff in `.enesi/tmp/`). Proponi `plans_dir` in base a dove sta la web root:
 - `master-laravel` con l'app in `private/` (`root_app` = `private`, il layout per hosting condiviso che `-Mode Detect` riconosce: la root è la web root): `"plans_dir": "private/docs/piani"` e `.enesi/.htaccess`.
 - `master-laravel` con il layout classico (`root_app` = `.`, web root in `public/`, vecchi progetti v1/v2; `-Mode Detect` li vede come `laravel` e lo sviluppatore corregge il tipo): `plans_dir` si omette (vale `docs/piani`); `.enesi/.htaccess` non serve, proponilo come facoltativo.
-- `master-legacy` (la root è la web root): `"plans_dir": "private/docs/piani"` se esiste una cartella `private/`, altrimenti `"plans_dir": ".enesi/piani"`; `.enesi/.htaccess` sempre (protegge anche `.enesi/piani`).
+- `master-legacy` (la root è la web root): `"plans_dir": "private/docs/piani"` se esiste una cartella `private/`, altrimenti `"plans_dir": ".enesi/piani"`; `.enesi/.htaccess` sempre (protegge anche `.enesi/piani`). Con `private/docs/piani` avvisa che i piani sono protetti solo se il server web nega già l'accesso a `private/`: fallo controllare allo sviluppatore, altrimenti usa `.enesi/piani`.
 - altri tipi: `plans_dir` si omette (vale `docs/piani`), salvo che lo sviluppatore indichi che la root è la web root.
 
-Se c'erano già piani in `docs/piani/`, proponi di spostarli con `git mv` nella nuova cartella, con conferma.
+Se c'erano già piani in `docs/piani/`, elencali e proponi di spostarli nella nuova cartella, con conferma: `git mv` per i file tracciati, `mv` per gli altri.
 
 `.enesi/.htaccess` si crea con conferma, con questo contenuto, e si committa:
 
