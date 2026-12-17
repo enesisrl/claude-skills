@@ -1,7 +1,7 @@
 ---
 description: Progettazione prima del codice: ticket collegato, taglia del lavoro, piano leggero con un revisore per piccolo e medio, EGM per i progetti, salvato nella cartella dei piani del profilo (plans_dir, default docs/piani/). Non scrive codice e non committa.
 argument-hint: [descrizione del lavoro]
-allowed-tools: Agent, Edit(.enesi/tmp/egm/**), Bash(pwsh -NoProfile -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Design *), PowerShell(& "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Design), mcp__claude_ai_Trello__trelloReadBoard, mcp__claude_ai_Trello__trelloReadCard, mcp__claude_ai_Trello__trelloReadList
+allowed-tools: Agent, Edit(.enesi/tmp/egm/**), Bash(graphify query *), Bash(graphify explain *), Bash(graphify path *), Bash(pwsh -NoProfile -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Design *), PowerShell(& "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Design), mcp__claude_ai_Trello__trelloReadBoard, mcp__claude_ai_Trello__trelloReadCard, mcp__claude_ai_Trello__trelloReadList
 ---
 
 # Progettazione
@@ -19,7 +19,7 @@ Guida lo sviluppatore fino a un **piano approvato** nella cartella dei piani del
 
 Lo script lavora sulla **root del progetto** (`CLAUDE_PROJECT_DIR` se impostata, altrimenti la cartella corrente, che nella sessione è la root). Serve per lo stato iniziale (`-Mode Design`, sola lettura, passo 0) e per lo spostamento della card Deck (passo 2):
 
-- Mac/Linux (strumento Bash): `cd "<root>" && pwsh -NoProfile -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" <args>`.
+- Mac/Linux (strumento Bash): `cd "<root>" && pwsh -NoProfile -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" <args>`. `<root>` va scritto per intero, mai con variabili (`$CLAUDE_PROJECT_DIR`, `$PWD`): con una variabile la regola pre-approvata non vale e Claude Code chiede il permesso.
 - Windows (strumento PowerShell): `& "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" <args>`, **niente** `powershell -File` annidato (lo strumento lo rifiuta) e niente `Set-Location` nello stesso comando.
 
 `-Mode Design` non chiede approvazione: su Windows solo nella forma esatta `& "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Design` (nient'altro prima o dopo). `-Mode Deck` chiede l'approvazione: va bene.
@@ -67,7 +67,7 @@ Solo se il profilo ha `tracker`.
 
 **3b. Percorso leggero.**
 
-1. Leggi il codice che il lavoro tocca con Read, Grep e Glob (non chiedono permessi; evita comandi di shell per leggere).
+1. Leggi il codice che il lavoro tocca con Read, Grep e Glob (non chiedono permessi; evita comandi di shell come `find`, `grep`, `cat`, `ls`). Se c'è `graphify-out/graph.json` puoi partire da `graphify query "<domanda>"` (pre-approvato su Mac).
 2. Domande interattive con AskUserQuestion solo sulle decisioni aperte: 0-2 per il piccolo, al più 3-4 per il medio.
 3. Scrivi `.enesi/tmp/egm/piano_bozza.md` (controlla prima `Links` come al passo 0.2) **senza conferma** se `GitIgnoreOk` è `true`; altrimenti avvisa che finirebbe nel working tree e bloccherebbe la consegna, e scrivila solo dopo un sì. In ogni caso la bozza ha sempre le sezioni **Obiettivo**, **Decisioni** (con il perché; per il piccolo può fondersi con Passi), **File toccati**, **Passi**, **Come si verifica**.
 4. Lancia l'agente `enesi-method:revisore-piano` **in primo piano** (mai in background, senza parametro `model`: eredita il modello della sessione) e aspetta il suo esito, passandogli il percorso assoluto della bozza, la root del progetto, lo stack, se `verify.test` esiste (sì/no) e la taglia. Risponde con `Esito: pronto | da correggere`, poi Bloccanti, Importanti, Minori.

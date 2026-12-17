@@ -24,7 +24,7 @@ Altrimenti `verify.test` è un oggetto `{ cmd, cwd, required, timeout }`. Non la
 
 **Suite intera**: sempre tramite lo script, `-Mode Verify -Check test`, dalla root del progetto (`CLAUDE_PROJECT_DIR` se impostata, altrimenti la cartella corrente):
 
-- Mac/Linux (strumento Bash): `cd "<root>" && pwsh -NoProfile -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Verify -Check test`.
+- Mac/Linux (strumento Bash): `cd "<root>" && pwsh -NoProfile -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Verify -Check test`. `<root>` va scritto per intero, mai con variabili (`$CLAUDE_PROJECT_DIR`, `$PWD`): con una variabile la regola pre-approvata non vale e Claude Code chiede il permesso.
 - Windows (strumento PowerShell): esattamente `& "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Verify -Check test`, **niente** `powershell -File` annidato e niente `Set-Location` nello stesso comando.
 
 Imposta il `timeout` a 600000; se il `timeout` di `verify.test` nel profilo è > 540, lancia la chiamata con `run_in_background` e attendi l'esito. L'esito è nella riga `check=test status=... exit=...`. Exit 3: profilo non approvato o non valido (o cartella raggiunta tramite un link): **fermati** e rimanda a `/enesi-method:onboarding`.
