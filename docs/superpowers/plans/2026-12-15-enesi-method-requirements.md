@@ -21,7 +21,7 @@
 - Cartella del progetto: `$env:CLAUDE_PROJECT_DIR`, poi campo `cwd` dell'input dell'hook, poi cartella corrente. Mai `git rev-parse`.
 - Home: `$env:CLAUDE_CONFIG_DIR` se impostata (è già la cartella `.claude`), altrimenti `$HOME/.claude` / `$env:USERPROFILE\.claude`.
 - `graphify install` solo nell'installazione da zero, **mai come rimedio al drift**. Mai `curl | bash` né `irm | iex`.
-- Testi dell'output in **inglese** (vincolo ASCII: l'italiano senza accenti è peggio). Decisione da confermare col CTO. Mai eseguire installazioni: solo mostrarle. L'avviso a Claude dice di non eseguirle.
+- Testi dell'output in **inglese** (vincolo ASCII: l'italiano senza accenti è peggio). Decisione da confermare. Mai eseguire installazioni: solo mostrarle. L'avviso a Claude dice di non eseguirle.
 - Consigliati mai bloccanti, mostrati solo in `Check`.
 
 ## Review Focus
@@ -43,18 +43,18 @@
 - [ ] **Step 2:** lanciare `claude --plugin-dir <cartella> -p "..." --model haiku < /dev/null` tre volte: chiedendo di usare la skill, digitando `/probe-method:ping`, chiedendo di lanciare il subagente.
   Expected nel log: stringhe esatte di `tool_input.skill`, `command_name`, `tool_name` e campo del tipo del subagente; "ROOT OK"; il matcher di `UserPromptExpansion` scatta solo per `probe-method:ping`.
 - [ ] **Step 3:** con un plugin di prova installato in scope `local` in due cartelle, lanciare `claude plugin uninstall <id> --scope local` da una delle due e verificare quale voce sparisce. **Non** toccare le voci `egm` reali.
-- [ ] **Step 4:** scrivere gli esiti nel file `...-probes.md`; se qualcosa contraddice il design (nomi, matcher, espansione di `${CLAUDE_PLUGIN_ROOT}`), fermarsi e riportarlo al CTO. Pulizia: disinstallare la voce di prova rimasta, rimuovere il marketplace di prova (`claude plugin marketplace remove`), cancellare la cartella; `claude plugin list --json` non deve più contenere il plugin di prova.
+- [ ] **Step 4:** scrivere gli esiti nel file `...-probes.md`; se qualcosa contraddice il design (nomi, matcher, espansione di `${CLAUDE_PLUGIN_ROOT}`), fermarsi e riportarlo. Pulizia: disinstallare la voce di prova rimasta, rimuovere il marketplace di prova (`claude plugin marketplace remove`), cancellare la cartella; `claude plugin list --json` non deve più contenere il plugin di prova.
 - [ ] **Step 5:** commit `docs: esiti sonda Mac enesi-method`.
 
-### Task 2: Sonde sulla VM Windows (le esegue il CTO, con istruzioni)
+### Task 2: Sonde sulla VM Windows (con istruzioni)
 
 **Files:**
 - Create: `docs/superpowers/specs/2026-12-15-enesi-method-vm-probe.md` (istruzioni passo passo per la VM, comandi copiabili)
 - Modify: `docs/superpowers/specs/2026-12-15-enesi-method-probes.md` (esiti VM)
 
 - [ ] **Step 1:** scrivere le istruzioni: VM pulita (installer nativo, niente Node né Git); copiare il plugin di prova del Task 1 (zip); provare `claude plugin marketplace add enesisrl/claude-skills`; ripetere le tre prove del Task 1 con `--plugin-dir`; un hook che lancia un `.ps1` con e senza `-ExecutionPolicy Bypass`; misurare `claude plugin list --json`; verificare dove `graphify install` mette la skill; Superpowers senza Git Bash, Ponytail e Caveman senza Node; cosa fa PowerShell 5.1 con un comando nativo che scrive su stderr ed esce 0 (es. l'avviso di drift di `graphify --version`: con `$ErrorActionPreference='Stop'` può diventare un'eccezione); seconda passata con Claude Code via npm.
-- [ ] **Step 2:** il CTO esegue e incolla i log; registrare gli esiti.
-- [ ] **Step 3:** decisione: se l'hook PowerShell non parte o la policy blocca lo script e nessuna invocazione lo sblocca, **fermarsi**: la scelta del runtime si riapre col CTO. Altrimenti annotare l'invocazione dell'hook che funziona (inline `& "<root>/scripts/check.ps1"` oppure `powershell -NoProfile -ExecutionPolicy Bypass -File ...` come figlio) e usarla nel Task 7.
+- [ ] **Step 2:** si eseguono i comandi e si incollano i log; registrare gli esiti.
+- [ ] **Step 3:** decisione: se l'hook PowerShell non parte o la policy blocca lo script e nessuna invocazione lo sblocca, **fermarsi**: la scelta del runtime si riapre. Altrimenti annotare l'invocazione dell'hook che funziona (inline `& "<root>/scripts/check.ps1"` oppure `powershell -NoProfile -ExecutionPolicy Bypass -File ...` come figlio) e usarla nel Task 7.
 - [ ] **Step 4:** commit `docs: esiti sonde VM Windows enesi-method`.
 
 ### Task 3: Scheletro del plugin, configurazione e regole sui plugin
@@ -79,7 +79,7 @@
   - `Get-NumericVersion '0.2.0'` → `0.2.0`; `'1.0.0-b5b01ac4f889'` → `1.0.0`; `'b5b01ac4f889-abb48b51'` → `$null`.
   - nessuna voce `egm@*` → `Ok=$false`, problema contiene `not installed`.
   - voci egm `0.2.0` enabled `$false` e `0.2.0` enabled `$false` → `Ok=$false`, `not enabled`.
-  - voci `0.2.0` enabled `$true` e `0.1.1` enabled `$true` con `projectPath='/x/emanuele'` → `Ok=$false`, problema contiene `0.1.1` e `/x/emanuele` e `claude plugin uninstall egm@egm --scope local` (forma esatta da Task 1 Step 3).
+  - voci `0.2.0` enabled `$true` e `0.1.1` enabled `$true` con `projectPath='/x/utente'` → `Ok=$false`, problema contiene `0.1.1` e `/x/utente` e `claude plugin uninstall egm@egm --scope local` (forma esatta da Task 1 Step 3).
   - voce con versione illeggibile e abilitata → `Ok=$false`, `unreadable version`.
   - solo `egm@altro-marketplace` `0.3.0` abilitata → `Ok=$false`, `not installed` (vale l'id completo).
   - voce vecchia con `scope='user'` → il comando di rimozione è `claude plugin uninstall egm@egm --scope user` senza cartella.
@@ -88,7 +88,7 @@
 - [ ] **Step 3:** implementare le due funzioni in `lib.ps1` (forzare gli array con `@(...)`; id spezzato su `@`).
 - [ ] **Step 4:** stesso comando → tutti PASS.
 - [ ] **Step 5:** commit `feat(enesi-method): scheletro, requirements.json e regole sui plugin`.
-- [ ] **Step 6 (VM, il CTO):** `powershell -NoProfile -ExecutionPolicy Bypass -File tests\run.ps1` sotto Windows PowerShell 5.1 → PASS. Se fallisce per sintassi, correggere prima di andare avanti.
+- [ ] **Step 6 (VM):** `powershell -NoProfile -ExecutionPolicy Bypass -File tests\run.ps1` sotto Windows PowerShell 5.1 → PASS. Se fallisce per sintassi, correggere prima di andare avanti.
 
 ### Task 4: Riconoscimento delle chiamate del metodo (gate)
 
@@ -166,7 +166,7 @@
 - [ ] **Step 3:** implementare `Invoke-EnesiCheck` e `check.ps1`; in `Gate` un `try/catch` esterno trasforma ogni eccezione successiva al riconoscimento in `ExitCode=2`. Il progetto si risolve come da Global Constraints. OS da `$IsWindows` se definito, altrimenti Windows (PowerShell 5.1 esiste solo lì).
 - [ ] **Step 4:** runner → PASS su Mac (`pwsh`).
 - [ ] **Step 5:** commit `feat(enesi-method): check.ps1 con modalita Check, Hook, Gate e consigliati`.
-- [ ] **Step 6 (VM, il CTO):** runner dei test sotto Windows PowerShell 5.1 → PASS, prima di costruire gli hook.
+- [ ] **Step 6 (VM):** runner dei test sotto Windows PowerShell 5.1 → PASS, prima di costruire gli hook.
 
 ### Task 7: Hook, command, marketplace e documentazione
 
@@ -179,7 +179,7 @@
 
 - [ ] **Step 1:** `hooks.json`: `SessionStart` matcher `startup` → `-Mode Hook`; `PreToolUse` matcher `Skill|Agent` → `-Mode Gate`; `UserPromptExpansion` matcher sui command del metodo (forma verificata nel Task 1) → `-Mode Gate`. Tutti `"shell": "powershell"` con l'invocazione scelta nel Task 2.
 - [ ] **Step 2:** `commands/check.md`: dice a Claude di lanciare, in base all'OS, `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Check` (Windows) o `pwsh -NoProfile -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Check` (Mac), riportare l'output così com'è e **non** eseguire i comandi di installazione.
-- [ ] **Step 3:** README del plugin: requisiti, consigliati, cosa blocca e cosa no, limite fail-open se PowerShell non parte, modello di minaccia, branch protection a cura del CTO.
+- [ ] **Step 3:** README del plugin: requisiti, consigliati, cosa blocca e cosa no, limite fail-open se PowerShell non parte, modello di minaccia, branch protection da impostare a parte.
 - [ ] **Step 4:** verifica: `python3 -c "import json;json.load(open('.claude-plugin/marketplace.json'));json.load(open('enesi-method-plugin/hooks/hooks.json'));json.load(open('enesi-method-plugin/requirements.json'))"` → nessun errore; runner dei test → PASS.
 - [ ] **Step 5:** commit `feat(enesi-method): hook, command /enesi-method:check e documentazione`.
 
@@ -188,7 +188,7 @@
 **Files:**
 - Modify: `docs/superpowers/specs/2026-12-15-enesi-method-probes.md` (esiti finali)
 
-- [ ] **Step 1 (Mac):** `claude --plugin-dir enesi-method-plugin` da `Web/passaporto-prodotto`: `/enesi-method:check` mostra il blocco dovuto a `egm` 0.1.1 e il comando di rimozione; l'avviso di avvio compare; una skill di prova `enesi-method:*` (temporanea, non committata) viene bloccata; una skill di un altro plugin passa.
-- [ ] **Step 2 (VM, il CTO):** stessa sequenza con `runner` dei test (`powershell -NoProfile -ExecutionPolicy Bypass -File tests\run.ps1` → PASS) e con gli hook reali.
-- [ ] **Step 3:** registrare gli esiti; ogni differenza dal design va al CTO prima del rilascio.
+- [ ] **Step 1 (Mac):** `claude --plugin-dir enesi-method-plugin` da `Web/un-progetto-di-prova`: `/enesi-method:check` mostra il blocco dovuto a `egm` 0.1.1 e il comando di rimozione; l'avviso di avvio compare; una skill di prova `enesi-method:*` (temporanea, non committata) viene bloccata; una skill di un altro plugin passa.
+- [ ] **Step 2 (VM):** stessa sequenza con `runner` dei test (`powershell -NoProfile -ExecutionPolicy Bypass -File tests\run.ps1` → PASS) e con gli hook reali.
+- [ ] **Step 3:** registrare gli esiti; ogni differenza dal design va segnalata prima del rilascio.
 - [ ] **Step 4:** commit `docs: verifica end-to-end enesi-method fase 1`.

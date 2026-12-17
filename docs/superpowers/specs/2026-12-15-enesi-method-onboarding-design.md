@@ -1,11 +1,11 @@
 # enesi-method fase 2a: onboarding del progetto
 
 ## Intento
-Prima di lavorare su un sito, esistente o nuovo, lo sviluppatore deve "onboardare" il progetto: capire che sito è, dare a Claude il contesto giusto (`CLAUDE.md`, Laravel Boost dove serve) e registrare in un **profilo di progetto** i comandi con cui il lavoro verrà verificato alla consegna (fase 2b). È la prima parte del metodo d'uso quotidiano, dopo la fase 1 (requisiti dell'ambiente). Decide il CTO.
+Prima di lavorare su un sito, esistente o nuovo, lo sviluppatore deve "onboardare" il progetto: capire che sito è, dare a Claude il contesto giusto (`CLAUDE.md`, Laravel Boost dove serve) e registrare in un **profilo di progetto** i comandi con cui il lavoro verrà verificato alla consegna (fase 2b). È la prima parte del metodo d'uso quotidiano, dopo la fase 1 (requisiti dell'ambiente). Decisione di progetto.
 
 Fase 2 divisa in quattro design, in quest'ordine: **2a onboarding** (questo), 2b consegna con `/enesi-method:consegna`, senza attestato (verifica, revisore, commento sul ticket), 2c skill `tdd` e `progetta` con gli allegati per stack ricavati da `laravel-method`, 2d modifiche al plugin Master (rilasciate insieme all'eliminazione di `laravel-method`).
 
-## Decisioni del CTO
+## Decisioni
 - Approccio **A**: tutto nel plugin `enesi-method`, conoscenze per stack come allegati, riuso di EGM e del plugin Master.
 - Onboarding **obbligatorio ma senza blocco**: se manca, **avviso all'avvio**.
 - Profilo di progetto: lo script rileva lo stack e propone i comandi di verifica, **lo sviluppatore conferma**.
@@ -17,12 +17,12 @@ Fase 2 divisa in quattro design, in quest'ordine: **2a onboarding** (questo), 2b
 - PHP sulle macchine dei colleghi: situazione **varia** → file locale per sviluppatore con il percorso degli eseguibili.
 
 ## Tipi di sito (rilevamento deterministico, nello script)
-Verificati su `~/Web` del CTO:
+Verificati su `~/Web`:
 
 | Tipo (`stack`) | Firma | Esempi |
 |---|---|---|
-| `master-laravel` | `private/artisan` e `enesisrl/laravel-master-core` nella sezione **`require`** di `private/composer.json` | passaporto-prodotto, campo-dei-fiori, enesi-website |
-| `laravel` | `artisan` nella root | devscope, rest-ene-si, testsecurity |
+| `master-laravel` | `private/artisan` e `enesisrl/laravel-master-core` nella sezione **`require`** di `private/composer.json` | un-progetto-di-prova, campo-dei-fiori, enesi-website |
+| `laravel` | `artisan` nella root | un-progetto-laravel, rest-ene-si, testsecurity |
 | `master-legacy` | `admin/config.inc` (Master vecchio PHP, v7) | gieffe.old |
 | `other` | nessuna delle precedenti (JS, WordPress, PrestaShop, PHP generico…) | coastapp-cms, commesse |
 
@@ -80,14 +80,14 @@ Il profilo è committato, quindi chi fa push o un repository clonato potrebbe ca
 `<home>/.claude/enesi-method/locale.json` (mai nel repository): percorsi degli eseguibili, globali o per progetto.
 ```json
 { "tools": { "php": "/Users/x/.dunebox/bin/php" },
-  "projects": { "/Users/x/Web/passaporto-prodotto": { "php": "/path/php8.3" } } }
+  "projects": { "/Users/x/Web/un-progetto-di-prova": { "php": "/path/php8.3" } } }
 ```
 Risoluzione di `{php}`: progetto → globale → `php` dal PATH. L'onboarding propone di compilarlo se `php` non è nel PATH o se trova un percorso specifico (es. in un `.mcp.json` esistente).
 
-## Strumento di tracciamento (aggiunta del CTO)
-Durante l'onboarding (nuovo passo tra profilo e Claude Code Setup) chiedere se il progetto è tracciato su uno strumento esterno e se lo sviluppatore vuole collegarlo. Strumenti supportati: **Jira**, **Trello**, **GitHub Issues/Projects**, **Nextcloud Deck** (aggiunta del CTO).
+## Strumento di tracciamento (aggiunta successiva)
+Durante l'onboarding (nuovo passo tra profilo e Claude Code Setup) chiedere se il progetto è tracciato su uno strumento esterno e se lo sviluppatore vuole collegarlo. Strumenti supportati: **Jira**, **Trello**, **GitHub Issues/Projects**, **Nextcloud Deck** (aggiunta successiva).
 - **Verifica dell'accesso prima di collegare**, con lo strumento previsto per ciascuno:
-  - Jira: **consigliata la CLI TWG** per risparmiare token; **la scelta resta allo sviluppatore**, che può usare il connettore MCP Atlassian (verifica: lettura del progetto indicato). Se sceglie TWG e `twg` manca, mostrare l'installazione ufficiale (eccezione approvata dal CTO alla regola "mai `curl | bash`" per gli installer ufficiali; lo sviluppatore la esegue lui) e il login; verifica con `twg doctor` e una lettura del progetto indicato.
+  - Jira: **consigliata la CLI TWG** per risparmiare token; **la scelta resta allo sviluppatore**, che può usare il connettore MCP Atlassian (verifica: lettura del progetto indicato). Se sceglie TWG e `twg` manca, mostrare l'installazione ufficiale (eccezione approvata alla regola "mai `curl | bash`" per gli installer ufficiali; lo sviluppatore la esegue lui) e il login; verifica con `twg doctor` e una lettura del progetto indicato.
   - Trello: connettore Trello di Claude, lettura della board indicata.
   - GitHub: CLI `gh` (`gh auth status` e lettura del repository/progetto indicato). Il remote `origin` su GitHub può suggerire il repository.
   - Nextcloud Deck: **consigliata l'API REST ufficiale** di Deck (risparmio di token): base `<ref>/index.php/apps/deck/api/v1.0`, header `OCS-APIRequest: true` e `Accept: application/json`, HTTP basic con utente e **password per le app** di Nextcloud, con `curl` (Mac/Git Bash) o `Invoke-RestMethod` (PowerShell), senza mai scrivere la password nel testo del comando. Ammesso, a scelta dello sviluppatore, il server MCP della community `nextcloud-mcp-server` (cbcoutinho, via `uvx`). Verifica: `GET /boards`, scelta della board, poi `GET /boards/{id}/stacks` per le colonne (gli stati).
@@ -101,7 +101,7 @@ Durante l'onboarding (nuovo passo tra profilo e Claude Code Setup) chiedere se i
 ## Avviso all'avvio (estensione della fase 1)
 L'hook `SessionStart` (`-Mode Hook`) aggiunge due rami, stampati su stdout anche quando i requisiti sono a norma (caso in cui oggi tace) e anche quando il controllo dei requisiti va in errore:
 - se la cartella del progetto **contiene `.git`** e **manca `.enesi/progetto.json`**: "This project is not onboarded: run /enesi-method:onboarding." Fuori dai repository nessun avviso;
-- se il profilo **c'è ma non è approvato** su questa macchina (nuovo, cambiato dopo l'approvazione, o illeggibile; approvazione del CTO): "The project profile .enesi/progetto.json is new or changed and not approved on this machine: run /enesi-method:onboarding and choose 'configura questa macchina'." Vale anche fuori da un repository git.
+- se il profilo **c'è ma non è approvato** su questa macchina (nuovo, cambiato dopo l'approvazione, o illeggibile; approvazione dello sviluppatore): "The project profile .enesi/progetto.json is new or changed and not approved on this machine: run /enesi-method:onboarding and choose 'configura questa macchina'." Vale anche fuori da un repository git.
 
 Testi in inglese ASCII come il resto dello script; exit sempre 0; un errore nel calcolo dell'avviso non stampa nulla.
 

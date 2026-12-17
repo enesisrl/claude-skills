@@ -1,12 +1,12 @@
 # enesi-method fase 2d: plugin Master 1.5.0 ed eliminazione di laravel-method
 
 ## Intento
-Con la 2c il metodo generico (TDD, verifica, revisione) sta in `enesi-method`. Il plugin Master deve rimandare lì invece che a `laravel-method`, che va eliminato, e va ripulito da ciò che il metodo aziendale non vuole (agent-browser) o che rompe l'installazione su Windows (`npx` senza Node). Decide il CTO.
+Con la 2c il metodo generico (TDD, verifica, revisione) sta in `enesi-method`. Il plugin Master deve rimandare lì invece che a `laravel-method`, che va eliminato, e va ripulito da ciò che il metodo aziendale non vuole (agent-browser) o che rompe l'installazione su Windows (`npx` senza Node). Decisione di progetto.
 
-## Decisioni del CTO
-- **Una sola versione 1.5.0** del plugin Master, costruita sopra il branch `release-1.4.0` (oggi non pubblicato: `origin/main` è alla 1.3.3), con tutta la 2d. Merge su `main` e push li fa il CTO.
+## Decisioni
+- **Una sola versione 1.5.0** del plugin Master, costruita sopra il branch `release-1.4.0` (oggi non pubblicato: `origin/main` è alla 1.3.3), con tutta la 2d. Merge su `main` e push si fanno a parte.
 - `enesi-method` richiede il Master **≥ 1.5.0** sui progetti master-laravel.
-- Le scelte sotto (1-6) sono state proposte e approvate dal CTO.
+- Le scelte sotto (1-6) sono state proposte e approvate.
 
 ## Repository
 - Master: `~/Apps/master-laravel-claude-plugin` (remote `enesisrl/master-laravel-claude-plugin`), si lavora su un branch `release-1.5.0` creato da `release-1.4.0`.
@@ -36,7 +36,7 @@ Con la 2c il metodo generico (TDD, verifica, revisione) sta in `enesi-method`. I
 
 ## Goals / non-goals / anti-goals
 - Goals: nessun rimando a `laravel-method` nel Master; Master 1.5.0 pronto da pubblicare; installer Windows che non si ferma senza Node; agent-browser assente; una sola checklist di revisione Master; `laravel-method` eliminato con avviso a chi lo ha.
-- Non-goals: push e merge (li fa il CTO); riscrivere le altre skill del Master; cambiare il contenuto della checklist oltre all'unione; disinstallare plugin sulle macchine.
+- Non-goals: push e merge (a parte); riscrivere le altre skill del Master; cambiare il contenuto della checklist oltre all'unione; disinstallare plugin sulle macchine.
 - Anti-goals: bloccare uno sviluppatore perché ha ancora `laravel-method`; perdere punti della checklist nell'unione; lasciare l'installer fermo su un comando mancante.
 
 ## Approcci considerati

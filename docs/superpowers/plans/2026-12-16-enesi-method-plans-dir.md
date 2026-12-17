@@ -1,6 +1,6 @@
 # enesi-method 0.5.1: cartella dei piani e protezione della web root dei Master
 
-**Perché (decisione del CTO, 2026-12-16):** sui progetti Master con hosting condiviso la radice del repository è la document root. `docs/piani/` e `.enesi/progetto.json` (committati) sarebbero serviti dal web, e in locale anche i diff in `.enesi/tmp/`. Doppia protezione: piani fuori dalla web root su una cartella configurabile, e `.htaccess` "nega tutto" in `.enesi/`.
+**Perché (decisione del 2026-12-16):** sui progetti Master con hosting condiviso la radice del repository è la document root. `docs/piani/` e `.enesi/progetto.json` (committati) sarebbero serviti dal web, e in locale anche i diff in `.enesi/tmp/`. Doppia protezione: piani fuori dalla web root su una cartella configurabile, e `.htaccess` "nega tutto" in `.enesi/`.
 
 ## Global Constraints
 - PowerShell 5.1 (niente `??`, `?.`, ternario, `-AsHashtable`); `lib.ps1`, `check.ps1` e test **solo ASCII**; output ASCII inglese; testi per Claude e documenti in italiano con accenti.

@@ -38,7 +38,7 @@
 
 - [ ] **Step 1:** copia `~/.claude/plugins/cache/egm/egm/0.2.0` nello scratchpad; crea nello scratchpad un progetto finto con `git init`, un `CLAUDE.md` con la riga `EGM artifact directory: .enesi/tmp/egm` e `.enesi/tmp/.gitignore` = `*`.
 - [ ] **Step 2:** dal progetto finto lancia `claude -p --plugin-dir <copia EGM> --permission-mode acceptEdits --model haiku "/egm:egm-lite aggiungi una funzione somma in somma.php"`, poi un secondo turno `claude -p -c --plugin-dir <copia EGM> --permission-mode acceptEdits --model haiku "checklist"` (egm-lite esegue una fase per turno). Registra dove finisce `egm_lite_checklist.md`.
-- [ ] **Step 3:** atteso: il file in `.enesi/tmp/egm/` e `git status --porcelain` vuoto. Se il file manca, escludi prima un permesso negato o un `[State Advisory]` di EGM (leggi l'output) e riprova. Solo se il file finisce davvero altrove, **fermati e riporta** al controller: il design (punto 1 di `progetta`) va rivisto con il CTO.
+- [ ] **Step 3:** atteso: il file in `.enesi/tmp/egm/` e `git status --porcelain` vuoto. Se il file manca, escludi prima un permesso negato o un `[State Advisory]` di EGM (leggi l'output) e riprova. Solo se il file finisce davvero altrove, **fermati e riporta** al controller: il design (punto 1 di `progetta`) va rivisto.
 - [ ] **Step 4:** registra anche il formato della riga `Spec Review Status` se compare, e il testo di chiusura di `egm-review-loop` dal suo `SKILL.md` (Step 3), per il Task 5.
 - [ ] **Step 5:** commit `docs: sonda EGM artifact directory (fase 2c)`.
 
@@ -65,7 +65,7 @@
 - [ ] **Step 3:** implementa `Get-DeliveryPlans` e le modifiche sopra; i piani si leggono dal disco (il working tree è pulito, quindi uguale a HEAD), con `Test-IsLink` su `docs/piani` e su ogni file.
 - [ ] **Step 4:** suite completa → PASS (oggi 179 più i nuovi).
 - [ ] **Step 5:** commit `feat(enesi-method): piani della consegna e Deck verso states.start`.
-- [ ] **Step 6 (VM):** avvia la VM (`utmctl start Windows`; se non parte, chiedi al CTO), copia `scripts/` e `tests/`, suite sotto PS 5.1 → PASS (test git saltati); spegni la VM a fine prova.
+- [ ] **Step 6 (VM):** avvia la VM (`utmctl start Windows`; se non parte, segnalalo), copia `scripts/` e `tests/`, suite sotto PS 5.1 → PASS (test git saltati); spegni la VM a fine prova.
 
 ### Task 3: Revisore e command di consegna con il piano
 
@@ -121,6 +121,6 @@
 **Files:** Modify `docs/superpowers/specs/2026-12-15-enesi-method-probes.md` (sezione "Sonde fase 2c")
 
 - [ ] **Step 1:** nello scratchpad: progetto finto con `git init` e un remote bare locale, profilo approvato in una home finta (`CLAUDE_CONFIG_DIR` nello scratchpad, mai la configurazione reale), `verify.test` valorizzato, tracker jira `ref = 'PROJ'`.
-- [ ] **Step 2 (condizionale, come il Task 8 della 2b rimandato dal CTO):** serve una macchina dove il gate passa (EGM e requisiti attivi a livello utente). Sul Mac di oggi non è così: **non** installare nulla e non toccare la configurazione; annota "rimandato" e passa allo Step 3. Se la condizione c'è: `claude -p --plugin-dir <copia enesi-method> --model haiku "/enesi-method:progetta aggiungi una funzione somma"`, atteso che proponga la riga `EGM artifact directory`, chieda la taglia e indichi `/egm:egm-lite`, senza committare.
+- [ ] **Step 2 (condizionale, come il Task 8 della 2b rimandato):** serve una macchina dove il gate passa (EGM e requisiti attivi a livello utente). Sul Mac di oggi non è così: **non** installare nulla e non toccare la configurazione; annota "rimandato" e passa allo Step 3. Se la condizione c'è: `claude -p --plugin-dir <copia enesi-method> --model haiku "/enesi-method:progetta aggiungi una funzione somma"`, atteso che proponga la riga `EGM artifact directory`, chieda la taglia e indichi `/egm:egm-lite`, senza committare.
 - [ ] **Step 3:** con `CLAUDE_CONFIG_DIR` sulla home finta e un `docs/piani/2026-12-16-somma.md` (`Ticket: PROJ-7`) committato con un commit di codice `PROJ-7 somma`: `pwsh -NoProfile -File <plugin>/scripts/check.ps1 -Mode Delivery` dalla root → JSON con `Plans`; senza il piano → `no plan found`; poi `-Mode Cleanup`.
 - [ ] **Step 4:** registra gli esiti; commit `docs: prova del command progetta (fase 2c)`.

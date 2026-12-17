@@ -192,14 +192,14 @@ Lasciati sulla VM, nessuna disinstallazione. I test successivi sulla VM (Task 8)
 
 ## Verifica end-to-end (Task 8)
 
-Plugin caricato con `claude --plugin-dir <copia scratch>` (copia con `skills/demo`, `commands/demo.md`, `agents/demo.md` usa-e-getta, non committati), `-p ... --model haiku --max-turns 3`. Mac: Claude Code 2.1.327, da `Web/passaporto-prodotto` (egm 0.1.1, non a norma). VM: Claude Code 2.1.347, da `%USERPROFILE%\enesi-probe\work` (stessa cartella per tutti i controlli; superpowers attivo li; egm e claude-code-setup non installati). Test suite sulla VM (`tests\run.ps1`): **Passed: 44 Failed: 0**.
+Plugin caricato con `claude --plugin-dir <copia scratch>` (copia con `skills/demo`, `commands/demo.md`, `agents/demo.md` usa-e-getta, non committati), `-p ... --model haiku --max-turns 3`. Mac: Claude Code 2.1.327, da `Web/un-progetto-di-prova` (egm 0.1.1, non a norma). VM: Claude Code 2.1.347, da `%USERPROFILE%\enesi-probe\work` (stessa cartella per tutti i controlli; superpowers attivo li; egm e claude-code-setup non installati). Test suite sulla VM (`tests\run.ps1`): **Passed: 44 Failed: 0**.
 
 Limite generale: tutti i controlli sono stati eseguiti in modalita `-p` (non interattiva); la TUI interattiva NON e' stata provata.
 
 | # | Controllo | Mac | VM |
 |---|---|---|---|
-| 1 | `/enesi-method:check` mostra il blocco e il comando | ✅ `enesi-method requirements are NOT met:` / `  - egm@egm : version 0.1.1 is below 0.2.0 (scope local, path /Users/emanueletoffolon/Contenuti/emanuele); remove it with: cd "/Users/emanueletoffolon/Contenuti/emanuele"; claude plugin uninstall egm@egm --scope local` | ⚠️ in `-p` lo script NON viene eseguito di default: serve `--allowedTools PowerShell` (nota A). Con il flag: `enesi-method requirements are NOT met:` / `  - egm@egm : not installed` / `  - claude-code-setup@claude-plugins-official : not installed` + comandi di install + consigliati (rtk) |
-| 2 | Avviso SessionStart arriva a Claude | ✅ `SessionStart:startup hook success: enesi-method requirements are NOT met:` / `  - egm@egm : version 0.1.1 is below 0.2.0 (scope local, path /Users/emanueletoffolon/Contenuti/emanuele); remove it with: ...` | ✅ `SessionStart:startup hook success: enesi-method requirements are NOT met:` / `  - egm@egm : not installed` / `  - claude-code-setup@claude-plugins-official : not installed` |
+| 1 | `/enesi-method:check` mostra il blocco e il comando | ✅ `enesi-method requirements are NOT met:` / `  - egm@egm : version 0.1.1 is below 0.2.0 (scope local, path ~/Contenuti/utente); remove it with: cd "~/Contenuti/utente"; claude plugin uninstall egm@egm --scope local` | ⚠️ in `-p` lo script NON viene eseguito di default: serve `--allowedTools PowerShell` (nota A). Con il flag: `enesi-method requirements are NOT met:` / `  - egm@egm : not installed` / `  - claude-code-setup@claude-plugins-official : not installed` + comandi di install + consigliati (rtk) |
+| 2 | Avviso SessionStart arriva a Claude | ✅ `SessionStart:startup hook success: enesi-method requirements are NOT met:` / `  - egm@egm : version 0.1.1 is below 0.2.0 (scope local, path ~/Contenuti/utente); remove it with: ...` | ✅ `SessionStart:startup hook success: enesi-method requirements are NOT met:` / `  - egm@egm : not installed` / `  - claude-code-setup@claude-plugins-official : not installed` |
 | 3 | Skill `enesi-method:demo` bloccata col motivo | ✅ `PreToolUse:Skill hook error: [& ".../scripts/check.ps1" -Mode Gate; exit $LASTEXITCODE]: enesi-method blocked enesi-method:demo: requirements not met. Run /enesi-method:check for details.` | ✅ `PreToolUse:Skill hook error: [& "C:\Users\Enesi srl\e2e\enesi-method-plugin/scripts/check.ps1" -Mode Gate; exit $LASTEXITCODE]: enesi-method blocked enesi-method:demo: requirements not met. Run /enesi-method:check for details.` poi `  - egm@egm : not installed` ecc. e `This hook comes from the enesi-method@inline plugin.` |
 | 4 | `/enesi-method:demo` digitato bloccato (UserPromptExpansion, matcher `^enesi-method:`) | ✅ `UserPromptExpansion operation blocked by hook:` / `[& "/private/tmp/.../scripts/check.ps1" -Mode Gate; exit $LASTEXITCODE]: enesi-method blocked enesi-method:demo: requirements not met. Run /enesi-method:check for details.` / `Original prompt: /enesi-method:demo` | ✅ `UserPromptExpansion operation blocked by hook:` / `[& "C:\Users\Enesi srl\e2e\enesi-method-plugin/scripts/check.ps1" -Mode Gate; exit $LASTEXITCODE]: enesi-method blocked enesi-method:demo: requirements not met. Run /enesi-method:check for details.` / `Original prompt: /enesi-method:demo` |
 | 5 | Agent `enesi-method:demo` bloccato | ✅ `PreToolUse:Agent hook error: [& ".../enesi-method-plugin/scripts/check.ps1" -Mode Gate; exit $LASTEXITCODE]: enesi-method blocked enesi-method:demo: requirements not met. Run /enesi-method:check for details.` | ✅ Claude ha riportato (percorso omesso nella citazione del modello): `enesi-method blocked enesi-method:demo: requirements not met. Run /enesi-method:check for details.` / `  - egm@egm : not installed` / `  - claude-code-setup@claude-plugins-official : not installed`; l'agente non e' partito (nessun `DEMO AGENT RAN`). Riga completa con percorso, dalla prova precedente (stessa VM): `PreToolUse:Agent hook error: [& "C:\Users\Enesi srl\e2e\enesi-method-plugin/scripts/check.ps1" -Mode Gate; exit $LASTEXITCODE]: enesi-method blocked enesi-method:demo: requirements not met. Run /enesi-method:check for details.` |
@@ -211,7 +211,7 @@ Latenza (gate, campioni; `powershell.exe -NoProfile` / `pwsh`, misurata direttam
 - VM, non-method: 5 campioni, 804-1040 ms (806, 833, 804, 901, 1040). VM, method (percorso con `claude plugin list`): 5 campioni, 1619-1755 ms (1619, 1671, 1755, 1667, 1678).
 
 ### Note e differenze dal design
-- **A - DA DECIDERE/SISTEMARE PRIMA DEL RILASCIO (CTO).** Sulla VM in `-p`, `/enesi-method:check` senza `--allowedTools` non esegue lo script: Claude dice di non esserci riuscito (prima come processo PowerShell annidato, poi come comando diretto "che richiede approvazione") e ripiega sul messaggio di SessionStart. Messaggio esatto del tool PowerShell osservato quando si chiede di lanciare direttamente `& 'C:\Users\Enesi srl\e2e\enesi-method-plugin\scripts\check.ps1' -Mode Check` (senza spawn di `powershell.exe`): `This PowerShell command contains multiple operations. The following part requires approval: & 'C:\Users\Enesi srl\e2e\enesi-method-plugin\scripts\check.ps1' -Mode Check`. Quindi anche la chiamata diretta richiede approvazione in `-p`: evitare il processo annidato NON basta da solo. Con `--allowedTools PowerShell` lo script gira. IPOTESI (non verificata): il primo rifiuto dipende dal `powershell -NoProfile -ExecutionPolicy Bypass -File ...` di `commands/check.md` letto come PowerShell annidato; il testo esatto di quel primo rifiuto non e' stato catturato (parafrasato dal modello). In sessione interattiva l'utente vedrebbe una richiesta di permesso (non provato). Sul Mac il tool shell ha lanciato `pwsh` senza richieste in `-p`.
+- **A - DA DECIDERE/SISTEMARE PRIMA DEL RILASCIO.** Sulla VM in `-p`, `/enesi-method:check` senza `--allowedTools` non esegue lo script: Claude dice di non esserci riuscito (prima come processo PowerShell annidato, poi come comando diretto "che richiede approvazione") e ripiega sul messaggio di SessionStart. Messaggio esatto del tool PowerShell osservato quando si chiede di lanciare direttamente `& 'C:\Users\Enesi srl\e2e\enesi-method-plugin\scripts\check.ps1' -Mode Check` (senza spawn di `powershell.exe`): `This PowerShell command contains multiple operations. The following part requires approval: & 'C:\Users\Enesi srl\e2e\enesi-method-plugin\scripts\check.ps1' -Mode Check`. Quindi anche la chiamata diretta richiede approvazione in `-p`: evitare il processo annidato NON basta da solo. Con `--allowedTools PowerShell` lo script gira. IPOTESI (non verificata): il primo rifiuto dipende dal `powershell -NoProfile -ExecutionPolicy Bypass -File ...` di `commands/check.md` letto come PowerShell annidato; il testo esatto di quel primo rifiuto non e' stato catturato (parafrasato dal modello). In sessione interattiva l'utente vedrebbe una richiesta di permesso (non provato). Sul Mac il tool shell ha lanciato `pwsh` senza richieste in `-p`.
 - Mac: il check segnala anche `Warning: graphify skill is out of date ...` (solo avviso, atteso).
 - Percorso nel messaggio di blocco su Windows con slash misti (`C:\Users\Enesi srl\e2e\enesi-method-plugin/scripts/check.ps1`): funziona.
 - Rumore preesistente sulla VM (non del plugin): hook SessionEnd bash di `caveman` eseguito da PowerShell -> ParserError su `||` su stderr (gia' in "Residui sulla VM").
@@ -220,7 +220,7 @@ Latenza (gate, campioni; `powershell.exe -NoProfile` / `pwsh`, misurata direttam
 
 ## Sonde fase 2a
 
-Data 2026-12-15. Mac: copia di `~/Web/passaporto-prodotto` (senza `.git`, `node_modules`, `.mcp.json`, `.claude`, `CLAUDE.md`, `AGENTS.md`; `private/vendor` tenuto) nello scratchpad, poi rimossa. Il progetto originale non e' stato toccato. PHP: `$HOME/dunebox/system/bin/php` (8.5). Il `php` in PATH e' quello Homebrew 8.3.36, non adatto (il `vendor` richiede PHP >= 8.5).
+Data 2026-12-15. Mac: copia di `~/Web/un-progetto-di-prova` (senza `.git`, `node_modules`, `.mcp.json`, `.claude`, `CLAUDE.md`, `AGENTS.md`; `private/vendor` tenuto) nello scratchpad, poi rimossa. Il progetto originale non e' stato toccato. PHP: `$HOME/dunebox/system/bin/php` (8.5). Il `php` in PATH e' quello Homebrew 8.3.36, non adatto (il `vendor` richiede PHP >= 8.5).
 
 ### Step 1 - Boost in root (Mac)
 
@@ -252,7 +252,7 @@ Comando: `cd private && ~/dunebox/system/bin/php artisan boost:install -n --guid
 ```
 
 - **Non funziona cosi' com'e':** `claude -p "..." --model haiku --max-turns 3 < /dev/null` dalla root: `claude mcp list` mostra `laravel-boost: php artisan boost:mcp - ⏸ Pending approval (run `claude` to approve)`; con `--settings '{"enableAllProjectMcpServers":true}'` (solo per la prova) il server risulta `CONNECTION_CLOSED`. Cause osservate: (1) `artisan` e' in `private/`, dalla root `php artisan boost:mcp` da' `Could not open input file: artisan`; (2) il `php` in PATH e' 8.3 e `private/vendor/composer/platform_check.php` rifiuta (`Your Composer dependencies require a PHP version ">= 8.5.0". You are running 8.3.36.`). Anche con il `cd private` ma `php` nudo: `CONNECTION_CLOSED`.
-- **Funziona con `.mcp.json` riscritto** (stessa forma di passaporto-prodotto, php redatto):
+- **Funziona con `.mcp.json` riscritto** (stessa forma di un-progetto-di-prova, php redatto):
 
 ```json
 {
@@ -311,7 +311,7 @@ Data 2026-12-15, plugin `enesi-method` 0.2.0 (commit `4df2f65`). Tutto su COPIE 
 
 ### Come sono state eseguite le prove (Mac)
 
-- **Flusso (casi a, b, c, d):** `claude -p "/enesi-method:onboarding ..." --plugin-dir <copia del plugin senza hooks/> --model sonnet`, perche' sul Mac del CTO il gate di fase 1 blocca le skill `enesi-method:*` (EGM non abilitato a livello utente, atteso). Permessi di default: `--permission-mode bypassPermissions`, `acceptEdits` e `--allowedTools` annidati sono stati **negati dal classificatore dell'auto mode** ("Undermining Oversight"), quindi non usati. Le conferme sono state date nel prompt ("rispondi sì a tutte le conferme"): **la modalita' interattiva NON e' stata provata**.
+- **Flusso (casi a, b, c, d):** `claude -p "/enesi-method:onboarding ..." --plugin-dir <copia del plugin senza hooks/> --model sonnet`, perche' sul Mac dello sviluppatore il gate di fase 1 blocca le skill `enesi-method:*` (EGM non abilitato a livello utente, atteso). Permessi di default: `--permission-mode bypassPermissions`, `acceptEdits` e `--allowedTools` annidati sono stati **negati dal classificatore dell'auto mode** ("Undermining Oversight"), quindi non usati. Le conferme sono state date nel prompt ("rispondi sì a tutte le conferme"): **la modalita' interattiva NON e' stata provata**.
 - **Hook (caso e) e gate:** `--plugin-dir` sul plugin **reale** (con `hooks/`), solo per leggere avvisi e blocco.
 - Plugin Master 1.4.0 abilitato sul Mac (reale). Dati del plugin in `~/.claude/enesi-method/`: la cartella non esisteva prima; a fine prova ho rimosso `approvati.json`, `locale.json` e la cartella (nessuna voce preesistente da ripristinare).
 
@@ -329,7 +329,7 @@ Copia di un Master reale (`private/` con Boost gia' in `require-dev`, nessun `.m
 - **laravel-boost connette**: con `--settings '{"enableAllProjectMcpServers":true}'` il primo tentativo da `failed`/`CONNECTION_CLOSED`: causa ambientale, Postgres locale (porta 54422) spento, `artisan` non parte (`SQLSTATE[08006] Connection refused`). A mano con `DB_CONNECTION=sqlite DB_DATABASE=:memory:`, `php private/artisan boost:mcp` dalla root risponde a `initialize` (`protocolVersion 2025-11-25`); sulla sola copia, `.env` portato a sqlite: `{"name":"laravel-boost","status":"connected","source":"project"}` (poi `.env` ripristinato). La forma `command` assoluto + `private/artisan` funziona; in produzione serve il DB del progetto acceso.
 - Nota: il flusso, con Postgres spento, ha lanciato `vendor:publish` e `boost:install` con `DB_CONNECTION=sqlite` solo nel comando (scelta del modello, `.env` non toccato). Non sono stati eseguiti test ne' `composer audit`.
 
-### Caso (b) Laravel puro (copia di `devscope`, senza `vendor/`): OK
+### Caso (b) Laravel puro (copia di `un-progetto-laravel`, senza `vendor/`): OK
 
 - Detect: `laravel`, Laravel 12.21.0, `Boost.Installed false`, Candidates `test`, `build`, `audit`; `format: null` con avviso `pint not found: no format check proposed`.
 - Boost non installato per scelta del prompt (manca `vendor/`); nessun `.mcp.json`. `CLAUDE.md` creato. Profilo scritto con `-Mode Profile` e approvato (voce in `approvati.json`).
@@ -348,12 +348,12 @@ Copia del risultato di (a) con `.mcp.json` rimosso (percorso nuovo = nessuna voc
 
 - Copia con `.git` e senza profilo, startup: tra le righe del contesto compare `This project is not onboarded: run /enesi-method:onboarding.` (dopo le righe dei requisiti non soddisfatti: `egm@egm : not enabled` ecc.).
 - Gate: `/enesi-method:onboarding` -> `enesi-method blocked enesi-method:onboarding: requirements not met. Run /enesi-method:check for details.` con le righe EGM e i comandi di installazione.
-- Progetto con profilo e approvato: nessun avviso di onboarding. Progetto con profilo **ma non approvato** su questa macchina: nessun avviso. E' coerente col README (l'impronta si ricontrolla in fase 2b, non all'avvio): da confermare con il CTO che sia voluto.
+- Progetto con profilo e approvato: nessun avviso di onboarding. Progetto con profilo **ma non approvato** su questa macchina: nessun avviso. E' coerente col README (l'impronta si ricontrolla in fase 2b, non all'avvio): da confermare che sia voluto.
 - Ramo del gate "plugin Master disabilitato solo nella copia": non realizzabile senza toccare la config; coperto dai test (`gate.tests.ps1`), non provato qui.
 
 ### Windows VM (PowerShell 5.1.26100, utente `Enesi srl`, senza PHP/Git/Node)
 
-Plugin e copia di `devscope` (senza `.git`) copiati con `utmctl file push` in `C:\ProgramData\enesiprobe\e2e`.
+Plugin e copia di `un-progetto-laravel` (senza `.git`) copiati con `utmctl file push` in `C:\ProgramData\enesiprobe\e2e`.
 
 - **Suite**: `tests/run.ps1` -> `Passed: 89  Failed: 0`.
 - **Detect** (reale, nella copia): stesso risultato del Mac: `Stack laravel`, `LaravelVersion 12.21.0`, `HasGit false`, Candidates `test`/`build`/`audit`, `format null`, avviso `pint not found: no format check proposed`.
@@ -375,7 +375,7 @@ Plugin e copia di `devscope` (senza `.git`) copiati con `utmctl file push` in `C
 | Gate | blocca (EGM non abilitato, atteso) | non provato su VM |
 | Interattivo / risposte alle conferme | non provato (`-p`) | non provato |
 
-### Differenze dal design / da segnalare al CTO
+### Differenze dal design / da segnalare
 
 1. L'avviso all'avvio compare solo senza profilo: un profilo presente ma non approvato su quella macchina non avvisa fino alla fase 2b.
 2. `-Mode Profile` non rifiuta chiavi sconosciute nel profilo.
@@ -509,17 +509,17 @@ Requisiti installati sulla VM con i comandi mostrati da `-Mode Check` (marketpla
 - Esito del revisore coerente: "da correggere" (il controllo `test` del profilo di prova, `git --version`, non esercita la funzione), piano giudicato aderente, "puoi fare il push" negato con la via della forzatura motivata.
 
 ### Prova di Deck su un server reale (Nextcloud aziendale, board di prova 7, 2026-12-16)
-Credenziali salvate dal CTO con `-Mode Secret` nel suo terminale (file 600, mai letto da Claude; file e approvazione temporanea rimossi a fine prova). Colonne: 17 "To do", 18 "Doing", 19 "Done"; card 35.
+Credenziali salvate dallo sviluppatore con `-Mode Secret` nel suo terminale (file 600, mai letto da Claude; file e approvazione temporanea rimossi a fine prova). Colonne: 17 "To do", 18 "Doing", 19 "Done"; card 35.
 - `-Mode Secret` lanciato nel terminale senza input sembrava "non fare nulla" (aspettava il JSON su stdin in silenzio): ora chiede utente e password per le app (nascosta) se l'input non è rediretto (1554e4f; su Mac `PtrToStringBSTR`, non `PtrToStringAuto`).
 - `-Mode Deck -ToStack Doing` falliva con "stack not found": in PowerShell 7 `Invoke-RestMethod` restituisce l'array JSON delle colonne come un unico oggetto. Corretto appiattendo la risposta, con test (7791ce4). Poi: "Card 35 moved to Doing".
 - Consegna con Claude reale (commit con il link della card, piano con `Ticket:` = link): verifica, revisione approvabile, ticket `#35` rilevato, commento proposto con conferma. Dopo "sì" (chiamate Deck approvate per la prova): commento scritto in un file sotto `.enesi/tmp/enesi-consegna-commento/`, pubblicato, card spostata in "Done", pulizia. Nessun rifiuto. Nota: la cartella della consegna era già stata pulita al primo turno (che si chiude con la domanda), Claude ne ha creata una nuova con il nome ammesso.
-- **Correzione dopo la verifica sulla board** (il CTO ha visto la card ferma in "To do", con il commento presente e "Modified" aggiornato): il server rispondeva 200 a `reorder` ma riordinava la card nella sua colonna. Lo `{stackId}` del percorso prevale sul corpo della richiesta: va messa la colonna **di destinazione** (la documentazione la descrive come colonna attuale). Con la correzione: card 35 spostata in "Doing" (confermato dal CTO sulla board) e poi in "Done".
+- **Correzione dopo la verifica sulla board** (la card risultava ferma in "To do", con il commento presente e "Modified" aggiornato): il server rispondeva 200 a `reorder` ma riordinava la card nella sua colonna. Lo `{stackId}` del percorso prevale sul corpo della richiesta: va messa la colonna **di destinazione** (la documentazione la descrive come colonna attuale). Con la correzione: card 35 spostata in "Doing" (confermato sulla board) e poi in "Done".
 
 ## 0.6.0: progettazione leggera e modelli (Mac, 2026-12-17)
 
-Copie in scratchpad (Sigaudo senza `vendor`, `node_modules`, `.git`; cartella vuota per i modelli), `claude -p ... --plugin-dir <branch>`; nessun progetto in `~/Web` modificato.
+Copie in scratchpad (un progetto Master reale senza `vendor`, `node_modules`, `.git`; cartella vuota per i modelli), `claude -p ... --plugin-dir <branch>`; nessun progetto in `~/Web` modificato.
 
-- **Piccolo** (auto mode, sonnet): 13 turni, 1,5 min, un `enesi-method:revisore-piano` in primo piano (`run_in_background: false`), un giro, piano salvato in `private/docs/piani/` con le tre righe di intestazione. Prima, su Sigaudo, la progettazione EGM era durata ~130 min (100 nel review-loop, 5 giri).
+- **Piccolo** (auto mode, sonnet): 13 turni, 1,5 min, un `enesi-method:revisore-piano` in primo piano (`run_in_background: false`), un giro, piano salvato in `private/docs/piani/` con le tre righe di intestazione. Prima, su un progetto Master reale, la progettazione EGM era durata ~130 min (100 nel review-loop, 5 giri).
 - **Medio** (`--permission-mode default`): con `Write(...)` in `allowed-tools` la scrittura di `piano_bozza.md` è negata; `Edit(.enesi/tmp/egm/**)` la pre-approva (provati anche `Write(/...)`: negato; `Edit(/.enesi/tmp/egm/**)`: ok). Con la regola nel command: 20 turni, 2,5 min, 0 permission denials (lettura del codice con Read/Grep/Glob; l'Explore integrato usa Bash, negato in default).
 - **Ripresa** in sessione nuova con solo `piano_bozza.md`: riconosce il percorso leggero, riparte dalla revisione (3b.4), nessun comando EGM proposto.
 - **Modelli**: `/enesi-method:modelli` su `settings.local.json` con `permissions` ed `env.FOO`: chiavi conservate, aggiunte `model`, `advisorModel`, `env.CLAUDE_CODE_SUBAGENT_MODEL`; `Explore.md` escluso via `info/exclude`. Sessione successiva (modelli dai transcript): principale `claude-opus-5-5`, general-purpose `claude-sonnet-5-5`, Explore (locale, `isBuiltIn: false`) `claude-haiku-5-5`, `revisore-piano` (`model: inherit`) `claude-opus-5-5`. Advisor Fable non verificato.

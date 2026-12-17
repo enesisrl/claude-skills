@@ -36,10 +36,10 @@
 **Files:**
 - Modify: `docs/superpowers/specs/2026-12-15-enesi-method-probes.md` (nuova sezione "Sonde fase 2a")
 
-- [ ] **Step 1 (Mac, copia):** copiare nello scratchpad un Master con Boost solo in `private/` (es. `~/Web/passaporto-prodotto`, escluso `.git`; tenere `private/vendor` se presente), impostare in `private/config/boost.php` i tre percorsi Claude Code verso `dirname(base_path())`, lanciare `php private/artisan boost:install` (con il php di Dunebox se serve) e verificare: dove finiscono `.mcp.json`, linee guida, `.claude/skills`; contenuto di `.mcp.json`; `claude -p "List your MCP servers" --model haiku` dalla root della copia vede Boost. Annotare se `boost:install` è interattivo e quali opzioni non interattive esistono.
+- [ ] **Step 1 (Mac, copia):** copiare nello scratchpad un Master con Boost solo in `private/` (es. `~/Web/un-progetto-di-prova`, escluso `.git`; tenere `private/vendor` se presente), impostare in `private/config/boost.php` i tre percorsi Claude Code verso `dirname(base_path())`, lanciare `php private/artisan boost:install` (con il php di Dunebox se serve) e verificare: dove finiscono `.mcp.json`, linee guida, `.claude/skills`; contenuto di `.mcp.json`; `claude -p "List your MCP servers" --model haiku` dalla root della copia vede Boost. Annotare se `boost:install` è interattivo e quali opzioni non interattive esistono.
 - [ ] **Step 2 (Mac):** dalla copia, `Invoke-External` lancia `vendor/bin/pint --test` con `cwd private` (percorso rooted) e `{php}` risolto: esito e tempo.
 - [ ] **Step 3 (VM Windows, via `vmuser.sh`/`utmctl` come in fase 1):** copiare il repo del plugin Master (zip) e lanciare `install.ps1`; annotare cosa fallisce senza Git/Node e l'id in `claude plugin list`. Verificare come si lancia `vendor\bin\pint` (file senza estensione o `.bat`) con l'helper; se il PHP non è installato sulla VM, annotarlo e non installarlo.
-- [ ] **Step 4:** registrare gli esiti; se Boost in root non funziona, **fermarsi** e riportare al CTO. Pulire le copie.
+- [ ] **Step 4:** registrare gli esiti; se Boost in root non funziona, **fermarsi** e riportare. Pulire le copie.
 - [ ] **Step 5:** commit `docs: sonde fase 2a`.
 
 ### Task 2: Rilevamento del sito e comandi candidati
@@ -146,10 +146,10 @@
 
 - [ ] **Step 1 (Mac, copie nello scratchpad):** onboarding completo su una copia di un Master Laravel (Boost portato in root, profilo scritto e approvato, `locale.json` col php di Dunebox, Claude Code Setup eseguito), su una copia di un Laravel puro e su una cartella vuota (sito nuovo: domanda Master e proposta `master-install`, senza eseguirlo). Avviso all'avvio su una copia con `.git` senza profilo. Gate: su una copia Master con il plugin Master disabilitato **solo nella copia** non è possibile senza toccare la config: verificare il ramo con i test e annotarlo.
 - [ ] **Step 2 (VM):** suite PS 5.1 → PASS; `Detect` e `Profile` reali su una copia di un progetto; avviso all'avvio tramite Claude reale.
-- [ ] **Step 3:** registrare gli esiti con le righe osservate; differenze dal design al CTO.
+- [ ] **Step 3:** registrare gli esiti con le righe osservate; differenze dal design da segnalare.
 - [ ] **Step 4:** commit `docs: verifica end-to-end fase 2a`.
 
-### Task 8: Strumento di tracciamento nel profilo e nella skill (aggiunta del CTO)
+### Task 8: Strumento di tracciamento nel profilo e nella skill (aggiunta successiva)
 
 **Files:**
 - Modify: `enesi-method-plugin/scripts/lib.ps1` (`Test-EnesiProfile`, `Write-EnesiProfile`, `Get-SiteInfo`)

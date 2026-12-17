@@ -1,6 +1,6 @@
 # enesi-method: istruzioni per le sonde sulla VM Windows
 
-Per il CTO. Ogni passo ha i comandi da copiare in PowerShell e, sotto, **Cosa incollare indietro**. Riferimenti: design `2026-12-15-enesi-method-requirements-design.md` (sezione "Sonde sulla VM Windows"), esiti Mac `2026-12-15-enesi-method-probes.md`.
+Per chi esegue le sonde. Ogni passo ha i comandi da copiare in PowerShell e, sotto, **Cosa incollare indietro**. Riferimenti: design `2026-12-15-enesi-method-requirements-design.md` (sezione "Sonde sulla VM Windows"), esiti Mac `2026-12-15-enesi-method-probes.md`.
 
 Regole generali:
 - La VM resta **pulita**: solo l'installer nativo, senza Node e senza Git. Fai due **snapshot**: **S0** = VM appena pulita, prima del passo 1 (senza Claude Code); **S2** = dopo i passi 1 e 2 (installer nativo, login fatto, repo in `C:\probe\repo`). I passi 3-7 vanno eseguiti su S2; i passi 8 e 10 cambiano la macchina, quindi fai prima il passo 3-7 e 9, poi 8 e 10 (se vuoi, torna a S2 tra l'uno e l'altro). Il passo 11 usa S0.

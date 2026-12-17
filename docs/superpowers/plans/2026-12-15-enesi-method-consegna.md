@@ -116,5 +116,5 @@
 
 - [ ] **Step 1 (Mac, copie):** Laravel con remote bare locale: commit pulito → consegna completa, revisore approvabile, nessun tracker; commit con SQL concatenata → revisore "da correggere", forzatura con conferma riportata nel riepilogo; working tree sporco → stop; profilo non approvato → stop con rimando all'onboarding; branch con merge di main → solo i commit propri; Master copia → revisore + master-reviewer in parallelo.
 - [ ] **Step 2 (VM):** suite PS 5.1 → PASS; `-Mode Verify` reale su una copia con un controllo finto (`.cmd`) che legge stdin e uno che va in timeout lasciando un figlio.
-- [ ] **Step 3:** esiti con righe osservate; differenze dal design al CTO.
+- [ ] **Step 3:** esiti con righe osservate; differenze dal design da segnalare.
 - [ ] **Step 4:** commit `docs: verifica end-to-end fase 2b`.

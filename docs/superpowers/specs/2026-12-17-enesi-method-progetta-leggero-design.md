@@ -1,6 +1,6 @@
 # enesi-method 0.6.0: progettazione più leggera
 
-**Perché (CTO, 2026-12-17):** su Sigaudo (epic SIG-1, taglia progetto) la progettazione ha preso ~130 minuti contro ~95 di implementazione. 100 minuti sono andati in `egm-review-loop`: 5 giri da 7-18 minuti, 2 revisori per giro, mai "converged" (servono due giri puliti di fila), chiuso al cap con 6 Major aperti. Trend dei problemi: R1 4B/14M, R2 3B/16M, R3 3B/8M, R4 1B/6M, R5 0B/6M. Dal secondo giro in poi i Major sono dettagli di implementazione (campi, test, elenco file) che TDD e revisione in consegna trovano comunque; parti del lavoro sono state rifatte lo stesso. Brainstorm e draft (27 min, domande interattive) hanno funzionato.
+**Perché (2026-12-17):** su un progetto Master reale (epic del progetto, taglia progetto) la progettazione ha preso ~130 minuti contro ~95 di implementazione. 100 minuti sono andati in `egm-review-loop`: 5 giri da 7-18 minuti, 2 revisori per giro, mai "converged" (servono due giri puliti di fila), chiuso al cap con 6 Major aperti. Trend dei problemi: R1 4B/14M, R2 3B/16M, R3 3B/8M, R4 1B/6M, R5 0B/6M. Dal secondo giro in poi i Major sono dettagli di implementazione (campi, test, elenco file) che TDD e revisione in consegna trovano comunque; parti del lavoro sono state rifatte lo stesso. Brainstorm e draft (27 min, domande interattive) hanno funzionato.
 
 ## Approcci valutati
 1. EGM per tutte le taglie, revisione limitata a un giro.
@@ -34,7 +34,7 @@ Su richiesta esplicita dello sviluppatore un medio può passare dal percorso EGM
 - EGM resta requisito obbligatorio di `check` (serve ai progetti); `egm-lite` non è più proposto.
 - Intestazione del piano, cartella dei piani, consegna e revisore della consegna (il piano resta Markdown libero).
 
-## Modelli per ruolo (decisione CTO, 2026-12-17)
+## Modelli per ruolo (decisione del 2026-12-17)
 
 Schema proposto: **orchestratore Opus con advisor Fable, sviluppatori Sonnet, esploratori Haiku, revisori come l'orchestratore**. Scelta **locale per progetto** (ogni sviluppatore, non committata: chi non ha Fable o paga a consumo sceglie diversamente).
 

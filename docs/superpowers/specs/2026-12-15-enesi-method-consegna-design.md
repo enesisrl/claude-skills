@@ -1,9 +1,9 @@
 # enesi-method fase 2b: consegna
 
 ## Intento
-Prima di consegnare (cioè prima del push, che resta allo sviluppatore) il lavoro deve passare da **verifica** e **revisione del codice**. La consegna è il punto in cui il metodo controlla la qualità del lavoro, qualunque metodo di implementazione lo sviluppatore abbia usato. Decide il CTO.
+Prima di consegnare (cioè prima del push, che resta allo sviluppatore) il lavoro deve passare da **verifica** e **revisione del codice**. La consegna è il punto in cui il metodo controlla la qualità del lavoro, qualunque metodo di implementazione lo sviluppatore abbia usato. Decisione di progetto.
 
-## Decisioni del CTO
+## Decisioni
 - Consegna = **prima del push**. Il command **si ferma** a fine controlli: il push lo fa lo sviluppatore.
 - **Nessun attestato** e nessun hook git: l'obbligo è il command `/enesi-method:consegna`; ci si fida dello sviluppatore.
 - Verifica eseguita da **uno script** con i comandi del profilo (fase 2a), esiti reali; revisione da un **revisore a contesto pulito**, che indica se serve anche un collega.
@@ -60,9 +60,9 @@ Il design 2a cita ancora attestato e hook git (righe su "2b consegna", "Lo scrip
 - Anti-goals: eseguire comandi di un profilo non approvato; modificare codice durante la consegna; scrivere sul tracker senza conferma; stampare segreti; riempire il contesto con l'output completo dei test o diff enormi; contare come propri i commit altrui.
 
 ## Approcci considerati
-Una sola strada sensata dopo le decisioni del CTO: command + modalità dello script per la parte deterministica + agente revisore per il giudizio. Scartati: hook di verifica al push, attestato committato.
+Una sola strada sensata dopo le decisioni: command + modalità dello script per la parte deterministica + agente revisore per il giudizio. Scartati: hook di verifica al push, attestato committato.
 
-## Decisioni mie (confermate dal CTO, con gli aggiornamenti sopra)
+## Decisioni mie (confermate, con gli aggiornamenti sopra)
 - Nomi `consegna` (command) e `revisore` (agente).
 - Commit da consegnare `HEAD --not --remotes` dopo `git fetch`, merge esclusi.
 - Timeout 540 s per controllo, ultime 40 righe di output, soglia per file di diff (es. 2000 righe: oltre, solo elenco con nota).

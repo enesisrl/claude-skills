@@ -14,7 +14,7 @@
 - PowerShell **5.1** (niente `??`, `?.`, ternario, `-AsHashtable`); `lib.ps1` e test **solo ASCII**; output dello script ASCII inglese; testi per Claude e documenti in italiano con accenti.
 - L'avviso `obsolete` **non blocca mai**: non entra nei `Problems`, il gate non restituisce 2 per lui.
 - Comando di rimozione come per EGM: `claude plugin uninstall <id> --scope <scope>`, preceduto da `cd "<projectPath>"; ` per gli scope non `user` con `projectPath`.
-- Master: si lavora sul branch **`release-1.5.0`** creato da `release-1.4.0`; versione **1.5.0** in `.claude-plugin/plugin.json` e `package.json`. Nessun push, nessun merge su `main` (li fa il CTO).
+- Master: si lavora sul branch **`release-1.5.0`** creato da `release-1.4.0`; versione **1.5.0** in `.claude-plugin/plugin.json` e `package.json`. Nessun push, nessun merge su `main` (a parte).
 - `claude-skills`: branch `laravel-method-plugin-draft`, nessun push.
 - Le copie di `systematic-debugging` e `verification-before-completion` già presenti in `~/.claude/skills/` non si toccano; `agent-browser` resta nella lista delle copie legacy da ripulire.
 - Prove nel browser: Claude in Chrome o Playwright, finestra sempre visibile; mai agent-browser.

@@ -1,9 +1,9 @@
 # enesi-method fase 2c: progetta e tdd
 
 ## Intento
-Prima di scrivere codice, ogni lavoro (domanda, modifica, funzionalità, progetto intero) passa da una discussione con EGM (Elephant Goldfish Model) e produce un **piano approvato** da revisori a contesto pulito. Poi lo sviluppatore implementa come preferisce: il metodo consiglia spec-driven e poi test-driven, e offre la skill `tdd` dove i test si possono eseguire. Alla consegna (2b) il revisore confronta il codice con il piano. Decide il CTO.
+Prima di scrivere codice, ogni lavoro (domanda, modifica, funzionalità, progetto intero) passa da una discussione con EGM (Elephant Goldfish Model) e produce un **piano approvato** da revisori a contesto pulito. Poi lo sviluppatore implementa come preferisce: il metodo consiglia spec-driven e poi test-driven, e offre la skill `tdd` dove i test si possono eseguire. Alla consegna (2b) il revisore confronta il codice con il piano. Decisione di progetto.
 
-## Decisioni del CTO
+## Decisioni
 - `progetta` garantisce all'azienda quattro cose:
   1. **nessun codice senza piano approvato**: revisione a contesto pulito in loop finché il piano non è approvabile;
   2. **percorso secondo la taglia** del lavoro;
