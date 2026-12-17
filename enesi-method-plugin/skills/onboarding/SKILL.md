@@ -63,7 +63,7 @@ Dopo `-Mode Profile` controlla che `Profile written:` mostri `<root>/.enesi/prog
 ### 1. Sito nuovo o esistente
 
 Lancia `-Mode Detect`. Se `HasProfile` è `true`, il progetto è già onboardato (tipico di un clone di un collega, o di un profilo cambiato da un collega). Proponi tre strade:
-- **configura questa macchina e riconferma il profilo** (di solito la giusta su un clone): controlla PHP e `locale.json` (passo 2), il plugin Master (passo 3), le dipendenze, il database e la voce `laravel-boost` di `.mcp.json` (passo 5: "Dipendenze", "Sempre" e "Database"), l'accesso al `tracker` già presente nel profilo, se c'è (verifica del passo 7, credenziali Deck comprese, senza modificare il profilo; se fallisce, spiega cosa manca), poi mostra `.enesi/progetto.json` così com'è e, solo dopo un sì esplicito, passalo **invariato** a `-Mode Profile` (passo 6): lo script lo rivalida e registra l'approvazione per questo sviluppatore. Non ricostruirlo dai candidati: perderesti le modifiche del team. Niente pulizia di `private/` (passo 5) su questa strada. Se manca `.enesi/.htaccess` dove il passo 6 lo prevede (`master-laravel` con `root_app` = `private`, `master-legacy`), proponilo (passo 6, "Cartella dei piani e `.enesi/.htaccess`"): è un file nuovo da committare, il profilo resta invariato. Poi riepilogo (passo 9);
+- **configura questa macchina e riconferma il profilo** (di solito la giusta su un clone): controlla PHP e `locale.json` (passo 2), il plugin Master (passo 3), le dipendenze, il database e la voce `laravel-boost` di `.mcp.json` (passo 5: "Dipendenze", "Sempre" e "Database"), l'accesso al `tracker` già presente nel profilo, se c'è (verifica del passo 7, credenziali Deck comprese, senza modificare il profilo; se fallisce, spiega cosa manca), poi mostra `.enesi/progetto.json` così com'è e, solo dopo un sì esplicito, passalo **invariato** a `-Mode Profile` (passo 6): lo script lo rivalida e registra l'approvazione per questo sviluppatore. Non ricostruirlo dai candidati: perderesti le modifiche del team. Niente pulizia di `private/` (passo 5) su questa strada. Se manca `.enesi/.htaccess` dove il passo 6 lo prevede (`master-laravel` con `root_app` = `private`, `master-legacy`), proponilo (passo 6, "Cartella dei piani e `.enesi/.htaccess`"): è un file nuovo da committare, il profilo resta invariato. Poi i modelli per ruolo (passo 8, scelta locale) e il riepilogo (passo 10);
 - **rifai l'onboarding**: tutti i passi, partendo dal profilo esistente: i suoi comandi e il suo `tracker` sono i valori proposti (non i candidati di Detect); mostra le differenze con i candidati e fai decidere voce per voce, così le modifiche del team non si perdono in silenzio. Il nuovo profilo sostituirà il vecchio;
 - **lascia stare**: fermati.
 
@@ -224,14 +224,18 @@ Dagli stati realmente letti lo sviluppatore sceglie `start` (lavorazione) e `del
 
 `type` è `jira`, `trello`, `github` o `deck`; `board`, `url` e `states` sono opzionali; altre chiavi sono rifiutate. Qui si collega e basta: commento e cambio di stato `delivered` li fa `/enesi-method:consegna`, con conferma.
 
-### 8. Claude Code Setup
+### 8. Modelli per ruolo
+
+Proponi la configurazione dei modelli per ruolo seguendo `${CLAUDE_PLUGIN_ROOT}/commands/modelli.md`. È una scelta locale dello sviluppatore: può saltarla e farla più tardi con `/enesi-method:modelli`.
+
+### 9. Claude Code Setup
 
 Esegui `/claude-code-setup:claude-automation-recommender` sul progetto e riporta le automazioni proposte. Applicarle è una scelta dello sviluppatore, una per una, con conferma.
 
-### 9. Riepilogo
+### 10. Riepilogo
 
 Elenca:
-- cosa è stato fatto (tipo di sito, `CLAUDE.md` con le aggiunte, compresa la riga `EGM artifact directory: .enesi/tmp/egm`, Boost, profilo, tracker, `locale.json`);
+- cosa è stato fatto (tipo di sito, `CLAUDE.md` con le aggiunte, compresa la riga `EGM artifact directory: .enesi/tmp/egm`, Boost, profilo, tracker, `locale.json`, modelli impostati o saltati);
 - cosa resta (es. Boost saltato e perché, plugin Master da installare, `master-upgrade` consigliato, automazioni non applicate); sui Master ricorda che `laravel-boost` funziona solo con il DB del progetto acceso (se è `failed`: avvia il DB, poi `/mcp`);
-- i file da committare: `.enesi/progetto.json`, `.enesi/.htaccess` (se creato), `CLAUDE.md`, `.gitignore`, `private/composer.json` e `composer.lock`, `private/config/boost.php`, `.claude/skills/` di Boost. Non `.mcp.json` se contiene percorsi della macchina, mai `locale.json`;
+- i file da committare: `.enesi/progetto.json`, `.enesi/.htaccess` (se creato), `CLAUDE.md`, `.gitignore`, `private/composer.json` e `composer.lock`, `private/config/boost.php`, `.claude/skills/` di Boost. Non `.mcp.json` se contiene percorsi della macchina, mai `locale.json`, mai `.claude/settings.local.json` né `.claude/agents/Explore.md` dei modelli (restano locali);
 - i file da committare (rimozioni): quelli tolti dalla pulizia di `private/` del passo 5.
