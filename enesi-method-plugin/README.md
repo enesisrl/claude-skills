@@ -1,6 +1,6 @@
 # enesi-method — Claude Code Plugin
 
-Metodo di lavoro Enesi, versione 0.7.0. I comandi, nell'ordine in cui si usano:
+Metodo di lavoro Enesi, versione 0.7.1. I comandi, nell'ordine in cui si usano:
 
 1. **`/enesi-method:check`**, una volta per macchina: uno script PowerShell controlla i requisiti e Claude Code, non il modello, blocca le skill, i command e i subagenti `enesi-method:*` finché la macchina non è a norma;
 2. **`/enesi-method:onboarding`**, una volta per progetto: rileva il tipo di sito, prepara il contesto per Claude e registra il profilo con i comandi di verifica;

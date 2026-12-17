@@ -243,7 +243,7 @@ Sui Master dove la root del repository è la web root, `graphify-out/` sta nella
 
 ### 10. Claude Code Setup
 
-Esegui `/claude-code-setup:claude-automation-recommender` sul progetto. Mostra le proposte in un messaggio a parte, mai fuse col riepilogo. Poi chiedi con AskUserQuestion (multiSelect) quali applicare, con l'opzione "nessuna, le valuto dopo". Applica le scelte una alla volta, ciascuna con conferma, seguendo le convenzioni del progetto. Gli hook in `.claude/settings.json` del progetto non devono contenere percorsi assoluti della macchina: quelli che li richiedono vanno in `.claude/settings.local.json`.
+Esegui `/claude-code-setup:claude-automation-recommender` sul progetto. Mostra le proposte in un messaggio a parte, mai fuse col riepilogo. Poi chiedi con AskUserQuestion (multiSelect) quali applicare, con l'opzione "nessuna, le valuto dopo". Applica le scelte una alla volta, ciascuna con conferma, seguendo le convenzioni del progetto. Gli hook in `.claude/settings.json` del progetto si committano e girano su ogni macchina del team, Mac e Windows: niente percorsi assoluti della macchina e niente strumenti che su Windows di solito mancano (`jq`, `sh`, comandi Unix). Su Windows Claude Code esegue gli hook con Git Bash se c'è, quindi un hook portabile è un comando semplice (per esempio `php vendor/bin/pint` con il percorso relativo) oppure uno script PHP o Node del progetto. Se non si può fare portabile, mettilo in `.claude/settings.local.json` di chi lo vuole e dillo.
 
 ### 11. Riepilogo
 
