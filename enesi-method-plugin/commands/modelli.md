@@ -37,11 +37,11 @@ model: <scelta>
 ---
 ```
 
-Se `Explore.md` esiste e la sua `description` è diversa da questa (non l'ha scritto questo command), chiedi prima di sovrascriverlo. Con "integrato" non scriverlo; se esiste ed è di questo command, proponi di cancellarlo.
+Prima di scrivere `Explore.md` lancia `git ls-files --error-unmatch .claude/agents/Explore.md`: se il file è tracciato da git, non sovrascriverlo, di' che è del team e fermati per questo ruolo. Se esiste e la sua `description` è diversa da questa (non l'ha scritto questo command), chiedi prima di sovrascriverlo. Con "integrato" non scriverlo; se esiste ed è di questo command, proponi di cancellarlo.
 
 ## 4. Esclusione da git
 
-Per ciascuno dei due file lancia `git check-ignore -q <percorso>`. Se non è ignorato, proponi di aggiungerlo a `.git/info/exclude` (locale: non tocca il `.gitignore` del team). Se la scrittura in `.git/` non è permessa, mostra la riga da aggiungere a mano. Se il progetto non è un repository git, salta.
+Per ciascuno dei due file lancia `git check-ignore -q <percorso>`. Se non è ignorato, proponi di aggiungerlo al file di esclusione locale, il cui percorso dà `git rev-parse --git-path info/exclude` (vale anche nei worktree e nei submodule; locale: non tocca il `.gitignore` del team). Se la scrittura in `.git/` non è permessa, mostra la riga da aggiungere a mano. Se il progetto non è un repository git, salta.
 
 ## 5. Avvertenze
 

@@ -43,6 +43,16 @@ Test-Case 'design: links are reported and never followed' {
     Assert-Equal 'docs,.enesi/tmp/egm' ((@($s.Links) | Sort-Object -Descending) -join ',') 'links'
     Assert-Equal 0 @($s.Plans).Count 'plans not read'; Assert-Equal 0 @($s.EgmFiles).Count 'egm not read'
 }
+Test-Case 'Get-DesignState: symlinked piano_bozza.md is reported in Links' {
+    $out = Join-Path ([IO.Path]::GetTempPath()) ('ds-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force -Path $out | Out-Null
+    Set-Content (Join-Path $out 'x.md') 'x'
+    $d = New-Site @{ 'index.php' = 'x' }; New-Item -ItemType Directory -Force -Path (Join-Path $d '.enesi/tmp/egm') | Out-Null
+    $ok = Get-DsLink (Join-Path $d '.enesi/tmp/egm/piano_bozza.md') (Join-Path $out 'x.md')
+    $s = $null; if ($ok) { $s = Get-DesignState $d (New-Home) }
+    Remove-Item -Recurse -Force $d, $out
+    if (-not $ok) { Write-Host 'SKIP draft link: cannot create symbolic links'; return }
+    Assert-True (@($s.Links) -ccontains '.enesi/tmp/egm/piano_bozza.md') 'draft link'
+}
 Test-Case 'check.ps1 Design: JSON on stdout, exit 0, non-ASCII names kept' {
     $d = New-Site @{ 'index.php' = 'x' }; $h = New-Home
     $n = 'docs/piani/2026-12-16-modifica ' + [char]0xE8 + '.md'

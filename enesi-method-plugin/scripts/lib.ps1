@@ -786,7 +786,7 @@ function Get-DesignState([string]$root, [string]$claudeHome) {
     if ($pw.Count -gt 0 -or @(Test-EnesiProfile $prof).Count -gt 0) { $prof = $null }
     $pvalid = ($null -ne $prof)
     $pdir = Get-PlansDir $prof
-    $rel = @('.enesi', '.enesi/tmp', '.enesi/tmp/.gitignore', '.enesi/tmp/egm') + @(Get-PathPrefixes $pdir)
+    $rel = @('.enesi', '.enesi/tmp', '.enesi/tmp/.gitignore', '.enesi/tmp/egm', '.enesi/tmp/egm/piano_bozza.md') + @(Get-PathPrefixes $pdir)
     $links = [string[]]@($rel | Select-Object -Unique | Where-Object { Test-IsLink (Join-Path $root $_) })
     $safe = { param([string]$r) $x = ''; foreach ($part in ($r -split '/')) { if ($x) { $x += '/' }; $x += $part; if ($links -ccontains $x) { return $false } }; $true }
     $file = { param([string]$r) $p = Join-Path $root $r; (& $safe $r) -and (Test-Path -LiteralPath $p -PathType Leaf) -and -not (Test-IsLink $p) }
