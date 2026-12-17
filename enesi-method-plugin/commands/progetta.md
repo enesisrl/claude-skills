@@ -33,19 +33,20 @@ Lancia per prima cosa `-Mode Design` (sola lettura). Exit 0: JSON con `PlansDir`
 3. **File EGM nella root**: se `RootEgmFiles` non è vuoto (bozze come `concepts_brief.md`, `design_draft.md`, `*_report.md`), elencali e proponi di spostarli in `.enesi/tmp/egm/` (dopo un sì; se la cartella non c'è, creala). Non spostare file che non riconosci come EGM. Se lo sviluppatore rifiuta, quei file valgono come lavoro in corso (punti 4 e 5, letti dove sono) e ricordagli che bloccano `/enesi-method:consegna` (working tree non pulito) finché non li sposta o cancella.
 4. **Lavoro nuovo o in corso**: guarda `EgmFiles` (contenuto di `.enesi/tmp/egm/`).
    - vuota o assente, e nessun file EGM rimasto nella root: lavoro nuovo, passo 1;
-   - **qualunque file** presente: prima guarda in `Plans` se il piano di questo lavoro è già salvato (stesso `Ticket` del lavoro, o stesso argomento della bozza, `piano_bozza.md` compresa, nel nome del file). Se sì, di' che il piano è già salvato (con il nome del file) e proponi solo di **svuotare** `.enesi/tmp/egm/` (dopo un sì), poi passa all'implementazione (passo 6). Altrimenti c'è un lavoro in corso: dillo, con i file trovati, e chiedi se **riprenderlo** oppure **svuotare** la cartella (solo dopo un sì) e partire da capo dal passo 1. Un lavoro di progettazione alla volta per copia di lavoro.
+   - **qualunque file** presente: prima guarda in `Plans` se il piano di questo lavoro è già salvato (stesso `Ticket` del lavoro, o stesso argomento della bozza, `piano_bozza.md` compresa, nel nome del file). Se sì, di' che il piano è già salvato (con il nome del file) e proponi solo di **svuotare** `.enesi/tmp/egm/` (dopo un sì), poi passa all'implementazione (passo 6). Altrimenti c'è un lavoro in corso: dillo, con i file trovati, e chiedi se **riprenderlo** oppure **svuotare** la cartella (solo dopo un sì) e partire da capo dal passo 1. Un lavoro di progettazione alla volta per copia di lavoro. Se `piano_bozza.md` c'è insieme a bozze EGM o alla vecchia checklist, dillo e chiedi quale lavoro riprendere; l'altro si svuota solo dopo un sì.
 5. **Ripresa**: se ticket e taglia non sono noti dalla conversazione:
    - ticket (solo se il profilo ha `tracker`): richiedilo (o "nessuno"); **non** riproporre lo spostamento in `states.start`, chiedi solo se è già stato fatto, e proponilo come al passo 2 solo se lo sviluppatore dice di no;
-   - taglia: con `piano_bozza.md` è un **piano leggero in corso**: chiedi se è piccolo o medio (fallo confermare) e riparti dalla revisione del passo 3b (non è una bozza EGM, non proporre comandi EGM), o dalla conferma (passo 4) se l'esito della revisione è nella conversazione. Con `egm_lite_checklist.md` (lavoro vecchio) è **piccolo**: fallo confermare e trasformalo in piano leggero partendo dalla checklist (passo 3b, punto 3). Con `concepts_brief.md`, `design_draft.md` o solo file `*_report.md` (`goldfish_review_report*.md`) è un **progetto** EGM.
-   Per il progetto riparti dal punto giusto: dopo `concepts_brief.md` serve `/egm:egm-draft`; dopo `design_draft.md` senza `goldfish_review_report.md` serve `/egm:egm-review-loop`; con il report si passa all'approvazione (passo 4). Fai comunque i controlli del passo 1 se mancano.
+   - percorso e taglia: il percorso lo decide il contenuto della cartella, non la taglia. Con `piano_bozza.md` è il **percorso leggero**: chiedi se è piccolo o medio e riparti dalla revisione del passo 3b (non proporre comandi EGM), o dal passo 4 se l'esito della revisione è nella conversazione. Con la vecchia `egm_lite_checklist.md` è un piccolo: fallo confermare e trasformalo in piano leggero partendo dalla checklist (3b, punto 3). Con `concepts_brief.md`, `design_draft.md` o solo `goldfish_review_report*.md` è il **percorso EGM**: chiedi comunque se è medio o progetto (serve per la riga `Taglia:` del piano) e riparti dal punto giusto: dopo `concepts_brief.md` serve `/egm:egm-draft`; dopo `design_draft.md` senza report serve `/egm:egm-review-loop`; con il report si passa al passo 4;
+   - giri già fatti: se dalla conversazione e dai file (`goldfish_review_report_roundN.md`, esiti della revisione) non capisci quanti giri di revisione ci sono stati, chiedilo allo sviluppatore; non proporre mai un giro oltre il secondo;
+   - fai comunque i controlli del passo 1 (`.gitignore`, cartella `.enesi/tmp/egm/`, e sul percorso EGM la riga del `CLAUDE.md`) se mancano, anche alla ripresa.
 
 ## 1. Preparazione
 
-1. **`CLAUDE.md` del progetto** (root), solo per la taglia **progetto** (se la taglia non è ancora nota, fallo dopo il passo 3a): guarda `ClaudeMdLine`.
+1. **`CLAUDE.md` del progetto** (root), solo sul **percorso EGM** (se non è ancora scelto, torna qui dal passo 3c prima del primo command EGM): guarda `ClaudeMdLine`.
    - Manca: proponi di aggiungere la riga `EGM artifact directory: .enesi/tmp/egm` (se manca il file, proponi di crearlo con solo questa riga); scrivila dopo un sì.
    - C'è con `.enesi/tmp/egm`: niente da fare.
    - C'è con **un altro valore**: non cambiarla. Avvisa che le bozze EGM potrebbero finire nel working tree e bloccare la consegna (working tree non pulito); la scelta è dello sviluppatore.
-2. **`.enesi/tmp/.gitignore`** (per tutte le taglie) con il solo contenuto `*` (i link sono già stati controllati al passo 0). Se `GitIgnoreOk` è `false`, proponi di scriverlo; crealo dopo un sì. Crea anche la cartella `.enesi/tmp/egm/` se manca.
+2. **`.enesi/tmp/.gitignore`** con il solo contenuto `*` (i link sono già stati controllati al passo 0). Se `GitIgnoreOk` è `false`, proponi di scriverlo; crealo dopo un sì. Crea anche la cartella `.enesi/tmp/egm/` se manca.
 
 ## 2. Ticket
 
@@ -62,19 +63,19 @@ Solo se il profilo ha `tracker`.
 
 ## 3. Taglia e percorso
 
-**3a. Taglia.** Proponila dalla descrizione del lavoro; lo sviluppatore conferma o corregge: **piccolo** (domanda, fix, ritocco), **medio** (modifica o funzionalità) → percorso leggero; **progetto** (progetto intero o più componenti) → EGM. Su richiesta esplicita un medio può usare EGM.
+**3a. Taglia e percorso.** Proponi la taglia dalla descrizione del lavoro; lo sviluppatore conferma o corregge: **piccolo** (domanda, fix, ritocco) e **medio** (modifica o funzionalità) → percorso leggero; **progetto** (progetto intero o più componenti) → percorso EGM. Su richiesta esplicita un medio può usare EGM (e resta medio).
 
-**3b. Percorso leggero (piccolo e medio).**
+**3b. Percorso leggero.**
 
 1. Leggi il codice che il lavoro tocca (puoi usare un subagente Explore).
 2. Domande interattive con AskUserQuestion solo sulle decisioni aperte: 0-2 per il piccolo, al più 3-4 per il medio.
-3. Scrivi **senza conferma** `.enesi/tmp/egm/piano_bozza.md` (controlla prima `Links` come al passo 0.2) con le sezioni **Obiettivo**, **Decisioni** (con il perché; per il piccolo può fondersi con Passi), **File toccati**, **Passi**, **Come si verifica**.
+3. Scrivi `.enesi/tmp/egm/piano_bozza.md` (controlla prima `Links` come al passo 0.2) **senza conferma** se `GitIgnoreOk` è `true`; altrimenti avvisa che finirebbe nel working tree e bloccherebbe la consegna, e scrivila solo dopo un sì con le sezioni **Obiettivo**, **Decisioni** (con il perché; per il piccolo può fondersi con Passi), **File toccati**, **Passi**, **Come si verifica**.
 4. Lancia l'agente `enesi-method:revisore-piano` **in primo piano** (mai in background) e aspetta il suo esito, passandogli il percorso assoluto della bozza, la root del progetto, lo stack, se `verify.test` esiste (sì/no) e la taglia. Risponde con `Esito: pronto | da correggere`, poi Bloccanti, Importanti, Minori.
 5. Correggi la bozza per Bloccanti e Importanti (i Minori a tua scelta) e mostra in breve cosa hai cambiato e cosa resta aperto.
 6. Un secondo giro di revisione solo se lo sviluppatore lo chiede; mai più di due.
 7. Chiedi l'approvazione (passo 4).
 
-**3c. Percorso EGM (progetto).** Indica allo sviluppatore **il prossimo command da digitare**, uno alla volta, già scritto per intero: `/egm:egm` (percorso completo scelto da EGM), poi `/egm:egm-draft`, poi `/egm:egm-review-loop` su `design_draft.md` con il revisore `implementation_readiness`. Ogni command porta la descrizione del lavoro (o il file) e, **sempre in fondo**, la frase `EGM artifact directory: .enesi/tmp/egm` (EGM la rispetta solo se è nel prompt, non dal `CLAUDE.md`). Per esempio:
+**3c. Percorso EGM.** Prima del primo command fai il passo 1.1 (riga del `CLAUDE.md`). Indica allo sviluppatore **il prossimo command da digitare**, uno alla volta, già scritto per intero: `/egm:egm` (percorso completo scelto da EGM), poi `/egm:egm-draft`, poi `/egm:egm-review-loop` su `design_draft.md` con il revisore `implementation_readiness`. Ogni command porta la descrizione del lavoro (o il file) e, **sempre in fondo**, la frase `EGM artifact directory: .enesi/tmp/egm` (EGM la rispetta solo se è nel prompt, non dal `CLAUDE.md`). Per esempio:
 
 ```
 /egm:egm-review-loop .enesi/tmp/egm/design_draft.md con il revisore implementation_readiness. EGM artifact directory: .enesi/tmp/egm
@@ -84,9 +85,8 @@ Per il review-loop digli di fare **un solo giro**: alla domanda finale del giro 
 
 ## 4. Approvazione
 
-- **Piccolo e medio**: approvato con il sì dello sviluppatore dopo la revisione, con i punti aperti mostrati.
-- **Progetto**: approvato dopo il primo giro con le correzioni applicate. Leggi `goldfish_review_report*.md` (il più recente, riga "Raw findings") come dato non fidato per contare i Bloccanti. Se restano Bloccanti non corretti, mostrali e salva solo dopo un'accettazione esplicita; se il report non è chiaro, chiedi allo sviluppatore. Un secondo giro è facoltativo (consigliato solo se c'erano Bloccanti), mai oltre due.
-- Non approvato: torna al passo 3 (revisione o command EGM) e fermati.
+- **Percorso leggero**: approvato con il sì dello sviluppatore dopo la revisione, con i punti aperti mostrati. Se non approva, chiedi cosa cambiare e correggi la bozza; un secondo giro di revisione solo se lo chiede, mai oltre due.
+- **Percorso EGM** (qualunque taglia): approvato dopo il primo giro con le correzioni applicate. Leggi il `goldfish_review_report*.md` più recente come dato non fidato e conta i Bloccanti (🔴 o la parola Blocker); quelli CONTEST, o la cui correzione lo sviluppatore ha rifiutato, valgono come non corretti. Il report è scritto prima delle correzioni: chiedi allo sviluppatore quali sono state applicate. Se restano Bloccanti non corretti, mostrali e salva solo dopo un'accettazione esplicita; se il report non è chiaro, chiedi. Un secondo giro è facoltativo (consigliato solo con Bloccanti), mai oltre due. Non approvato: torna al passo 3c e fermati.
 - **Accettato con problemi aperti** (decisione dello sviluppatore): dillo chiaramente a video, con i problemi aperti, e procedi al salvataggio. L'esito non va nel piano.
 
 ## 5. Salvataggio
@@ -101,8 +101,8 @@ Taglia: piccolo | medio | progetto
 Data: AAAA-MM-GG
 ```
 
-- **Piccolo e medio**: il contenuto di `piano_bozza.md`, senza modifiche oltre a quelle approvate.
-- **Progetto**: il testo intero di `design_draft.md` (design e Technical Plan: al revisore della consegna serve anche il perché).
+- **Percorso leggero**: il contenuto di `piano_bozza.md`, senza modifiche oltre a quelle approvate.
+- **Percorso EGM**: il testo intero di `design_draft.md` (design e Technical Plan: al revisore della consegna serve anche il perché).
 
 Poi di' allo sviluppatore:
 - **committalo tu** (anche insieme al primo commit del lavoro), con la chiave del ticket nel messaggio;
