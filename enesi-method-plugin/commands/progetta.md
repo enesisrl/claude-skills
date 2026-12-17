@@ -1,7 +1,7 @@
 ---
 description: Progettazione prima del codice: ticket collegato, taglia del lavoro, piano leggero con un revisore per piccolo e medio, EGM per i progetti, salvato nella cartella dei piani del profilo (plans_dir, default docs/piani/). Non scrive codice e non committa.
 argument-hint: [descrizione del lavoro]
-allowed-tools: Agent, Bash(pwsh -NoProfile -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Design *), PowerShell(& "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Design), mcp__claude_ai_Trello__trelloReadBoard, mcp__claude_ai_Trello__trelloReadCard, mcp__claude_ai_Trello__trelloReadList
+allowed-tools: Agent, Edit(.enesi/tmp/egm/**), Bash(pwsh -NoProfile -File "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Design *), PowerShell(& "${CLAUDE_PLUGIN_ROOT}/scripts/check.ps1" -Mode Design), mcp__claude_ai_Trello__trelloReadBoard, mcp__claude_ai_Trello__trelloReadCard, mcp__claude_ai_Trello__trelloReadList
 ---
 
 # Progettazione
@@ -67,7 +67,7 @@ Solo se il profilo ha `tracker`.
 
 **3b. Percorso leggero.**
 
-1. Leggi il codice che il lavoro tocca (puoi usare un subagente Explore).
+1. Leggi il codice che il lavoro tocca con Read, Grep e Glob (non chiedono permessi; evita comandi di shell per leggere).
 2. Domande interattive con AskUserQuestion solo sulle decisioni aperte: 0-2 per il piccolo, al più 3-4 per il medio.
 3. Scrivi `.enesi/tmp/egm/piano_bozza.md` (controlla prima `Links` come al passo 0.2) **senza conferma** se `GitIgnoreOk` è `true`; altrimenti avvisa che finirebbe nel working tree e bloccherebbe la consegna, e scrivila solo dopo un sì con le sezioni **Obiettivo**, **Decisioni** (con il perché; per il piccolo può fondersi con Passi), **File toccati**, **Passi**, **Come si verifica**.
 4. Lancia l'agente `enesi-method:revisore-piano` **in primo piano** (mai in background) e aspetta il suo esito, passandogli il percorso assoluto della bozza, la root del progetto, lo stack, se `verify.test` esiste (sì/no) e la taglia. Risponde con `Esito: pronto | da correggere`, poi Bloccanti, Importanti, Minori.
