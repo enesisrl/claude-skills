@@ -526,3 +526,10 @@ Copie in scratchpad (un progetto Master reale senza `vendor`, `node_modules`, `.
 - **Windows** (VM, PS 5.1, Claude Code dell'utente "Enesi srl", `--plugin-dir` copia del branch, `--permission-mode default`, sonnet): suite Passed 221 Failed 0 (il test del link sulla bozza non gira senza permesso di creare symlink); `/enesi-method:progetta` piccolo: 9 turni, 0 permission denials, 1 `revisore-piano` in primo piano, bozza scritta in `.enesi/tmp/egm/` (la regola `Edit(.enesi/tmp/egm/**)` vale anche lì).
 - **Non provato**: sessione interattiva.
 - Suite: Passed 222, Failed 0.
+
+## 0.7.0: Graphify nell'onboarding (Mac, 2026-12-17)
+
+Copia di un progetto Master reale (senza `vendor`, `node_modules`, `.git`; repository git nuovo e pulito), `claude -p ... --plugin-dir <branch>`.
+- Solo il passo 9 dell'onboarding: 8 turni, 0 permission denials. `graphify update .` in pochi secondi (2243 nodi, AST, nessun costo); sezione `## graphify` nel `CLAUDE.md`; i tre hook `hook-guard` spostati in `.claude/settings.local.json` (con il percorso assoluto dell'eseguibile) e `settings.json` creato da graphify cancellato; git hook installati; `.gitattributes` creato da `graphify hook install` cancellato. `git status --short`: solo `.gitignore` e `CLAUDE.md`.
+- `/enesi-method:progetta` medio con il grafo e gli hook di graphify, `--permission-mode default`: prima prova 22 turni con il `cd "${CLAUDE_PROJECT_DIR:-$PWD}"` di Claude negato (la regola pre-approvata non vale con le variabili) e letture via shell negate; dopo la correzione del testo (percorso per intero, `graphify query/explain/path` pre-approvati su Mac) 18 turni, negati solo due `ls` riscritti da RTK in `rtk ls`. Gli hook di graphify aggiungono solo contesto (suggeriscono `graphify query`), non bloccano.
+- Suite: Passed 222, Failed 0.
