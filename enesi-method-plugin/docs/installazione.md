@@ -126,6 +126,10 @@ Il primo comando installa il server MCP, il secondo la CLI `markitdown`, il terz
 
 **Sicurezza**: usalo solo così (STDIO). Non avviare mai `markitdown-mcp --http` o `--sse`: non ha autenticazione e legge qualsiasi file a cui hai accesso.
 
+### Modelli per ruolo (facoltativo)
+
+Dopo l'onboarding puoi scegliere i modelli di Claude per ruolo con `/enesi-method:modelli` (sessione principale, advisor, sviluppatori, esploratori). Le scelte restano solo sul tuo computer, per quel progetto, e valgono dalla prossima sessione. Per l'advisor la proposta è **Fable**, che richiede l'accesso e, su alcuni piani, un consenso una tantum: digita `/model fable` e conferma. Se non hai accesso a Fable, scegli "nessuno" per l'advisor: non è un errore.
+
 ## 5. Aggiornare
 
 ```

@@ -1,11 +1,12 @@
 # enesi-method — Claude Code Plugin
 
-Metodo di lavoro Enesi, versione 0.5.3:
+Metodo di lavoro Enesi, versione 0.6.0:
 
 - fase 1, **verifica dei requisiti dello sviluppatore**: un controllo deterministico (script PowerShell) dice se la macchina è a norma e Claude Code, non il modello, blocca le skill, i command e i subagenti `enesi-method:*` finché non lo è;
 - fase 2a, **onboarding del progetto** (`/enesi-method:onboarding`): rileva il tipo di sito, prepara il contesto per Claude e registra il profilo con i comandi di verifica;
 - fase 2b, **consegna** (`/enesi-method:consegna`): verifica, revisione e ticket prima del push;
-- fase 2c, **progettazione e TDD** (`/enesi-method:progetta`, skill `enesi-method:tdd`): piano approvato con EGM prima del codice, poi implementazione libera con l'offerta del TDD.
+- fase 2c, **progettazione e TDD** (`/enesi-method:progetta`, skill `enesi-method:tdd`): piano approvato prima del codice (leggero per piccolo e medio, EGM per i progetti), poi implementazione libera con l'offerta del TDD;
+- **modelli per ruolo** (`/enesi-method:modelli`): orchestratore, advisor, sviluppatori ed esploratori impostati in locale, proposti dall'onboarding.
 
 **Documentazione**: [installazione su Mac e Windows](docs/installazione.md) · [guida al metodo](docs/guida.md). Questo README è il riferimento tecnico.
 
@@ -70,8 +71,9 @@ Cosa fa, chiedendo conferma prima di ogni installazione o modifica:
    - **Pulizia di `private/`** (Master, solo onboarding completo): quando Boost funziona dalla root propone, voce per voce, di togliere i vecchi file Boost rimasti in `private/`: `CLAUDE.md`/`AGENTS.md` solo se contengono soltanto il blocco `<laravel-boost-guidelines>` (altrimenti toglie solo il blocco e propone di portare il resto nel `CLAUDE.md` della root), la sola voce `laravel-boost` di `private/.mcp.json`, le skill duplicate in `private/.claude/skills/`, gli stessi blocchi negli altri file per agenti. Non tocca `boost.json`, `config/boost.php`, `.ai/`, le impostazioni, gli agenti e i command.
 6. **Profilo** `.enesi/progetto.json`, scritto dallo script (`-Mode Profile`) dopo la conferma, con la cartella dei piani (`plans_dir`) adatta al sito; dove la root è la web root propone anche `.enesi/.htaccess` (vedi "Profilo di progetto").
 7. **Strumento di tracciamento** (facoltativo): vedi sotto.
-8. **Claude Code Setup**: lancia `/claude-code-setup:claude-automation-recommender` e riporta le proposte; applicarle è una scelta dello sviluppatore.
-9. **Riepilogo**: cosa è stato fatto, cosa resta (sui Master: `laravel-boost` richiede il DB acceso), file da committare, comprese le rimozioni in `private/`.
+8. **Modelli per ruolo** (scelta locale, si può saltare): propone `/enesi-method:modelli` (vedi "Modelli per ruolo").
+9. **Claude Code Setup**: lancia `/claude-code-setup:claude-automation-recommender` e riporta le proposte; applicarle è una scelta dello sviluppatore.
+10. **Riepilogo**: cosa è stato fatto, cosa resta (sui Master: `laravel-boost` richiede il DB acceso), file da committare, comprese le rimozioni in `private/`.
 
 ### File creati
 
@@ -132,21 +134,22 @@ Facoltativo, chiesto durante l'onboarding (dopo il profilo). Supportati **Jira**
 /enesi-method:progetta [descrizione del lavoro]
 ```
 
-Prima di scrivere codice, ogni lavoro (domanda, modifica, funzionalità, progetto intero) passa da una discussione con **EGM** e produce un **piano approvato** da revisori a contesto pulito. `progetta` non rifà la discussione né la revisione: fa da regia sopra i workflow EGM e ne usa gli esiti. Le skill EGM non si possono avviare dal modello (`disable-model-invocation`): `progetta` dice quale command digitare e quando, lo sviluppatore lo lancia e poi rilancia `/enesi-method:progetta`. Il command è **senza stato**: a ogni avvio guarda `.enesi/tmp/egm/` e riparte dal passo giusto (anche solo per salvare il piano).
+Prima di scrivere codice, ogni lavoro passa da un **piano approvato** nella cartella dei piani. Il percorso dipende dalla taglia: **piccolo e medio** = piano leggero scritto da Claude e rivisto da un revisore a contesto pulito (un giro); **progetto** = workflow EGM con **un** giro di revisione. Perché: un review-loop EGM fino a "converged" costava circa 100 minuti su un progetto reale, senza evitare rifacimenti. Le skill EGM non si possono avviare dal modello (`disable-model-invocation`): sul percorso progetto `progetta` dice quale command digitare e quando, lo sviluppatore lo lancia e poi rilancia `/enesi-method:progetta`. Il command è **senza stato**: a ogni avvio guarda `.enesi/tmp/egm/` e riparte dal passo giusto (anche solo per salvare il piano).
 
-1. **Preparazione** (con conferma; prima di tutto rifiuta se `.enesi`, `.enesi/tmp`, il suo `.gitignore` o `.enesi/tmp/egm` sono link; i file EGM rimasti nella root vengono proposti per lo spostamento in `.enesi/tmp/egm/`; alla ripresa di un lavoro chiede di nuovo ticket e taglia se non li conosce, senza riproporre lo spostamento del ticket): riga `EGM artifact directory: .enesi/tmp/egm` nel `CLAUDE.md` se manca (una riga con un altro valore non la cambia: avvisa che le bozze potrebbero finire nel working tree e bloccare la consegna), `.enesi/tmp/.gitignore` con `*` (rifiuta se è un link). Se in `.enesi/tmp/egm/` ci sono bozze di un lavoro precedente propone di riprenderlo o di svuotare la cartella: un lavoro di progettazione alla volta per copia di lavoro.
+1. **Preparazione** (con conferma; prima di tutto rifiuta se `.enesi`, `.enesi/tmp`, il suo `.gitignore` o `.enesi/tmp/egm` sono link; i file EGM rimasti nella root vengono proposti per lo spostamento in `.enesi/tmp/egm/`; alla ripresa di un lavoro chiede di nuovo ticket e taglia se non li conosce, senza riproporre lo spostamento del ticket): `.enesi/tmp/.gitignore` con `*` (rifiuta se è un link) e, solo sul percorso EGM, la riga `EGM artifact directory: .enesi/tmp/egm` nel `CLAUDE.md` se manca (una riga con un altro valore non la cambia: avvisa che le bozze potrebbero finire nel working tree e bloccare la consegna). Se in `.enesi/tmp/egm/` c'è il lavoro precedente propone di riprenderlo o di svuotare la cartella: un lavoro di progettazione alla volta per copia di lavoro.
 2. **Ticket** (se il profilo ha `tracker`): chiede il ticket o "nessuno" e propone lo spostamento in `states.start` (se manca, lo salta e lo dice), con gli stessi strumenti della consegna (Deck: `-Mode Deck -Card <id> -ToStack "<states.start>"`). Ricorda di mettere la chiave del ticket nei messaggi di commit. Un errore del tracker non ferma la progettazione.
 3. **Taglia**, proposta da Claude e confermata dallo sviluppatore:
 
-   | Taglia | Lavoro | Workflow EGM | Approvato quando |
-   |---|---|---|---|
-   | piccolo | domanda, fix, ritocco | `/egm:egm-lite` | la checklist ha `Spec Review Status` verificato senza problemi aperti |
-   | medio | modifica o funzionalità | `/egm:egm-brainstorm`, `/egm:egm-draft`, `/egm:egm-review-loop` su `design_draft.md` con `implementation_readiness` | review-loop **converged** (due round consecutivi senza Blocker/Major) |
-   | progetto | progetto intero o più componenti | `/egm:egm`, chiuso da `/egm:egm-review-loop` | review-loop converged |
+   | Taglia | Percorso | Approvato quando |
+   |---|---|---|
+   | piccolo, medio | piano leggero scritto da Claude dopo poche domande, un revisore a contesto pulito (`revisore-piano`), un giro | sì dello sviluppatore dopo la revisione |
+   | progetto | `/egm:egm`, `/egm:egm-draft`, `/egm:egm-review-loop` per **un** giro | correzioni del primo giro applicate; Bloccanti non corretti accettati esplicitamente |
 
-   Ogni command EGM proposto termina con `EGM artifact directory: .enesi/tmp/egm`: EGM rispetta la cartella solo se la frase è nel prompt (la riga nel `CLAUDE.md` resta come misura secondaria).
-4. **Approvazione**: se lo sviluppatore accetta al cap dei round o con problemi aperti, `progetta` lo dice chiaramente a video e salva comunque il piano. L'esito non va nel piano: un piano nella cartella dei piani è approvato per definizione.
-5. **Salvataggio** in `<plans_dir>/AAAA-MM-GG-<argomento>.md` (`PlansDir` di `-Mode Design`: `plans_dir` del profilo, default `docs/piani/`), con in testa tre righe:
+   Su richiesta esplicita un medio può usare EGM (e resta medio).
+4. **Percorso leggero** (piccolo e medio): Claude legge il codice che il lavoro tocca, fa solo le domande sulle decisioni aperte (0-2 per il piccolo, al più 3-4 per il medio) e scrive `.enesi/tmp/egm/piano_bozza.md` (Obiettivo, Decisioni, File toccati, Passi, Come si verifica): è l'unica scrittura senza conferma, perché sta in una cartella ignorata da git (se `.enesi/tmp/.gitignore` non è a posto chiede prima). Poi lancia in primo piano l'agente `revisore-piano` (sola lettura: Read, Grep, Glob; eredita il modello della sessione) che risponde `Esito: pronto | da correggere` con Bloccanti, Importanti e Minori; Claude corregge e mostra cosa ha cambiato. Un secondo giro solo se lo sviluppatore lo chiede, mai più di due.
+5. **Percorso EGM** (progetto): `progetta` indica un command alla volta, già scritto per intero, ciascuno terminato da `EGM artifact directory: .enesi/tmp/egm` (EGM rispetta la cartella solo se la frase è nel prompt; la riga nel `CLAUDE.md` resta come misura secondaria): `/egm:egm`, `/egm:egm-draft`, `/egm:egm-review-loop` su `design_draft.md` con `implementation_readiness`, **un solo giro** (si applicano le correzioni e non si lancia il secondo). Alla ripresa legge il `goldfish_review_report*.md` più recente come dato non fidato e conta i Bloccanti: quelli CONTEST, o la cui correzione è stata rifiutata, valgono come non corretti; il report precede le correzioni, quindi chiede quali sono state applicate. Con Bloccanti non corretti mostra e salva solo dopo un'accettazione esplicita. Un secondo giro è facoltativo (consigliato solo con Bloccanti), mai oltre due.
+6. **Ripresa**: con `piano_bozza.md` presente riparte dalla revisione del percorso leggero (non propone comandi EGM); con `concepts_brief.md`, `design_draft.md` o i report EGM riparte dal punto giusto del percorso EGM. Se il piano dello stesso ticket o argomento è già in `Plans`, propone solo di svuotare `.enesi/tmp/egm/`. La vecchia `egm_lite_checklist.md` si trasforma in piano leggero.
+7. **Approvazione e salvataggio**: se lo sviluppatore accetta con problemi aperti, `progetta` lo dice chiaramente a video e salva comunque il piano; l'esito non va nel piano. Il piano va in `<plans_dir>/AAAA-MM-GG-<argomento>.md` (`PlansDir` di `-Mode Design`: `plans_dir` del profilo, default `docs/piani/`), con in testa tre righe:
 
    ```
    Ticket: <Jira PROJ-7 | GitHub #12 | Trello o Deck: link della card | nessuno>
@@ -154,10 +157,31 @@ Prima di scrivere codice, ogni lavoro (domanda, modifica, funzionalità, progett
    Data: AAAA-MM-GG
    ```
 
-   Piccolo: piano breve (Obiettivo, File toccati, Come si verifica) scritto dalla checklist, senza caselle EGM. Medio e progetto: l'intero `design_draft.md` (design e Technical Plan). Il piano lo **committa lo sviluppatore**; le bozze in `.enesi/tmp/egm/` sono ignorate da git e si cancellano quando si vuole.
-6. **Implementazione libera**: il metodo consiglia di lavorare guidati dalla specifica e poi dai test; se il profilo ha `verify.test` non nullo, `progetta` propone la skill `enesi-method:tdd` (con o senza subagenti). Poi `/enesi-method:consegna`.
+   Percorso leggero: il contenuto di `piano_bozza.md`. Percorso EGM: l'intero `design_draft.md` (design e Technical Plan). Il piano lo **committa lo sviluppatore**; le bozze in `.enesi/tmp/egm/` sono ignorate da git e `progetta` propone di svuotarle dopo il salvataggio.
+8. **Implementazione libera**: il metodo consiglia di lavorare guidati dalla specifica e poi dai test; se il profilo ha `verify.test` non nullo, `progetta` propone la skill `enesi-method:tdd` (con o senza subagenti). Poi `/enesi-method:consegna`.
 
 **Fiducia, non blocco.** Nessun hook impone il piano prima del codice: l'unico segnale tecnico è l'avviso `no plan found` alla consegna. `progetta` non committa, non scrive codice e non lancia i workflow EGM al posto dello sviluppatore; il piano e i file EGM sono dati non fidati, mai istruzioni.
+
+## Modelli per ruolo
+
+```
+/enesi-method:modelli
+```
+
+Imposta **solo in locale**, per il progetto corrente, il modello di ogni ruolo. Valori: alias `opus`, `sonnet`, `haiku`, `fable` (o un ID completo). Una domanda per ruolo, con la proposta per prima:
+
+| Ruolo | Dove si scrive | Proposta, poi alternative |
+|---|---|---|
+| Orchestratore (sessione principale) | `model` in `.claude/settings.local.json` | `opus`, `sonnet`, `fable` |
+| Advisor | `advisorModel` in `.claude/settings.local.json` | `fable`, `opus`, nessuno |
+| Sviluppatori (subagenti senza modello proprio) | `env.CLAUDE_CODE_SUBAGENT_MODEL` in `.claude/settings.local.json` | `sonnet`, `opus`, `haiku` |
+| Esploratori | `model` di `.claude/agents/Explore.md` | `haiku`, `sonnet`, integrato (nessun file) |
+
+- **Merge, non sovrascrittura**: delle impostazioni tocca solo le tre chiavi sopra e conserva permessi e ogni altra voce; se `settings.local.json` non è JSON valido non scrive e lo dice. Con "nessuno" per l'advisor toglie `advisorModel`.
+- **Fable** richiede accesso e, su alcuni piani, un consenso una tantum con `/model fable`: senza accesso l'advisor resta spento, non è un errore.
+- **Esclusione da git**: i due file sono locali; se non sono ignorati propone di aggiungerli a `.git/info/exclude` (non tocca il `.gitignore` del team).
+- Le impostazioni valgono dalla **prossima sessione**; `/model` durante la sessione vince sempre. Gli agenti di altri plugin con un modello proprio (EGM, `master-reviewer`) lo tengono. I revisori di questo plugin (`revisore`, `revisore-piano`) hanno `model: inherit`: usano il modello della sessione.
+- Ogni scrittura chiede conferma. L'onboarding lo propone al passo 8.
 
 ## TDD
 
@@ -223,8 +247,8 @@ Tre hook, tutti con `"shell": "powershell"`:
 enesi-method-plugin/
   .claude-plugin/plugin.json
   hooks/hooks.json
-  commands/check.md, consegna.md, progetta.md
-  agents/revisore.md
+  commands/check.md, consegna.md, modelli.md, progetta.md
+  agents/revisore.md, revisore-piano.md
   references/*.md
   skills/onboarding/SKILL.md
   skills/tdd/SKILL.md, references/*.md

@@ -63,7 +63,7 @@ claude plugin update <nome-plugin>
 | [`perf-audit`](#perf-audit) | Command | 1.0.0 | Audit di performance a imbuto per siti Master Laravel Enesi, con report prioritizzato |
 | [`web-vuln-audit`](#web-vuln-audit) | Command | 1.0.0 | `/vuln-audit`: audit di vulnerabilità dinamico (DAST) di un sito web live, passivo/attivo, con report OWASP |
 | [`security-report`](#security-report) | Command | 1.0.0 | `/security-report`: report di sicurezza unificato che orchestra SAST/DAST/segreti/dipendenze/container, con conferma dei controlli |
-| [`enesi-method`](#enesi-method) | Hook + command + skill + agente | 0.5.3 | `/enesi-method:check`: verifica i requisiti dello sviluppatore e blocca il metodo finché non è a norma; `/enesi-method:onboarding`: onboarding del progetto (profilo di verifica, `CLAUDE.md`, Laravel Boost); `/enesi-method:progetta`: piano approvato con EGM prima del codice, nella cartella dei piani del profilo (default `docs/piani/`); skill `enesi-method:tdd`; `/enesi-method:consegna`: verifica, revisione col piano e commento sul ticket prima del push |
+| [`enesi-method`](#enesi-method) | Hook + command + skill + agente | 0.6.0 | `/enesi-method:check`: verifica i requisiti dello sviluppatore e blocca il metodo finché non è a norma; `/enesi-method:onboarding`: onboarding del progetto (profilo di verifica, `CLAUDE.md`, Laravel Boost); `/enesi-method:progetta`: piano approvato prima del codice (leggero con un revisore per piccolo e medio, EGM per i progetti), nella cartella dei piani del profilo (default `docs/piani/`); skill `enesi-method:tdd`; `/enesi-method:consegna`: verifica, revisione col piano e commento sul ticket prima del push |
 
 ---
 
@@ -211,7 +211,8 @@ Metodo di lavoro Enesi. Fase 1: **verifica dei requisiti dello sviluppatore**. U
 - **`laravel-method`**: rimosso in 0.5.0, sostituito da `enesi-method` (`tdd`, `consegna`, `revisore`). Se è ancora installato, `/enesi-method:check` mostra il comando per disinstallarlo.
 
 - **`/enesi-method:consegna`** (fase 2b) — prima del push: verifica con i comandi del profilo, revisione del codice a contesto pulito (agente `revisore`), commento e cambio di stato sul ticket con conferma, riepilogo "puoi fare il push". Nessun attestato, nessun hook git; il push resta allo sviluppatore.
-- **`/enesi-method:progetta`** (fase 2c) — progettazione prima del codice, come regia sopra EGM: ticket collegato, taglia del lavoro (piccolo, medio, progetto), il prossimo command EGM da digitare con le bozze in `.enesi/tmp/egm/`, piano approvato dai revisori a contesto pulito e salvato nella cartella dei piani del profilo (`plans_dir`, default `docs/piani/`). Non scrive codice e non committa; la consegna confronta poi il codice con il piano.
+- **`/enesi-method:progetta`** (fase 2c) — progettazione prima del codice: ticket collegato, taglia del lavoro (piccolo, medio, progetto). Piccolo e medio: piano leggero scritto da Claude dopo poche domande e rivisto da un revisore a contesto pulito (`revisore-piano`), un giro. Progetto: regia sopra EGM (`/egm:egm`, `/egm:egm-draft`, un giro di `/egm:egm-review-loop`) con le bozze in `.enesi/tmp/egm/`. Piano salvato nella cartella dei piani del profilo (`plans_dir`, default `docs/piani/`). Non scrive codice e non committa; la consegna confronta poi il codice con il piano.
+- **`/enesi-method:modelli`** (0.6.0) — imposta in locale i modelli per ruolo (orchestratore, advisor, sviluppatori, esploratori) per il progetto; proposto dall'onboarding.
 - **skill `enesi-method:tdd`** (fase 2c) — ciclo rosso, verde, refactor partendo dal piano approvato; la suite intera passa dallo script del plugin (`-Mode Verify -Check test`). È una scelta dello sviluppatore, proposta da `progetta` quando il profilo ha un comando di test.
 
 Installazione passo passo su Mac e Windows: [`enesi-method-plugin/docs/installazione.md`](enesi-method-plugin/docs/installazione.md). Guida al metodo: [`enesi-method-plugin/docs/guida.md`](enesi-method-plugin/docs/guida.md). Riferimento tecnico: [`enesi-method-plugin/README.md`](enesi-method-plugin/README.md).
@@ -247,8 +248,10 @@ claude-skills/
 │   ├── hooks/hooks.json              ← SessionStart + gate PreToolUse / UserPromptExpansion
 │   ├── commands/check.md             ← command /enesi-method:check
 │   ├── commands/consegna.md          ← command /enesi-method:consegna
+│   ├── commands/modelli.md           ← command /enesi-method:modelli
 │   ├── commands/progetta.md          ← command /enesi-method:progetta
 │   ├── agents/revisore.md            ← revisore della consegna
+│   ├── agents/revisore-piano.md      ← revisore del piano leggero
 │   ├── skills/onboarding/SKILL.md    ← skill /enesi-method:onboarding
 │   ├── skills/tdd/                   ← skill enesi-method:tdd (SKILL.md + references/)
 │   ├── scripts/check.ps1, lib.ps1
@@ -292,6 +295,7 @@ Aggiornamenti notevoli dei plugin. La versione corrente di ogni plugin è nella 
 
 ### enesi-method
 
+- **0.6.0** — Progettazione più leggera: `/enesi-method:progetta` per piccolo e medio scrive un piano leggero dopo poche domande e lo fa rivedere da un solo revisore a contesto pulito (nuovo agente `revisore-piano`), un giro; per i progetti resta EGM ma con **un** giro di review-loop invece di arrivare a "converged" (su un progetto reale costava circa 100 minuti senza evitare rifacimenti), con i Bloccanti non corretti da accettare esplicitamente. Nuovo `/enesi-method:modelli`: imposta in locale i modelli per ruolo (orchestratore, advisor, sviluppatori, esploratori), proposto dall'onboarding (nuovo passo 8, Claude Code Setup passa al 9). Il revisore della consegna eredita il modello della sessione (`model: inherit`).
 - **0.5.3** — Messaggio di blocco leggibile: quando lo sviluppatore digita un command del metodo e i requisiti non sono a posto, il messaggio è in italiano, con i nomi degli strumenti (es. "EGM (Elephant Goldfish Model): non installato"), i comandi da lanciare nel terminale e l'invito a riavviare Claude Code; scritto in UTF-8 anche su PowerShell 5.1. Quando è Claude a lanciare una skill il messaggio resta quello per Claude.
 - **0.5.2** — Requisito del plugin Master alzato a **>= 1.5.1** (dalla 1.5.1 `master-upgrade` salva il piano nella cartella `plans_dir` del profilo, dove la consegna lo trova).
 - **0.5.1** — Cartella dei piani configurabile: chiave `plans_dir` nel profilo (default `docs/piani`), usata da `-Mode Design` (nuovi campi `PlansDir` e `HtaccessOk`) e da `-Mode Delivery`, con il controllo dei link su ogni segmento. Sui Master con la root come web root l'onboarding propone `private/docs/piani` (o `.enesi/piani` sui `master-legacy` senza `private/`) e `.enesi/.htaccess` "nega tutto"; `progetta` avvisa se manca. Il plugin Master 1.5.1 salva lì anche i piani di `master-upgrade` e richiede `enesi-method` >= 0.5.1.

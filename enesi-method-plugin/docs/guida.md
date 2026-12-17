@@ -29,9 +29,12 @@ Cosa fa, chiedendo conferma a ogni passo:
 4. sui progetti Laravel recenti installa e configura **Laravel Boost**;
 5. scrive il **profilo** `.enesi/progetto.json` con i comandi di verifica (test, format, analisi statica, build, audit) e lo approva su questa macchina;
 6. collega, se vuoi, il **tracker**: Jira, Trello, GitHub o Nextcloud Deck, con le colonne di "inizio lavoro" e "consegnato";
-7. lancia **Claude Code Setup** (`/claude-code-setup:claude-automation-recommender`): analizza il progetto e propone automazioni utili per Claude Code (hook, subagenti, skill, server MCP). Le proposte sono solo suggerimenti: le applichi tu, una per una, se ti servono.
+7. ti propone di scegliere i **modelli** per ruolo (vedi sotto): è una scelta solo tua, su questa macchina, e puoi saltarla;
+8. lancia **Claude Code Setup** (`/claude-code-setup:claude-automation-recommender`): analizza il progetto e propone automazioni utili per Claude Code (hook, subagenti, skill, server MCP). Le proposte sono solo suggerimenti: le applichi tu, una per una, se ti servono.
 
 Alla fine ti dice quali file committare (profilo, `CLAUDE.md`, `.gitignore` e quelli di Boost). Il profilo è condiviso con il team; le credenziali no.
+
+**Modelli in un secondo momento.** Puoi lanciare `/enesi-method:modelli` quando vuoi: ti chiede, un ruolo alla volta, quale modello usare per la sessione principale, per il consulente (advisor), per chi sviluppa e per chi esplora il codice, e salva le scelte solo in locale (file `.claude/settings.local.json` e `.claude/agents/Explore.md`, che non vanno committati). Valgono dalla prossima sessione. L'advisor con Fable richiede l'accesso a Fable: se non ce l'hai, scegli "nessuno" e va bene così.
 
 **Claude Code Setup in un secondo momento.** Puoi rilanciare `/claude-code-setup:claude-automation-recommender` quando il progetto cambia (nuovi strumenti, nuovi flussi di lavoro) per avere proposte aggiornate.
 
@@ -43,20 +46,21 @@ Alla fine ti dice quali file committare (profilo, `CLAUDE.md`, `.gitignore` e qu
 /enesi-method:progetta aggiungi l'esportazione CSV degli ordini
 ```
 
-`progetta` fa da regia sopra **EGM**: non scrive il piano al posto tuo, ti guida.
+`progetta` ti guida fino a un piano approvato. Il percorso dipende dalla taglia:
 
 1. **Ticket**: se il progetto ha un tracker ti chiede il ticket e propone di spostarlo nella colonna "in lavorazione".
 2. **Taglia** del lavoro, proposta da Claude e confermata da te:
-   - **piccolo** (domanda, fix, ritocco) → `/egm:egm-lite`
-   - **medio** (modifica, funzionalità) → `/egm:egm-brainstorm`, `/egm:egm-draft`, `/egm:egm-review-loop`
-   - **progetto** (lavoro intero o più componenti) → `/egm:egm`, chiuso da `/egm:egm-review-loop`
-3. Ti dice **quale comando EGM digitare**: copialo così com'è, compresa la frase finale `EGM artifact directory: .enesi/tmp/egm` (tiene le bozze fuori da git). Le skill EGM le avvii tu: Claude non può lanciarle.
-4. Finito ogni passo EGM, **rilancia `/enesi-method:progetta`**: riparte da dove eri, anche in una sessione nuova.
-5. Quando la revisione EGM approva il piano (per i lavori piccoli: la checklist con `Verified [✅ LGTM]`; per gli altri: il loop di revisione "converged"), `progetta` lo salva nella cartella dei piani del profilo (`plans_dir`, default `docs/piani/`), come `AAAA-MM-GG-<argomento>.md`.
+   - **piccolo** (domanda, fix, ritocco) e **medio** (modifica, funzionalità) → **piano leggero**;
+   - **progetto** (lavoro intero o più componenti) → **EGM**.
+3. **Piano leggero** (piccolo e medio): Claude legge il codice, ti fa poche domande solo sulle scelte aperte (al massimo 3 o 4) e scrive una bozza del piano in `.enesi/tmp/egm/piano_bozza.md` (una cartella ignorata da git, per questo non ti chiede conferma). Poi un **revisore a contesto pulito** la legge e dice cosa non va; Claude la corregge e ti mostra cosa ha cambiato. È un giro solo, salvo che tu ne chieda un altro. Se sei d'accordo, approvi.
+4. **Progetto con EGM**: ti dice **quale comando digitare**, uno alla volta: `/egm:egm`, poi `/egm:egm-draft`, poi `/egm:egm-review-loop` per **un solo giro** di revisione. Copiali così come sono, compresa la frase finale `EGM artifact directory: .enesi/tmp/egm` (tiene le bozze fuori da git): le skill EGM le avvii tu, Claude non può lanciarle. Finito ogni passo, **rilancia `/enesi-method:progetta`**: riparte da dove eri, anche in una sessione nuova. Il piano è approvato quando le correzioni del primo giro sono applicate; se restano problemi gravi non corretti, li vedi e il piano si salva solo se li accetti tu in modo esplicito.
+5. **Salvataggio**: `progetta` salva il piano nella cartella dei piani del profilo (`plans_dir`, default `docs/piani/`), come `AAAA-MM-GG-<argomento>.md`, e ti propone di svuotare le bozze.
+
+Se interrompi il lavoro, rilancia `/enesi-method:progetta` anche in una sessione nuova: guarda le bozze presenti e riprende dalla revisione (percorso leggero) o dal comando EGM giusto.
 
 Sui **Master** dove la root del repository è la web root del sito (app in `private/`) i piani stanno in `private/docs/piani/` (sui `master-legacy` senza `private/` in `.enesi/piani/`), e `.enesi/.htaccess` impedisce al web di servire `.enesi/`: li propone l'onboarding (con nginx la cartella va esclusa nella configurazione del server).
 
-**Committa tu il piano**, anche insieme al primo commit del lavoro. Con EGM-lite non digitare `exec` finché il piano non è salvato.
+**Committa tu il piano**, anche insieme al primo commit del lavoro.
 
 ## 3. Implementare
 
@@ -103,4 +107,6 @@ Con il lavoro **committato** (working tree pulito):
 
 **Le credenziali del tracker?** Mai nel profilo né nel repository. Jira, Trello e GitHub usano i tuoi accessi (TWG o connettore, connettore Trello, `gh`); Deck usa una password per le app che salvi tu (vedi [installazione.md](installazione.md#6-problemi-frequenti)).
 
-**Posso non usare EGM o il TDD?** Il piano approvato prima del codice è il metodo aziendale; non c'è un blocco tecnico, ma la consegna confronta il codice con il piano e avvisa se manca. L'implementazione invece è libera.
+**Posso non usare EGM?** Sì per i lavori piccoli e medi: il percorso leggero non usa EGM, a meno che tu non lo chieda per un lavoro medio. EGM serve per i progetti.
+
+**Posso non usare il piano o il TDD?** Il piano approvato prima del codice è il metodo aziendale; non c'è un blocco tecnico, ma la consegna confronta il codice con il piano e avvisa se manca. L'implementazione invece è libera.
