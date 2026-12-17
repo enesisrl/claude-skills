@@ -17,7 +17,7 @@ Con AskUserQuestion fai una domanda per ruolo (puoi raggrupparne fino a 4 in una
 - **Orchestratore** (la sessione principale): `opus`, poi `sonnet`, `fable`.
 - **Advisor**: `fable`, poi `opus`, poi nessuno. Avvisa che Fable richiede accesso e, su alcuni piani, un consenso una tantum con `/model fable`; senza accesso l'advisor resta spento (scegli "nessuno"), non è un errore.
 - **Sviluppatori** (i subagenti senza modello proprio): `sonnet`, poi `opus`, `haiku`.
-- **Esploratori** (Explore): `haiku`, poi `sonnet`.
+- **Esploratori** (Explore): `haiku`, poi `sonnet`, poi "integrato" (nessun `Explore.md`: resta l'Explore di Claude Code, che su abbonamento usa Opus).
 
 I revisori di questo plugin ereditano l'orchestratore: non si chiede.
 
@@ -37,7 +37,7 @@ model: <scelta>
 ---
 ```
 
-Se `Explore.md` esiste e la sua `description` è diversa da questa (non l'ha scritto questo command), chiedi prima di sovrascriverlo.
+Se `Explore.md` esiste e la sua `description` è diversa da questa (non l'ha scritto questo command), chiedi prima di sovrascriverlo. Con "integrato" non scriverlo; se esiste ed è di questo command, proponi di cancellarlo.
 
 ## 4. Esclusione da git
 
