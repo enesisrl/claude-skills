@@ -90,7 +90,7 @@ Con il lavoro **committato** (working tree pulito):
 
 1. **Controlli iniziali**: profilo approvato, branch, commit da consegnare (quelli non ancora su nessun remote), piani collegati.
 2. **Verifica**: lancia uno per uno i comandi del profilo (test, format, static, build, audit). Un controllo obbligatorio fallito ferma la consegna.
-3. **Revisione** a contesto pulito: un revisore legge i diff, il piano e la checklist del tuo stack e risponde *approvabile* o *da correggere*, con i problemi per gravità e `file:riga`. Ti dice anche se **serve un collega** (sicurezza, pagamenti, dati personali, migrazioni, modifiche ampie). Sui Master lavora in parallelo anche il revisore delle convenzioni Master.
+3. **Revisione** a contesto pulito: un revisore legge i diff, il piano e la checklist del tuo stack e risponde *approvabile* o *da correggere*, con i problemi per gravità e `file:riga`. Sui Master lavora in parallelo anche il revisore delle convenzioni Master.
 4. **Tracker**: propone il commento sul ticket (riassunto ed esiti, senza dettagli né nomi) e lo spostamento in "consegnato". Esegue solo dopo il tuo sì.
 5. **Riepilogo** e, se è tutto a posto, **"puoi fare il push"**.
 

@@ -50,9 +50,9 @@ Dopo la verifica **non** rilanciare Delivery e non usare `git status` direttamen
 
 Scrivi con Write in `DiffDir` il file `verifica.txt`: esiti sintetici dei controlli (nome, esito, forzato sì/no), nessun output completo. Lancia l'agente `enesi-method:revisore` passando i percorsi assoluti di `commits.txt`, `files.txt`, `skipped.txt`, `mappa.txt`, `verifica.txt`, di `DiffDir`, lo stack (`stack` del profilo), la cartella degli allegati `<DiffDir>/references/` (copia fatta dallo script: dentro il progetto il revisore la legge senza richieste) e, se ci sono, i percorsi assoluti dei piani (`<root>/<Plans[i]>`, più quello eventualmente indicato dallo sviluppatore). Lancia i revisori **in primo piano** (mai in background) e aspetta il loro esito prima di proseguire: i passi seguenti devono restare in questo stesso turno del command. Se `mappa.txt` dice `(nessuno)` (tutti i file saltati) lancia lo stesso: il revisore rivede ciò che può e riporta "Non rivisti".
 
-Se lo stack è `master-laravel`, il plugin Master è presente (lo richiede già il gate) e lancia **in parallelo** (stesso messaggio) anche `master-laravel-enesi-plugin:master-reviewer` sui file cambiati (`files.txt`). Fondi gli esiti: i 🔴 Critici e i 🟡 Importanti di master-reviewer valgono "da correggere", i 🟢 Suggerimenti sono avvisi; per l'esito e per "serve un collega" vale il più grave.
+Se lo stack è `master-laravel`, il plugin Master è presente (lo richiede già il gate) e lancia **in parallelo** (stesso messaggio) anche `master-laravel-enesi-plugin:master-reviewer` sui file cambiati (`files.txt`). Fondi gli esiti: i 🔴 Critici e i 🟡 Importanti di master-reviewer valgono "da correggere", i 🟢 Suggerimenti sono avvisi; per l'esito vale il più grave.
 
-Mostra esito, problemi per gravità con `file:riga`, la riga `Piano:`, "Non rivisti" e "Serve un collega". Con "da correggere" **fermati** (passo 5), salvo forzatura confermata come sopra.
+Mostra esito, problemi per gravità con `file:riga`, la riga `Piano:` e "Non rivisti". Con "da correggere" **fermati** (passo 5), salvo forzatura confermata come sopra.
 
 ## 4. Tracker
 
@@ -75,6 +75,5 @@ Se `DiffDir` è valorizzato, lancia `-Mode Cleanup` senza altri argomenti: elimi
 - esiti di verifica (per controllo) e di revisione;
 - piani usati per la revisione (o "nessuno");
 - forzature e relativi motivi;
-- "Serve un collega: sì/no" con il motivo;
 - azioni sul tracker (fatte, rifiutate, errori);
 - **puoi fare il push** oppure cosa manca. Il push lo fa lo sviluppatore, non tu.
