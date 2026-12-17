@@ -63,7 +63,7 @@ claude plugin update <nome-plugin>
 | [`perf-audit`](#perf-audit) | Command | 1.0.0 | Audit di performance a imbuto per siti Master Laravel Enesi, con report prioritizzato |
 | [`web-vuln-audit`](#web-vuln-audit) | Command | 1.0.0 | `/vuln-audit`: audit di vulnerabilità dinamico (DAST) di un sito web live, passivo/attivo, con report OWASP |
 | [`security-report`](#security-report) | Command | 1.0.0 | `/security-report`: report di sicurezza unificato che orchestra SAST/DAST/segreti/dipendenze/container, con conferma dei controlli |
-| [`enesi-method`](#enesi-method) | Hook + command + skill + agente | 0.6.0 | `/enesi-method:check`: verifica i requisiti dello sviluppatore e blocca il metodo finché non è a norma; `/enesi-method:onboarding`: onboarding del progetto (profilo di verifica, `CLAUDE.md`, Laravel Boost); `/enesi-method:modelli`: modelli per ruolo in locale; `/enesi-method:progetta`: piano approvato prima del codice (leggero con un revisore per piccolo e medio, EGM per i progetti), nella cartella dei piani del profilo (default `docs/piani/`); skill `enesi-method:tdd`; `/enesi-method:consegna`: verifica, revisione col piano e commento sul ticket prima del push |
+| [`enesi-method`](#enesi-method) | Hook + command + skill + agente | 0.7.0 | `/enesi-method:check`: verifica i requisiti dello sviluppatore e blocca il metodo finché non è a norma; `/enesi-method:onboarding`: onboarding del progetto (profilo di verifica, `CLAUDE.md`, Laravel Boost, grafo Graphify); `/enesi-method:modelli`: modelli per ruolo in locale; `/enesi-method:progetta`: piano approvato prima del codice (leggero con un revisore per piccolo e medio, EGM per i progetti), nella cartella dei piani del profilo (default `docs/piani/`); skill `enesi-method:tdd`; `/enesi-method:consegna`: verifica, revisione col piano e commento sul ticket prima del push |
 
 ---
 
@@ -202,6 +202,7 @@ claude plugin install security-report
 
 ### enesi-method
 
+- **0.7.0** — Onboarding: nuovo passo 9 **Graphify**, che prima non generava mai il grafo (requisito del metodo, ma nessun passo lo creava). Aggiunge `graphify-out/` a `.gitignore`, costruisce il grafo con `graphify update .` (solo AST, senza costi), scrive la sezione in `CLAUDE.md` con `graphify claude install` e sposta i suoi hook, che hanno percorsi assoluti, in `.claude/settings.local.json`; `graphify hook install` tiene il grafo aggiornato con git hook locali e la riga del merge driver in `.gitattributes` viene tolta per non sporcare il working tree. Il grafo non si committa; la strada "configura questa macchina" rifà grafo e hook. Claude Code Setup (ora passo 10) mostra le proposte in un messaggio a parte, chiede con scelta multipla quali applicare e le applica una alla volta, con conferma, invece di fonderle nel riepilogo; riepilogo ora passo 11.
 Metodo di lavoro Enesi, per Windows nativo e Mac. Uno script PowerShell controlla i requisiti (**EGM**, **Graphify**, **claude-code-setup**) e gli hook di Claude Code (non il modello) bloccano skill, command e subagenti `enesi-method:*` finché la macchina non è a norma. I comandi, nell'ordine in cui si usano:
 
 1. **`/enesi-method:check`** (una volta per macchina) — mostra cosa manca con i comandi di installazione per il tuo sistema (senza eseguirli) e i plugin consigliati (Ponytail, RTK, Caveman, Superpowers, MarkItDown), mai bloccanti.

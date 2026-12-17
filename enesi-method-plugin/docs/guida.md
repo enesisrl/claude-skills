@@ -32,7 +32,8 @@ Cosa fa, chiedendo conferma a ogni passo:
 5. scrive il **profilo** `.enesi/progetto.json` con i comandi di verifica (test, format, analisi statica, build, audit) e lo approva su questa macchina;
 6. collega, se vuoi, il **tracker**: Jira, Trello, GitHub o Nextcloud Deck, con le colonne di "inizio lavoro" e "consegnato";
 7. ti propone di scegliere i **modelli** per ruolo (vedi sotto): è una scelta solo tua, su questa macchina, e puoi saltarla;
-8. lancia **Claude Code Setup** (`/claude-code-setup:claude-automation-recommender`): analizza il progetto e propone automazioni utili per Claude Code (hook, subagenti, skill, server MCP). Le proposte sono solo suggerimenti: le applichi tu, una per una, se ti servono.
+8. genera il **grafo Graphify** del codice (`graphify update .`, senza costi) e lo collega a Claude: il grafo e gli hook restano solo sulla tua macchina, in `CLAUDE.md` va una sezione che dice a Claude di usarlo;
+9. lancia **Claude Code Setup** (`/claude-code-setup:claude-automation-recommender`): analizza il progetto, ti mostra le automazioni utili per Claude Code (hook, subagenti, skill, server MCP) e ti chiede quali applicare. Applica solo quelle che scegli, una per una, con la tua conferma.
 
 Alla fine ti dice quali file committare (profilo, `CLAUDE.md`, `.gitignore` e quelli di Boost). Il profilo è condiviso con il team; le credenziali no.
 
@@ -40,7 +41,7 @@ Alla fine ti dice quali file committare (profilo, `CLAUDE.md`, `.gitignore` e qu
 
 **Claude Code Setup in un secondo momento.** Puoi rilanciare `/claude-code-setup:claude-automation-recommender` quando il progetto cambia (nuovi strumenti, nuovi flussi di lavoro) per avere proposte aggiornate.
 
-**Progetto clonato da un collega?** Rilancia `/enesi-method:onboarding` e scegli *configura questa macchina*: controlla PHP, dipendenze e tracker e riapprova il profilo così com'è. Va fatto anche quando un collega cambia il profilo: finché non lo riapprovi, la consegna non esegue i suoi comandi (è una protezione: chiunque faccia push potrebbe cambiarli).
+**Progetto clonato da un collega?** Rilancia `/enesi-method:onboarding` e scegli *configura questa macchina*: controlla PHP, dipendenze e tracker, rifà il grafo Graphify e i suoi hook (sono per macchina) e riapprova il profilo così com'è. Va fatto anche quando un collega cambia il profilo: finché non lo riapprovi, la consegna non esegue i suoi comandi (è una protezione: chiunque faccia push potrebbe cambiarli).
 
 ## 2. Progettare prima di scrivere codice
 

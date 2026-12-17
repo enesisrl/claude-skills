@@ -4,7 +4,7 @@ description: >
   Onboarding di un progetto nel metodo Enesi, sito esistente o nuovo: rileva il tipo di sito con
   lo script, verifica il plugin Master sui Master Laravel, crea o integra CLAUDE.md, installa o
   porta in root Laravel Boost, scrive il profilo di verifica .enesi/progetto.json (con l'eventuale
-  strumento di tracciamento Jira, Trello, GitHub o Nextcloud Deck) e lancia
+  strumento di tracciamento Jira, Trello, GitHub o Nextcloud Deck), genera il grafo Graphify e lancia
   claude-automation-recommender. Usala quando lo sviluppatore chiede l'"onboarding del progetto",
   di "preparare il progetto", di partire da un "nuovo sito" o da un "nuovo progetto Master", o
   quando l'avvio segnala "This project is not onboarded" oppure "not approved on this machine"
@@ -63,7 +63,7 @@ Dopo `-Mode Profile` controlla che `Profile written:` mostri `<root>/.enesi/prog
 ### 1. Sito nuovo o esistente
 
 Lancia `-Mode Detect`. Se `HasProfile` è `true`, il progetto è già onboardato (tipico di un clone di un collega, o di un profilo cambiato da un collega). Proponi tre strade:
-- **configura questa macchina e riconferma il profilo** (di solito la giusta su un clone): controlla PHP e `locale.json` (passo 2), il plugin Master (passo 3), le dipendenze, il database e la voce `laravel-boost` di `.mcp.json` (passo 5: "Dipendenze", "Sempre" e "Database"), l'accesso al `tracker` già presente nel profilo, se c'è (verifica del passo 7, credenziali Deck comprese, senza modificare il profilo; se fallisce, spiega cosa manca), poi mostra `.enesi/progetto.json` così com'è e, solo dopo un sì esplicito, passalo **invariato** a `-Mode Profile` (passo 6): lo script lo rivalida e registra l'approvazione per questo sviluppatore. Non ricostruirlo dai candidati: perderesti le modifiche del team. Niente pulizia di `private/` (passo 5) su questa strada. Se manca `.enesi/.htaccess` dove il passo 6 lo prevede (`master-laravel` con `root_app` = `private`, `master-legacy`), proponilo (passo 6, "Cartella dei piani e `.enesi/.htaccess`"): è un file nuovo da committare, il profilo resta invariato. Poi i modelli per ruolo (passo 8, scelta locale) e il riepilogo (passo 10);
+- **configura questa macchina e riconferma il profilo** (di solito la giusta su un clone): controlla PHP e `locale.json` (passo 2), il plugin Master (passo 3), le dipendenze, il database e la voce `laravel-boost` di `.mcp.json` (passo 5: "Dipendenze", "Sempre" e "Database"), l'accesso al `tracker` già presente nel profilo, se c'è (verifica del passo 7, credenziali Deck comprese, senza modificare il profilo; se fallisce, spiega cosa manca), poi mostra `.enesi/progetto.json` così com'è e, solo dopo un sì esplicito, passalo **invariato** a `-Mode Profile` (passo 6): lo script lo rivalida e registra l'approvazione per questo sviluppatore. Non ricostruirlo dai candidati: perderesti le modifiche del team. Niente pulizia di `private/` (passo 5) su questa strada. Se manca `.enesi/.htaccess` dove il passo 6 lo prevede (`master-laravel` con `root_app` = `private`, `master-legacy`), proponilo (passo 6, "Cartella dei piani e `.enesi/.htaccess`"): è un file nuovo da committare, il profilo resta invariato. Poi i modelli per ruolo (passo 8, scelta locale), il grafo Graphify (passo 9, punti 2-4: grafo e hook sono per macchina; la sezione di `CLAUDE.md` c'è già, rilanciare `graphify claude install` va bene ma proponi solo le modifiche) e il riepilogo (passo 11);
 - **rifai l'onboarding**: tutti i passi, partendo dal profilo esistente: i suoi comandi e il suo `tracker` sono i valori proposti (non i candidati di Detect); mostra le differenze con i candidati e fai decidere voce per voce, così le modifiche del team non si perdono in silenzio. Il nuovo profilo sostituirà il vecchio;
 - **lascia stare**: fermati.
 
@@ -228,14 +228,27 @@ Dagli stati realmente letti lo sviluppatore sceglie `start` (lavorazione) e `del
 
 Proponi la configurazione dei modelli per ruolo seguendo `${CLAUDE_PLUGIN_ROOT}/commands/modelli.md`. È una scelta locale dello sviluppatore: può saltarla e farla più tardi con `/enesi-method:modelli`.
 
-### 9. Claude Code Setup
+### 9. Graphify
 
-Esegui `/claude-code-setup:claude-automation-recommender` sul progetto e riporta le automazioni proposte. Applicarle è una scelta dello sviluppatore, una per una, con conferma.
+Graphify è un requisito del metodo (`/enesi-method:check`) ma non crea il grafo da solo. Tutti i comandi partono dalla root del progetto. Ogni scrittura e ogni comando chiede conferma. Se `graphify` non è nel PATH, salta il passo, di' perché e rimanda a `/enesi-method:check`.
 
-### 10. Riepilogo
+Il grafo resta locale (non si committa). Claude lo conosce tramite una sezione di `CLAUDE.md` (committata) e gli hook di Claude Code di graphify (locali); i git hook locali lo tengono aggiornato. Dopo ogni comando `git status --short` deve mostrare solo le modifiche da committare previste (`.gitignore`, `CLAUDE.md`): se c'è altro, spiegalo e correggi.
+
+1. **`.gitignore`**: deve contenere `graphify-out/`. Se manca, proponi di aggiungerlo (il file si committa).
+2. **Grafo del codice**: `graphify update .` lo costruisce dal solo AST: niente modello, niente costi, pochi secondi. Scrive `graphify-out/` (`graph.json`, `graph.html`, `GRAPH_REPORT.md`, cache, manifest). Lancialo dopo il sì. Documenti, immagini e paper richiedono `/graphify --update`, che usa il modello e consuma token: citalo soltanto, non lanciarlo mai.
+3. **Integrazione con Claude**: prima dell'install annota se `.claude/settings.json` esisteva e cosa conteneva (Read). Poi `graphify claude install`: scrive la sezione `## graphify` in `CLAUDE.md` (si committa) e registra in `.claude/settings.json` gli hook PreToolUse `Bash|Grep` e `Read|Glob` e SessionStart `compact`, con comando `<eseguibile assoluto> hook-guard ...`. Quei comandi contengono il percorso assoluto dell'eseguibile locale, quindi non vanno committati: sposta ogni voce di hook il cui comando contiene `hook-guard` da `.claude/settings.json` a `.claude/settings.local.json`, unendo e conservando tutte le altre chiavi di entrambi i file. Se `.claude/settings.json` non esisteva prima, o resta senza altro contenuto, cancellalo; se è tracciato da git, lascia invariato il resto del suo contenuto. Poi assicurati che `.claude/settings.local.json` non sia tracciato e sia ignorato, come al punto 4 di `${CLAUDE_PLUGIN_ROOT}/commands/modelli.md` (`git check-ignore`, altrimenti `git rev-parse --git-path info/exclude`).
+4. **Git hook locali**: `graphify hook install` installa post-commit, post-checkout, post-merge e post-rewrite, che ricostruiscono il grafo in background. Registra anche un merge driver nella configurazione git locale e aggiunge a `.gitattributes` la riga `graphify-out/graph.json merge=graphify` (creando il file se serve). Il grafo non si committa: togli quella riga da `.gitattributes` e, se il file è stato creato solo per quella riga, cancellalo. Altrimenti il working tree resta sporco e `/enesi-method:consegna` non parte.
+
+Sui Master dove la root del repository è la web root, `graphify-out/` sta nella web root: git lo ignora, quindi non arriva in produzione con git; non caricarlo via FTP.
+
+### 10. Claude Code Setup
+
+Esegui `/claude-code-setup:claude-automation-recommender` sul progetto. Mostra le proposte in un messaggio a parte, mai fuse col riepilogo. Poi chiedi con AskUserQuestion (multiSelect) quali applicare, con l'opzione "nessuna, le valuto dopo". Applica le scelte una alla volta, ciascuna con conferma, seguendo le convenzioni del progetto. Gli hook in `.claude/settings.json` del progetto non devono contenere percorsi assoluti della macchina: quelli che li richiedono vanno in `.claude/settings.local.json`.
+
+### 11. Riepilogo
 
 Elenca:
-- cosa è stato fatto (tipo di sito, `CLAUDE.md` con le aggiunte, compresa la riga `EGM artifact directory: .enesi/tmp/egm`, Boost, profilo, tracker, `locale.json`, modelli impostati o saltati);
-- cosa resta (es. Boost saltato e perché, plugin Master da installare, `master-upgrade` consigliato, automazioni non applicate); sui Master ricorda che `laravel-boost` funziona solo con il DB del progetto acceso (se è `failed`: avvia il DB, poi `/mcp`);
-- i file da committare: `.enesi/progetto.json`, `.enesi/.htaccess` (se creato), `CLAUDE.md`, `.gitignore`, `private/composer.json` e `composer.lock`, `private/config/boost.php`, `.claude/skills/` di Boost. Non `.mcp.json` se contiene percorsi della macchina, mai `locale.json`, mai `.claude/settings.local.json` né `.claude/agents/Explore.md` dei modelli (restano locali);
+- cosa è stato fatto (tipo di sito, `CLAUDE.md` con le aggiunte, compresa la riga `EGM artifact directory: .enesi/tmp/egm`, Boost, profilo, tracker, `locale.json`, modelli impostati o saltati, Graphify fatto o saltato, automazioni di Claude Code Setup applicate);
+- cosa resta (es. Boost saltato e perché, plugin Master da installare, `master-upgrade` consigliato, automazioni di Claude Code Setup lasciate da parte, Graphify saltato e perché); sui Master ricorda che `laravel-boost` funziona solo con il DB del progetto acceso (se è `failed`: avvia il DB, poi `/mcp`);
+- i file da committare: `.enesi/progetto.json`, `.enesi/.htaccess` (se creato), `CLAUDE.md` (anche per la sezione graphify), `.gitignore` (anche per `graphify-out/`), `private/composer.json` e `composer.lock`, `private/config/boost.php`, `.claude/skills/` di Boost. Non `.mcp.json` se contiene percorsi della macchina, mai `locale.json`, mai `.claude/settings.local.json` né `.claude/agents/Explore.md` dei modelli (restano locali); mai `graphify-out/` né modifiche di graphify a `.gitattributes`;
 - i file da committare (rimozioni): quelli tolti dalla pulizia di `private/` del passo 5.

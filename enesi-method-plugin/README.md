@@ -1,6 +1,6 @@
 # enesi-method — Claude Code Plugin
 
-Metodo di lavoro Enesi, versione 0.6.0. I comandi, nell'ordine in cui si usano:
+Metodo di lavoro Enesi, versione 0.7.0. I comandi, nell'ordine in cui si usano:
 
 1. **`/enesi-method:check`**, una volta per macchina: uno script PowerShell controlla i requisiti e Claude Code, non il modello, blocca le skill, i command e i subagenti `enesi-method:*` finché la macchina non è a norma;
 2. **`/enesi-method:onboarding`**, una volta per progetto: rileva il tipo di sito, prepara il contesto per Claude e registra il profilo con i comandi di verifica;
@@ -73,8 +73,9 @@ Cosa fa, chiedendo conferma prima di ogni installazione o modifica:
 6. **Profilo** `.enesi/progetto.json`, scritto dallo script (`-Mode Profile`) dopo la conferma, con la cartella dei piani (`plans_dir`) adatta al sito; dove la root è la web root propone anche `.enesi/.htaccess` (vedi "Profilo di progetto").
 7. **Strumento di tracciamento** (facoltativo): vedi sotto.
 8. **Modelli per ruolo** (scelta locale, si può saltare): propone `/enesi-method:modelli` (vedi "Modelli per ruolo").
-9. **Claude Code Setup**: lancia `/claude-code-setup:claude-automation-recommender` e riporta le proposte; applicarle è una scelta dello sviluppatore.
-10. **Riepilogo**: cosa è stato fatto, cosa resta (sui Master: `laravel-boost` richiede il DB acceso), file da committare, comprese le rimozioni in `private/`.
+9. **Graphify** (requisito del metodo): se `graphify` è nel PATH, aggiunge `graphify-out/` a `.gitignore` e costruisce il grafo del codice con `graphify update .` (solo AST: niente modello né costi). Il grafo resta **locale**. `graphify claude install` scrive la sezione `## graphify` in `CLAUDE.md` (committata); i suoi hook di Claude Code, che contengono il percorso assoluto dell'eseguibile, vengono spostati in `.claude/settings.local.json` (non committato). `graphify hook install` installa i git hook locali che tengono il grafo aggiornato e l'onboarding toglie da `.gitattributes` la riga del merge driver, così il working tree resta pulito per la consegna. Documenti, immagini e paper richiedono `/graphify --update`, che usa il modello: l'onboarding lo cita e non lo lancia. Senza `graphify` nel PATH il passo si salta (lo segnala `/enesi-method:check`). Sui Master con la root come web root non caricare `graphify-out/` via FTP.
+10. **Claude Code Setup**: lancia `/claude-code-setup:claude-automation-recommender`, mostra le proposte in un messaggio a parte, chiede quali applicare (scelta multipla, con "nessuna, le valuto dopo") e le applica una alla volta, con conferma. Gli hook in `.claude/settings.json` non contengono percorsi assoluti della macchina: quelli che li richiedono vanno in `.claude/settings.local.json`.
+11. **Riepilogo**: cosa è stato fatto (Graphify fatto o saltato, proposte applicate e lasciate da parte), cosa resta (sui Master: `laravel-boost` richiede il DB acceso), file da committare (`.gitignore` e `CLAUDE.md` per Graphify, mai `graphify-out/`), comprese le rimozioni in `private/`.
 
 ### File creati
 
@@ -123,7 +124,7 @@ Risoluzione: progetto, poi globale, poi il nome nudo dal PATH.
 
 Il profilo è committato, quindi chiunque faccia push potrebbe cambiarne i comandi. A fine onboarding lo script salva l'impronta SHA-256 del profilo in `~/.claude/enesi-method/approvati.json` (chiave = percorso della root); l'impronta ignora i caratteri CR, così un checkout con fine riga CRLF (git su Windows) non revoca l'approvazione, e un profilo con lo stesso contenuto non viene riscritto. All'avvio, se il profilo non è approvato su questa macchina, Claude riceve l'avviso. Prima di eseguire i comandi del profilo (consegna) l'impronta viene ricontrollata: se il profilo è cambiato non si esegue nulla finché lo sviluppatore non lo riconferma. Per riconfermare, rilanciare `/enesi-method:onboarding`.
 
-**Clone di un progetto già onboardato.** Se il profilo c'è già, l'onboarding propone tre strade: *configura questa macchina e riconferma il profilo* (controlla PHP e `locale.json`, il plugin Master, `vendor/` con `composer install` se manca, il DB acceso sui Master, ricrea la voce `laravel-boost` di `.mcp.json` se manca o è diversa, perché sui Master è in `.gitignore`, verifica l'accesso al tracker e riconferma il profilo committato **invariato**, così le modifiche del team restano), *rifai l'onboarding* (parte dal profilo esistente: i suoi comandi e il suo tracker sono i valori proposti) o *lascia stare*.
+**Clone di un progetto già onboardato.** Se il profilo c'è già, l'onboarding propone tre strade: *configura questa macchina e riconferma il profilo* (controlla PHP e `locale.json`, il plugin Master, `vendor/` con `composer install` se manca, il DB acceso sui Master, ricrea la voce `laravel-boost` di `.mcp.json` se manca o è diversa, perché sui Master è in `.gitignore`, verifica l'accesso al tracker il grafo Graphify e i suoi hook locali (per macchina) e riconferma il profilo committato **invariato**, così le modifiche del team restano), *rifai l'onboarding* (parte dal profilo esistente: i suoi comandi e il suo tracker sono i valori proposti) o *lascia stare*.
 
 ## Strumento di tracciamento
 
