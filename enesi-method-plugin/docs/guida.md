@@ -5,10 +5,12 @@ Come si lavora ogni giorno con `enesi-method`. Per installarlo vedi [installazio
 ## Il flusso in breve
 
 ```
-una volta per progetto     /enesi-method:onboarding
-per ogni lavoro            /enesi-method:progetta  →  piano approvato nella cartella dei piani
+una volta per macchina     /enesi-method:check       →  requisiti a posto (vedi installazione.md)
+una volta per progetto     /enesi-method:onboarding  →  profilo, CLAUDE.md, tracker, modelli
+quando vuoi                /enesi-method:modelli     →  modelli per ruolo, solo in locale
+per ogni lavoro            /enesi-method:progetta    →  piano approvato nella cartella dei piani
                            implementazione (libera; consigliato TDD con enesi-method:tdd)
-prima del push             /enesi-method:consegna  →  verifica, revisione, ticket
+prima del push             /enesi-method:consegna    →  verifica, revisione, ticket
 ```
 
 Il metodo **non committa e non fa push**: quelli restano a te. Ogni scrittura (file di configurazione, piano, tracker) te la propone e la fa solo dopo il tuo sì.

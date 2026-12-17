@@ -63,7 +63,7 @@ claude plugin update <nome-plugin>
 | [`perf-audit`](#perf-audit) | Command | 1.0.0 | Audit di performance a imbuto per siti Master Laravel Enesi, con report prioritizzato |
 | [`web-vuln-audit`](#web-vuln-audit) | Command | 1.0.0 | `/vuln-audit`: audit di vulnerabilità dinamico (DAST) di un sito web live, passivo/attivo, con report OWASP |
 | [`security-report`](#security-report) | Command | 1.0.0 | `/security-report`: report di sicurezza unificato che orchestra SAST/DAST/segreti/dipendenze/container, con conferma dei controlli |
-| [`enesi-method`](#enesi-method) | Hook + command + skill + agente | 0.6.0 | `/enesi-method:check`: verifica i requisiti dello sviluppatore e blocca il metodo finché non è a norma; `/enesi-method:onboarding`: onboarding del progetto (profilo di verifica, `CLAUDE.md`, Laravel Boost); `/enesi-method:progetta`: piano approvato prima del codice (leggero con un revisore per piccolo e medio, EGM per i progetti), nella cartella dei piani del profilo (default `docs/piani/`); skill `enesi-method:tdd`; `/enesi-method:consegna`: verifica, revisione col piano e commento sul ticket prima del push |
+| [`enesi-method`](#enesi-method) | Hook + command + skill + agente | 0.6.0 | `/enesi-method:check`: verifica i requisiti dello sviluppatore e blocca il metodo finché non è a norma; `/enesi-method:onboarding`: onboarding del progetto (profilo di verifica, `CLAUDE.md`, Laravel Boost); `/enesi-method:modelli`: modelli per ruolo in locale; `/enesi-method:progetta`: piano approvato prima del codice (leggero con un revisore per piccolo e medio, EGM per i progetti), nella cartella dei piani del profilo (default `docs/piani/`); skill `enesi-method:tdd`; `/enesi-method:consegna`: verifica, revisione col piano e commento sul ticket prima del push |
 
 ---
 
@@ -202,18 +202,19 @@ claude plugin install security-report
 
 ### enesi-method
 
-Metodo di lavoro Enesi. Fase 1: **verifica dei requisiti dello sviluppatore**. Uno script PowerShell (Windows nativo e Mac) controlla che siano presenti **EGM**, **Graphify** e **claude-code-setup**; hook di Claude Code (non il modello) bloccano skill, command e subagenti `enesi-method:*` finché la macchina non è a norma.
+Metodo di lavoro Enesi, per Windows nativo e Mac. Uno script PowerShell controlla i requisiti (**EGM**, **Graphify**, **claude-code-setup**) e gli hook di Claude Code (non il modello) bloccano skill, command e subagenti `enesi-method:*` finché la macchina non è a norma. I comandi, nell'ordine in cui si usano:
 
-- **`/enesi-method:check`** — mostra cosa manca con i comandi di installazione per il tuo OS (senza eseguirli) e i plugin consigliati (Ponytail, RTK, Caveman, Superpowers), mai bloccanti.
-- **`/enesi-method:onboarding`** (fase 2a) — onboarding di un progetto, esistente o nuovo: rileva il tipo di sito (Master Laravel, Laravel, Master legacy, altro), crea o integra `CLAUDE.md`, installa Laravel Boost (sui Master configurato per funzionare dalla root), scrive il profilo di verifica `.enesi/progetto.json` e lancia `claude-automation-recommender`. Chiede conferma prima di ogni installazione. Il plugin Master è requisito solo nei progetti Master Laravel. All'avvio, in un repository senza profilo, Claude riceve un avviso (non bloccante).
+1. **`/enesi-method:check`** (una volta per macchina) — mostra cosa manca con i comandi di installazione per il tuo sistema (senza eseguirli) e i plugin consigliati (Ponytail, RTK, Caveman, Superpowers, MarkItDown), mai bloccanti.
+2. **`/enesi-method:onboarding`** (una volta per progetto) — rileva il tipo di sito (Master Laravel, Laravel, Master legacy, altro), crea o integra `CLAUDE.md`, installa Laravel Boost (sui Master configurato per funzionare dalla root), scrive il profilo di verifica `.enesi/progetto.json`, collega il tracker, propone i modelli e lancia `claude-automation-recommender`. Chiede conferma prima di ogni installazione. All'avvio, in un repository senza profilo, Claude riceve un avviso (non bloccante).
+3. **`/enesi-method:modelli`** (facoltativo, proposto dall'onboarding) — imposta in locale i modelli per ruolo (orchestratore, advisor, sviluppatori, esploratori) per il progetto.
+4. **`/enesi-method:progetta`** (per ogni lavoro) — ticket collegato e taglia del lavoro. Piccolo e medio: piano leggero scritto da Claude dopo poche domande e rivisto da un revisore a contesto pulito (`revisore-piano`), un giro. Progetto: regia sopra EGM (`/egm:egm brainstorm`, `/egm:egm-draft`, un giro di `/egm:egm-review-loop`) con le bozze in `.enesi/tmp/egm/`. Piano salvato nella cartella dei piani del profilo (`plans_dir`, default `docs/piani/`). Non scrive codice e non committa.
+5. **skill `enesi-method:tdd`** (facoltativa) — ciclo rosso, verde, refactor partendo dal piano approvato; la suite intera passa dallo script del plugin (`-Mode Verify -Check test`). `progetta` la propone quando il profilo ha un comando di test.
+6. **`/enesi-method:consegna`** (prima del push) — verifica con i comandi del profilo, revisione del codice a contesto pulito (agente `revisore`) confrontata con il piano, commento e cambio di stato sul ticket con conferma, riepilogo "puoi fare il push". Nessun hook git; il push resta allo sviluppatore.
+
 - **Prerequisiti**: Windows, Git for Windows (serve già per installare plugin da GitHub); Mac, `pwsh` (`brew install powershell`).
-- **Limite**: se PowerShell non parte l'hook fallisce in modo non bloccante (fail-open). È autocertificazione contro le dimenticanze; la branch protection su `main` è a cura del CTO.
-- **`laravel-method`**: rimosso in 0.5.0, sostituito da `enesi-method` (`tdd`, `consegna`, `revisore`). Se è ancora installato, `/enesi-method:check` mostra il comando per disinstallarlo.
-
-- **`/enesi-method:consegna`** (fase 2b) — prima del push: verifica con i comandi del profilo, revisione del codice a contesto pulito (agente `revisore`), commento e cambio di stato sul ticket con conferma, riepilogo "puoi fare il push". Nessun attestato, nessun hook git; il push resta allo sviluppatore.
-- **`/enesi-method:progetta`** (fase 2c) — progettazione prima del codice: ticket collegato, taglia del lavoro (piccolo, medio, progetto). Piccolo e medio: piano leggero scritto da Claude dopo poche domande e rivisto da un revisore a contesto pulito (`revisore-piano`), un giro. Progetto: regia sopra EGM (`/egm:egm brainstorm`, `/egm:egm-draft`, un giro di `/egm:egm-review-loop`) con le bozze in `.enesi/tmp/egm/`. Piano salvato nella cartella dei piani del profilo (`plans_dir`, default `docs/piani/`). Non scrive codice e non committa; la consegna confronta poi il codice con il piano.
-- **`/enesi-method:modelli`** (0.6.0) — imposta in locale i modelli per ruolo (orchestratore, advisor, sviluppatori, esploratori) per il progetto; proposto dall'onboarding.
-- **skill `enesi-method:tdd`** (fase 2c) — ciclo rosso, verde, refactor partendo dal piano approvato; la suite intera passa dallo script del plugin (`-Mode Verify -Check test`). È una scelta dello sviluppatore, proposta da `progetta` quando il profilo ha un comando di test.
+- **Limite**: se PowerShell non parte l'hook fallisce in modo non bloccante (fail-open). È autocertificazione contro le dimenticanze; `main` di questo repository va protetto con la branch protection di GitHub.
+- **Plugin Master**: requisito solo nei progetti Master Laravel (>= 1.5.1).
+- **`laravel-method`**: rimosso in 0.5.0, sostituito da `enesi-method`. Se è ancora installato, `/enesi-method:check` mostra il comando per disinstallarlo.
 
 Installazione passo passo su Mac e Windows: [`enesi-method-plugin/docs/installazione.md`](enesi-method-plugin/docs/installazione.md). Guida al metodo: [`enesi-method-plugin/docs/guida.md`](enesi-method-plugin/docs/guida.md). Riferimento tecnico: [`enesi-method-plugin/README.md`](enesi-method-plugin/README.md).
 
@@ -311,7 +312,7 @@ Aggiornamenti notevoli dei plugin. La versione corrente di ogni plugin è nella 
 
 - **Aggiungere un plugin**: crea una nuova cartella `<nome>-plugin/` con il suo `.claude-plugin/plugin.json` e la skill/command, poi aggiungi la voce corrispondente in `.claude-plugin/marketplace.json`.
 - **Versionamento**: aggiorna il campo `version` nel `plugin.json` del plugin modificato.
-- **Autore / contatti**: Emanuele Toffolon — `emanuele.toffolon@enesi.it`.
+- **Autore / contatti**: Enesi srl.
 
 ---
 

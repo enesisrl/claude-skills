@@ -3,8 +3,7 @@
   "version": "3.0.0",
   "description": "Command /seo-report: report SEO / GEO / AEO in italiano con il design system Enesi (PDF). Orchestratore esplicito che delega l'analisi al plugin claude-seo (AgriciDaniel) — technical SEO, E-E-A-T, schema, Core Web Vitals, AI-search/GEO, hreflang, SXO, immagini — e ne mappa i risultati in un report a 3 assi (SEO/GEO/AEO) con health score pesato /100, raccomandazioni, criticità, snippet schema e piano d'azione. È uno slash command (non una skill) per evitare conflitti di routing con le skill di claude-seo. Richiede il plugin claude-seo installato.",
   "author": {
-    "name": "Emanuele Toffolon",
-    "email": "emanuele.toffolon@enesi.it"
+    "name": "Enesi srl"
   },
   "keywords": [
     "seo",

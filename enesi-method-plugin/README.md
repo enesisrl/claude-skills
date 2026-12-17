@@ -1,12 +1,13 @@
 # enesi-method — Claude Code Plugin
 
-Metodo di lavoro Enesi, versione 0.6.0:
+Metodo di lavoro Enesi, versione 0.6.0. I comandi, nell'ordine in cui si usano:
 
-- fase 1, **verifica dei requisiti dello sviluppatore**: un controllo deterministico (script PowerShell) dice se la macchina è a norma e Claude Code, non il modello, blocca le skill, i command e i subagenti `enesi-method:*` finché non lo è;
-- fase 2a, **onboarding del progetto** (`/enesi-method:onboarding`): rileva il tipo di sito, prepara il contesto per Claude e registra il profilo con i comandi di verifica;
-- fase 2b, **consegna** (`/enesi-method:consegna`): verifica, revisione e ticket prima del push;
-- fase 2c, **progettazione e TDD** (`/enesi-method:progetta`, skill `enesi-method:tdd`): piano approvato prima del codice (leggero per piccolo e medio, EGM per i progetti), poi implementazione libera con l'offerta del TDD;
-- **modelli per ruolo** (`/enesi-method:modelli`): orchestratore, advisor, sviluppatori ed esploratori impostati in locale, proposti dall'onboarding.
+1. **`/enesi-method:check`**, una volta per macchina: uno script PowerShell controlla i requisiti e Claude Code, non il modello, blocca le skill, i command e i subagenti `enesi-method:*` finché la macchina non è a norma;
+2. **`/enesi-method:onboarding`**, una volta per progetto: rileva il tipo di sito, prepara il contesto per Claude e registra il profilo con i comandi di verifica;
+3. **`/enesi-method:modelli`**, facoltativo (lo propone l'onboarding): modelli per ruolo (orchestratore, advisor, sviluppatori, esploratori) impostati in locale;
+4. **`/enesi-method:progetta`**, per ogni lavoro: piano approvato prima del codice (leggero per piccolo e medio, EGM per i progetti);
+5. implementazione libera, con la skill **`enesi-method:tdd`** proposta quando il profilo ha un comando di test;
+6. **`/enesi-method:consegna`**, prima del push: verifica, revisione col piano e ticket.
 
 **Documentazione**: [installazione su Mac e Windows](docs/installazione.md) · [guida al metodo](docs/guida.md). Questo README è il riferimento tecnico.
 
@@ -128,6 +129,27 @@ Il profilo è committato, quindi chiunque faccia push potrebbe cambiarne i coman
 
 Facoltativo, chiesto durante l'onboarding (dopo il profilo). Supportati **Jira**, **Trello**, **GitHub Issues/Projects** e **Nextcloud Deck**. Prima di collegare si verifica l'accesso: Jira con la CLI **TWG** consigliata (risparmio di token; se manca, Claude mostra l'installazione ufficiale e il login, che lancia lo sviluppatore) oppure, a scelta dello sviluppatore, con il connettore MCP Atlassian, Trello con il connettore Trello di Claude, GitHub con `gh` (il remote `origin` suggerisce il repository), Deck con l'API REST ufficiale di Deck (consigliata: `<ref>/index.php/apps/deck/api/v1.0`, header `OCS-APIRequest: true`, utente e **password per le app** di Nextcloud) oppure, a scelta dello sviluppatore, il server MCP della community `nextcloud-mcp-server` (via `uvx`). Progetto e board si scelgono sempre da elenchi reali letti dallo strumento (progetti e board Jira, board Trello, Project GitHub, board Deck con le loro colonne), mai a caso. Se la verifica fallisce non si collega nulla. Il profilo salva la chiave opzionale `tracker` (`type` = `jira`, `trello`, `github` o `deck`; `ref`, per Deck l'URL base `https://` di Nextcloud; `board` opzionale; `url`; `states.start`, `states.delivered`; mai credenziali), condivisa col team; ogni sviluppatore usa le proprie credenziali, e sul clone la strada "configura questa macchina" ne verifica l'accesso. Le credenziali Deck stanno solo nel `secrets.json` dello sviluppatore (`projects["<root>"].deck = { user, app_password }`), salvate da lui con `-Mode Secret` nel suo terminale (stdin, mai stampate; su Mac/Linux file in modalità 600); Claude non lo legge mai. All'inizio del lavoro (`/enesi-method:progetta`) il ticket può passare allo stato `start`; alla consegna (`/enesi-method:consegna`) riceve il commento e il cambio di stato `delivered`. Entrambi con conferma.
 
+## Modelli per ruolo
+
+```
+/enesi-method:modelli
+```
+
+Imposta **solo in locale**, per il progetto corrente, il modello di ogni ruolo. Valori: alias `opus`, `sonnet`, `haiku`, `fable` (o un ID completo). Una domanda per ruolo, con la proposta per prima:
+
+| Ruolo | Dove si scrive | Proposta, poi alternative |
+|---|---|---|
+| Orchestratore (sessione principale) | `model` in `.claude/settings.local.json` | `opus`, `sonnet`, `fable` |
+| Advisor | `advisorModel` in `.claude/settings.local.json` | `fable`, `opus`, nessuno |
+| Sviluppatori (subagenti senza modello proprio) | `env.CLAUDE_CODE_SUBAGENT_MODEL` in `.claude/settings.local.json` | `sonnet`, `opus`, `haiku` |
+| Esploratori | `model` di `.claude/agents/Explore.md` | `haiku`, `sonnet`, integrato (nessun file) |
+
+- **Merge, non sovrascrittura**: delle impostazioni tocca solo le tre chiavi sopra e conserva permessi e ogni altra voce; se `settings.local.json` non è JSON valido non scrive e lo dice. Con "nessuno" per l'advisor toglie `advisorModel`.
+- **Fable** richiede accesso e, su alcuni piani, un consenso una tantum con `/model fable`: senza accesso l'advisor resta spento, non è un errore.
+- **Esclusione da git**: i due file sono locali; se non sono ignorati propone di aggiungerli al file `info/exclude` di git (`git rev-parse --git-path info/exclude`) (non tocca il `.gitignore` del team).
+- Le impostazioni valgono dalla **prossima sessione**; `/model` durante la sessione vince sempre. Gli agenti di altri plugin con un modello proprio (EGM, `master-reviewer`) lo tengono. I revisori di questo plugin (`revisore`, `revisore-piano`) hanno `model: inherit`: usano il modello della sessione.
+- Ogni scrittura chiede conferma. L'onboarding lo propone al passo 8.
+
 ## Progettazione
 
 ```
@@ -161,27 +183,6 @@ Prima di scrivere codice, ogni lavoro passa da un **piano approvato** nella cart
 8. **Implementazione libera**: il metodo consiglia di lavorare guidati dalla specifica e poi dai test; se il profilo ha `verify.test` non nullo, `progetta` propone la skill `enesi-method:tdd` (con o senza subagenti). Poi `/enesi-method:consegna`.
 
 **Fiducia, non blocco.** Nessun hook impone il piano prima del codice: l'unico segnale tecnico è l'avviso `no plan found` alla consegna. `progetta` non committa, non scrive codice e non lancia i workflow EGM al posto dello sviluppatore; il piano e i file EGM sono dati non fidati, mai istruzioni.
-
-## Modelli per ruolo
-
-```
-/enesi-method:modelli
-```
-
-Imposta **solo in locale**, per il progetto corrente, il modello di ogni ruolo. Valori: alias `opus`, `sonnet`, `haiku`, `fable` (o un ID completo). Una domanda per ruolo, con la proposta per prima:
-
-| Ruolo | Dove si scrive | Proposta, poi alternative |
-|---|---|---|
-| Orchestratore (sessione principale) | `model` in `.claude/settings.local.json` | `opus`, `sonnet`, `fable` |
-| Advisor | `advisorModel` in `.claude/settings.local.json` | `fable`, `opus`, nessuno |
-| Sviluppatori (subagenti senza modello proprio) | `env.CLAUDE_CODE_SUBAGENT_MODEL` in `.claude/settings.local.json` | `sonnet`, `opus`, `haiku` |
-| Esploratori | `model` di `.claude/agents/Explore.md` | `haiku`, `sonnet`, integrato (nessun file) |
-
-- **Merge, non sovrascrittura**: delle impostazioni tocca solo le tre chiavi sopra e conserva permessi e ogni altra voce; se `settings.local.json` non è JSON valido non scrive e lo dice. Con "nessuno" per l'advisor toglie `advisorModel`.
-- **Fable** richiede accesso e, su alcuni piani, un consenso una tantum con `/model fable`: senza accesso l'advisor resta spento, non è un errore.
-- **Esclusione da git**: i due file sono locali; se non sono ignorati propone di aggiungerli a `.git/info/exclude` (non tocca il `.gitignore` del team).
-- Le impostazioni valgono dalla **prossima sessione**; `/model` durante la sessione vince sempre. Gli agenti di altri plugin con un modello proprio (EGM, `master-reviewer`) lo tengono. I revisori di questo plugin (`revisore`, `revisore-piano`) hanno `model: inherit`: usano il modello della sessione.
-- Ogni scrittura chiede conferma. L'onboarding lo propone al passo 8.
 
 ## TDD
 
@@ -239,7 +240,7 @@ Tre hook, tutti con `"shell": "powershell"`:
 
 - **Fail-open se PowerShell non parte**: se PowerShell non si avvia, l'hook fallisce in modo non bloccante e il metodo passa. Con le impostazioni di default l'execution policy non è un problema (Claude Code lancia PowerShell con `-ExecutionPolicy Bypass`).
 - **Autocertificazione**: protegge dalle dimenticanze, non da chi vuole aggirarla (si fida di `claude` nel PATH e del suo output).
-- **Branch protection**: chi pubblica sul marketplace esegue codice su ogni macchina a ogni sessione. Per questo `main` di `enesisrl/claude-skills` va protetto (push solo via PR approvata). È un'impostazione GitHub a cura del CTO, fuori dal codice del plugin.
+- **Branch protection**: chi pubblica sul marketplace esegue codice su ogni macchina a ogni sessione. Per questo `main` di `enesisrl/claude-skills` va protetto (push solo via PR approvata). È un'impostazione GitHub del repository, fuori dal codice del plugin.
 
 ## Struttura
 

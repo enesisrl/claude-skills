@@ -1,4 +1,4 @@
-function New-Entry($id, $version, $enabled, $scope = 'local', $path = '/x/emanuele') {
+function New-Entry($id, $version, $enabled, $scope = 'local', $path = '/x/dev') {
     [pscustomobject]@{ id = $id; version = $version; enabled = $enabled; scope = $scope; projectPath = $path }
 }
 function Has($r, [string]$text) { (@($r.Problems) -join "`n").Contains($text) }
@@ -18,7 +18,7 @@ Test-Case 'all disabled -> not enabled' {
 Test-Case 'old entry -> uninstall hint with folder' {
     $r = Test-PluginRule @((New-Entry 'egm@egm' '0.2.0' $true 'local' '/y/a'), (New-Entry 'egm@egm' '0.1.1' $true)) 'egm@egm' '0.2.0'
     Assert-True (-not $r.Ok) 'Ok'
-    Assert-True (Has $r '0.1.1') 'version'; Assert-True (Has $r '/x/emanuele') 'path'
+    Assert-True (Has $r '0.1.1') 'version'; Assert-True (Has $r '/x/dev') 'path'
     Assert-True (Has $r 'claude plugin uninstall egm@egm --scope local') 'cmd'
 }
 Test-Case 'unreadable version' {

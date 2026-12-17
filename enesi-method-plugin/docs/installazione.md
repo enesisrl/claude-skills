@@ -84,6 +84,8 @@ Lanciali nel tuo terminale, **riavvia Claude Code** e rilancia `/enesi-method:ch
 
 Finché i requisiti non sono a posto, i command e le skill `enesi-method:*` sono bloccati (tranne `/enesi-method:check`). Il resto di Claude Code funziona normalmente.
 
+Poi, per ogni progetto, si parte da `/enesi-method:onboarding` (vedi [guida.md](guida.md#1-onboarding-del-progetto-una-volta)), che propone anche i **modelli per ruolo**. Per l'advisor la proposta è **Fable**, che richiede l'accesso e, su alcuni piani, un consenso una tantum: digita `/model fable` e conferma; senza accesso scegli "nessuno".
+
 ### Plugin Master (solo per i progetti Master Laravel)
 
 Sui progetti Master Laravel serve anche il plugin Master ≥ 1.5.1. Il repository è **privato**: serve un account GitHub con accesso all'organizzazione `enesisrl` e git autenticato (per esempio con `gh auth login`). Clonalo una volta, in una cartella **che tieni** (l'installer registra il plugin da lì, e da lì lo aggiorni):
@@ -125,10 +127,6 @@ claude mcp add --scope user markitdown -- markitdown-mcp
 Il primo comando installa il server MCP, il secondo la CLI `markitdown`, il terzo registra il server in Claude Code per tutti i progetti. In una sessione chiedi a Claude di leggere un PDF "con MarkItDown": userà lo strumento `convert_to_markdown`.
 
 **Sicurezza**: usalo solo così (STDIO). Non avviare mai `markitdown-mcp --http` o `--sse`: non ha autenticazione e legge qualsiasi file a cui hai accesso.
-
-### Modelli per ruolo (facoltativo)
-
-Dopo l'onboarding puoi scegliere i modelli di Claude per ruolo con `/enesi-method:modelli` (sessione principale, advisor, sviluppatori, esploratori). Le scelte restano solo sul tuo computer, per quel progetto, e valgono dalla prossima sessione. Per l'advisor la proposta è **Fable**, che richiede l'accesso e, su alcuni piani, un consenso una tantum: digita `/model fable` e conferma. Se non hai accesso a Fable, scegli "nessuno" per l'advisor: non è un errore.
 
 ## 5. Aggiornare
 
